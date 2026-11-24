@@ -97,6 +97,27 @@ SPEC_V4HW_MAP = SPEC_V4HW + MAP_EXTRA
 MAP2_EXTRA = [("vent_rate", "vision.ecps_ventral.min_rate_mps", 0.6, 0.3, 1.0, False)]
 SPEC_V4HW_MAP2 = SPEC_V4HW_MAP + MAP2_EXTRA
 BASE_NAMES = list(NAMES)
+# control C (arm `classic`, classic_ctrl.py, 2026-11-24): the classical controller's own parameters (cfg["classic"],
+# start = CLASSIC_DEFAULT) + the sensor / speed parameters v4hw_map searches for the brain (cruise, ToF -> `near`, ventral
+# cue), so both arms get the same tuning on everything outside the replaced layer. Bounds: ~3-10x around the textbook
+# defaults (log for gains / times / thresholds), thresholds capped at the feature range 0..1; retreat_s capped at the
+# hardware cap of the brain's retreat (max_s 2.0, not searched there); refractory up to 3 s as HW_CAPS
+CLASSIC_EXTRA = [
+    ("k_c", "classic.k_c", 0.5, 0.05, 2.0, True),
+    ("T_brake", "classic.T_brake", 1.5, 0.5, 5.0, True),
+    ("T_sac", "classic.T_sac", 0.8, 0.2, 3.0, True),
+    ("B_th", "classic.B_th", 0.5, 0.1, 1.0, False),
+    ("theta_sac", "classic.theta_sac", 90.0, 30.0, 180.0, False),
+    ("refractory_s", "classic.refractory_s", 1.0, 0.0, 3.0, False),
+    ("keep_dir_s", "classic.keep_dir_s", 5.0, 0.0, 10.0, False),
+    ("hold_s", "classic.hold_s", 1.0, 0.0, 3.0, False),
+    ("OF_ref", "classic.OF_ref", 0.35, 0.1, 1.5, True),
+    ("of_lo", "classic.of_lo", 0.3, 0.1, 1.0, False),
+    ("V_th", "classic.V_th", 0.3, 0.05, 0.9, True),
+    ("retreat_s", "classic.retreat_s", 1.5, 0.5, 2.0, False),
+    ("k_near", "classic.k_near", 2.0, 0.2, 8.0, True),
+]
+SPEC_CLASSIC = CLASSIC_EXTRA + [s for s in V4_EXTRA if s[0].startswith("vent_")] + MAP_EXTRA
 
 
 def set_space(name: str) -> None:
@@ -104,7 +125,7 @@ def set_space(name: str) -> None:
     (H2: v4 base, hardware caps, + retreat / ventral parameters)."""
     global SPEC, Z0, NAMES, N
     SPEC = {"wide": SPEC_WIDE, "turncap": SPEC_TURNCAP, "v4hw": SPEC_V4HW, "v4hw_eff": SPEC_V4HW_EFF, "v4hw_sh": SPEC_V4HW_SH,
-            "v4hw_map": SPEC_V4HW_MAP, "v4hw_map2": SPEC_V4HW_MAP2}.get(name, SPEC_DEFAULT)
+            "v4hw_map": SPEC_V4HW_MAP, "v4hw_map2": SPEC_V4HW_MAP2, "classic": SPEC_CLASSIC}.get(name, SPEC_DEFAULT)
     NAMES = [s[0] for s in SPEC]
     N = len(SPEC)
     Z0 = to_z(np.array([s[2] for s in SPEC]))
@@ -137,7 +158,7 @@ Z0 = to_z(np.array([s[2] for s in SPEC]))
 
 def to_overrides(z: np.ndarray) -> dict:
     v = {n: float(x) for n, x in zip(NAMES, to_value(z))}
-    o = _base_overrides(v)
+    o = _base_overrides(v) if "yaw_gain" in v else {}  # the classic space has no decoder parameters
     for n, path, *_ in SPEC:
         if n not in BASE_NAMES:
             _set_path(o, path, v[n])

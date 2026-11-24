@@ -182,7 +182,7 @@ def main() -> None:
     ap.add_argument("--procs", type=int, default=10)
     ap.add_argument("--val-every", type=int, default=5, help="evaluate the distribution mean on the held-out set")
     ap.add_argument("--val-k", type=int, default=24)
-    ap.add_argument("--space", default="default", choices=["default", "wide", "turncap", "v4hw", "v4hw_eff", "v4hw_sh", "v4hw_map", "v4hw_map2"])
+    ap.add_argument("--space", default="default", choices=["default", "wide", "turncap", "v4hw", "v4hw_eff", "v4hw_sh", "v4hw_map", "v4hw_map2", "classic"])
     ap.add_argument("--arm", default="intact", help="rl.arms control arm optimised with the same budget")
     ap.add_argument("--w-cov", type=float, default=1.0, help="coverage weight in the episode score (B2 Pareto sweep)")
     ap.add_argument("--fitness", default="v1", choices=["v1", "v2", "v3", "v4", "v5", "v6"])
@@ -196,6 +196,8 @@ def main() -> None:
     ap.add_argument("--cma-seed", type=int, default=1, help="CMA-ES seed; also selects the training-world stream (seed-1)")
     ap.add_argument("--x0-yaml", default="", help="warm start from the decoder values in this variant YAML (rl.validate export)")
     a = ap.parse_args()
+    if (a.space == "classic") != (a.arm == "classic"):
+        ap.error("--space classic and --arm classic go together (the other spaces tune the decoder, which that arm replaces)")
     params.set_space(a.space)
     global W_COV, FITNESS, W_INT, BASE, DYN, LOW_FRAC, SHIELD_OV, W_SH
     W_COV, FITNESS, W_INT, W_SH = a.w_cov, a.fitness, a.w_int, a.w_sh
