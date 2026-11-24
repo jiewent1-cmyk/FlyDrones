@@ -18,6 +18,7 @@ def make_pilot(tcfg=None):
     p = ecps_pilot.EcpsPilot.__new__(ecps_pilot.EcpsPilot)
     p.watchdog_events = []
     p.wp_on, p.wp_points, p.wp_radius = False, [], 0.4
+    p.wp_min_alt = 0.0  # waypoint altitude floor off (2026-11-09 layer)
     p.wp_gain, p.wp_brain_w, p.wp_slow_r, p.wp_min_fwd = 1.0, 1.0, 0.8, 0.3
     p.wp_post_escape, p.wp_stuck_s, p.wp_stuck_dm = 1.0, 30.0, 0.25
     p.wp_idx, p.wp_active, p.wp_log, p.wp_done_t, p.wp_ticks = 0, True, [], None, 0

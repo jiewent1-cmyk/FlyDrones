@@ -31,6 +31,9 @@ final class Safety {
     private var lastNormalSend = 0.0
     private var sends = 0
     private var trig = 0  // operator presses (ECL ESTOP "trig")
+    private var landWarned = false  // "still unconfirmed" said once per stop
+    private var killWarned = false
+    private let unconfirmedWarnS = 10.0
 
     init(fc: FCLink, ecl: ECLLink) {
         self.fc = fc
@@ -46,6 +49,7 @@ final class Safety {
             landStart = mono()
             landConfirmed = 0
             landAbandoned = false
+            landWarned = false
             self.source = source
             onEvent?("critical", L("紧急降落（\(source)）：向飞控和机载程序同时发送 LAND", "Emergency land (\(source)): LAND sent to the FC and the companion"))
         }
@@ -62,6 +66,7 @@ final class Safety {
             killStart = mono()
             killConfirmed = 0
             killAbandoned = false
+            killWarned = false
             self.source = source
             onEvent?("critical", L("停桨（\(source)）：强制上锁，电机立即停转", "Kill (\(source)): force disarm, the motors stop at once"))
         }
@@ -135,6 +140,20 @@ final class Safety {
     /// 10 Hz from AppCore (on the network queue), and right away on a trigger.
     func tick() {
         let now = mono()
+        // 2026-11-23 (audit P2-11): the resend has no time limit on purpose (the direction is safe), but the operator
+        // must know that it is still running and that it takes the FC from the pilot again when the link returns
+        if killActive && killConfirmed == 0 && !killAbandoned && !killWarned && now - killStart > unconfirmedWarnS {
+            killWarned = true
+            onEvent?("critical", fcFresh() ? L("停桨已重发 10 s，飞控仍未上锁；仍在重发", "Motor kill re-sent for 10 s, the FC is still armed; still sending")
+                                           : L("停桨已重发 10 s，飞控链路中断，无法确认；链路恢复后会继续强制上锁，飞手已接管请按“停止重发”",
+                                               "Motor kill re-sent for 10 s, no FC link, cannot confirm; it will force a disarm when the link returns: press \"stop resending\" if the pilot has taken over"))
+        }
+        if landActive && landConfirmed == 0 && !landAbandoned && !landWarned && now - landStart > unconfirmedWarnS {
+            landWarned = true
+            onEvent?("critical", fcFresh() ? L("紧急降落已重发 10 s，飞控仍未进入 LAND；仍在重发", "Emergency land re-sent for 10 s, the FC is still not in LAND; still sending")
+                                           : L("紧急降落已重发 10 s，飞控链路中断，无法确认；链路恢复后会继续切 LAND，飞手已接管请按“停止重发”",
+                                               "Emergency land re-sent for 10 s, no FC link, cannot confirm; it will set LAND when the link returns: press \"stop resending\" if the pilot has taken over"))
+        }
         if killActive && killConfirmed == 0 && !killAbandoned {
             if fcFresh() && !fc.armed {
                 killConfirmed = now

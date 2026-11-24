@@ -81,7 +81,8 @@ console:                      # ground console link (companion/console_link.py, 
   port: 14700                 # UDP on the Pi; the console connects to <pi>:14700 (telemetry) and <pi>:14550 (mavlink-router)
   handover: hold              # no autonomous patrol on hand-over before an operator selects it
   key_file: /opt/ecps295/config/console.key  # 32-byte ECL1 HMAC-SHA256 key, mode 0600
-  link_timeout_s: 1.5         # no console heartbeat for this long: GOTO / MANUAL -> HOLD
+  link_timeout_s: 1.5         # no console heartbeat for this long: GOTO / MANUAL / TRACK / PATROL -> HOLD
+  lost_patrol_hold: true      # false: PATROL continues after the console is lost (no supervision)
   lost_land_s: 20             # still lost while holding under our control: LAND (0 = never)
   goto_timeout_s: 90
   goto_fence_margin_m: 0.4    # go-to goals must stay this far inside the geofence radius

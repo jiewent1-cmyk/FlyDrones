@@ -113,6 +113,7 @@ class EcpsPilot(Pilot):
         self._turning_back = False
         self.fence_turn_ticks = 0
         self.stale_s = stale_s
+        self.ext_stop = ""  # non-empty: hover with this reason (main loop: control loop too slow)
         self.land_after_s = land_after_s
         self._last_tick_end: float | None = None
         self._t = 0.0  # time of the last tick (track_start / track_stop called between ticks)
@@ -357,6 +358,8 @@ class EcpsPilot(Pilot):
         invalid_raw = not all(math.isfinite(getattr(raw, a)) for a in ("throttle", "yaw", "forward", "lateral"))
         if brain_age > self.safety.brain_timeout:
             self._event(t, f"brain stalled {brain_age:.2f} s -> hover")
+        if self.ext_stop:  # set by the main loop (control loop too slow for too long): hover until it clears
+            stop_reason = self.ext_stop
         stale = getattr(self.drone, "frame_age_s", lambda: 0.0)() if self.drone.has_camera else 0.0
         if stale > self.stale_s:
             stop_reason = f"camera stale {stale:.1f} s"

@@ -73,6 +73,9 @@ class FakeDrone:
     def armed(self):
         return self._now()[2]
 
+    def fc_hb_age_s(self):
+        return 0.0  # the FC heartbeat is fresh (since the 10-22 security fix a stale one counts as "still armed")
+
 
 def case(name, timeline, acks=(), level=1, until=1.5, sends=(1, 1), confirm=None):
     clock["t"] = T0

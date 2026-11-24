@@ -38,6 +38,7 @@ import math  # noqa: E402
 import signal  # noqa: E402
 import sys  # noqa: E402
 import time  # noqa: E402
+import traceback  # noqa: E402
 from pathlib import Path  # noqa: E402
 
 ROOT = Path(os.environ.get("ECPS_ROOT", "/opt/ecps295"))
@@ -348,6 +349,11 @@ last = nxt
 last_sys = 0.0
 deadline_miss = 0
 dt_clamped = 0
+# 2026-11-23 (audit P2-9, P2-3). A tick over its 50 ms deadline SLOW_N times in a row: hover until GOOD_N ticks in a
+# row are in time again. An exception in a tick: hover, try the next tick; TICK_ERR_MAX in a row: LAND and stop
+# (systemd restarts the service in shadow mode).
+SLOW_N, GOOD_N, TICK_ERR_MAX = 20, 20, 10
+slow_run = good_run = tick_err_run = tick_errors = 0
 try:
     while not stop["flag"] and (a.seconds <= 0 or time.monotonic() - T0 < a.seconds) and not (link is not None and link.finished):
         nxt += DT
@@ -358,7 +364,27 @@ try:
         last = now
         stage_ms.clear()
         c0 = time.perf_counter()
-        info = pilot.tick(t_flight, dt)
+        try:
+            info = pilot.tick(t_flight, dt)
+            tick_err_run = 0
+        except Exception as e:  # noqa: BLE001 - one bad tick must not end the process in the air
+            tick_errors += 1
+            tick_err_run += 1
+            if tick_err_run == 1 or tick_err_run == TICK_ERR_MAX:
+                traceback.print_exc()
+            print(f"[{now - T0:7.1f}] tick failed ({tick_err_run} in a row): {type(e).__name__}: {e}", flush=True)
+            try:
+                if tick_err_run >= TICK_ERR_MAX and a.mode != "bench":
+                    drone.land()
+                elif a.mode != "bench":
+                    drone.send(FlightCommand.hover("tick failed"))
+            except Exception:  # noqa: BLE001
+                pass
+            if tick_err_run >= TICK_ERR_MAX:
+                raise
+            nxt = max(nxt, time.monotonic())
+            time.sleep(max(0.0, nxt - time.monotonic()))
+            continue
         cms = (time.perf_counter() - c0) * 1000
         t_flight += dt
         inc = drone.in_control()
@@ -390,6 +416,15 @@ try:
         compute.append(cms)
         if cms > DT * 1000:
             deadline_miss += 1
+            slow_run, good_run = slow_run + 1, 0
+            if slow_run == SLOW_N and not pilot.ext_stop:
+                pilot.ext_stop = "control loop slow"
+                print(f"[{now - T0:7.1f}] control loop slow ({SLOW_N} ticks over {DT * 1000:.0f} ms in a row) -> hover", flush=True)
+        else:
+            slow_run, good_run = 0, good_run + 1
+            if pilot.ext_stop and good_run >= GOOD_N:
+                pilot.ext_stop = ""
+                print(f"[{now - T0:7.1f}] control loop in time again", flush=True)
         for k in STAGES:
             stage_hist[k].append(stage_ms.get(k, 0.0))
         cmd = info.cmd
@@ -510,6 +545,7 @@ summary = {
     "ticks": rows_n,
     "wall_s": round(time.monotonic() - T0, 2),
     "deadline_miss": deadline_miss,
+    "tick_errors": tick_errors,
     "compute_ms": pct(compute),
     "period_ms": pct(period[1:]),
     "stage_ms": {k: pct(v) for k, v in stage_hist.items() if any(v)},

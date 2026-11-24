@@ -118,6 +118,7 @@ export class BrainView {
       if (added > 120) break;
       if (this.role[i] !== 1 || Math.random() < 0.08) { this.pulses.push([i, 1]); added++; }
     }
+    if (this.pulses.length > 5000) this.pulses.splice(0, this.pulses.length - 5000);  // draw() does not run in a hidden page
     // raster: one column per BRAIN message (1-4 control ticks, depending on the link level)
     const g = this.rg, W = this.rc.width, H = this.rc.height, step = Math.max(3, Math.min(12, Math.round(dt / 0.05) * 3));
     g.globalCompositeOperation = "copy"; g.drawImage(this.rc, -step, 0);

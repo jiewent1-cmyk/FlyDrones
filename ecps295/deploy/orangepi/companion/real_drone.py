@@ -167,9 +167,18 @@ class RealDrone(_Sensors, Ecps295MavlinkDrone):
     STALE_S = 0.5
     REQ_EVERY_S = 5.0
 
+    @staticmethod
+    def _stamp_mono(_conn, msg) -> None:
+        msg._mono = time.monotonic()  # pymavlink's own _timestamp is wall clock: an NTP step would fake a stale / fresh message
+
+    @staticmethod
+    def _age(msg) -> float:
+        mono = getattr(msg, "_mono", None)
+        return time.monotonic() - mono if mono is not None else time.time() - msg._timestamp
+
     def _fresh(self, name: str):
         m = None if self.m is None else self.m.messages.get(name)
-        return m if m is not None and time.time() - m._timestamp <= self.STALE_S else None
+        return m if m is not None and self._age(m) <= self.STALE_S else None
 
     def rangefinder_m(self) -> float | None:
         r = self._fresh("RANGEFINDER")
@@ -187,6 +196,7 @@ class RealDrone(_Sensors, Ecps295MavlinkDrone):
             self.m = mu.mavlink_connection(dev, baud=int(baud), source_system=self.source_system)
         else:
             self.m = mu.mavlink_connection(self.conn_str, source_system=self.source_system)
+        self.m.message_hooks.append(self._stamp_mono)
         t0 = time.time()
         while True:
             if self.stop_check():
@@ -308,7 +318,7 @@ class RealDrone(_Sensors, Ecps295MavlinkDrone):
 
     def _origin_confirmed(self) -> bool:
         m = None if self.m is None else self.m.messages.get("GPS_GLOBAL_ORIGIN")
-        return m is not None and time.time() - m._timestamp <= self.ORIGIN_SEEN_S
+        return m is not None and self._age(m) <= self.ORIGIN_SEEN_S
 
     def _keep_origin(self) -> None:
         now = time.monotonic()
@@ -370,7 +380,7 @@ class RealDrone(_Sensors, Ecps295MavlinkDrone):
     def fc_hb_age_s(self) -> float:
         st = self._fc_state()
         hb = None if st is None else st.messages.get("HEARTBEAT")
-        return time.time() - hb._timestamp if hb is not None else float("inf")
+        return self._age(hb) if hb is not None else float("inf")
 
     def fc_mode(self) -> str:
         st = self._fc_state()
