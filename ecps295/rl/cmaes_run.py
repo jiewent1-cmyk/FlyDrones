@@ -141,6 +141,10 @@ def _dyn(e: dict) -> dict | None:
         from rl.twin import flow_dr2
 
         return flow_dr2(e["world_seed"], DYN.split(":")[1] if ":" in DYN else "default")
+    if isinstance(DYN, str) and DYN.startswith("dr3"):  # twin v3 (rl.twin.flow_dr3, preset from env TWIN_V3; half = calibrated on Gazebo)
+        from rl.twin import flow_dr3
+
+        return flow_dr3(e["world_seed"], DYN.split(":")[1] if ":" in DYN else "default")
     if DYN == "dr":  # H2: flow-EKF domain randomisation, drawn per episode from its world seed (common to all candidates)
         from rl.twin import flow_dr
 
@@ -207,7 +211,7 @@ def main() -> None:
         SHIELD_OV = _SC[a.shield][2]
     BASE = str(E / a.base) if a.base else V32
     if a.nav == "flow":
-        DYN = a.flow if a.flow in ("dr", "dr2", "dr2:tf10") else {"nav": "flow", **(json.loads(a.flow) if a.flow else {})}
+        DYN = a.flow if a.flow in ("dr", "dr2", "dr2:tf10", "dr3", "dr3:tf10") else {"nav": "flow", **(json.loads(a.flow) if a.flow else {})}
     else:
         DYN = None
     LOW_FRAC = a.lowbox_frac
