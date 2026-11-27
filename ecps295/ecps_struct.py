@@ -24,6 +24,10 @@ cannot fix that (H2/H3). Two fixes use only what the real drone has; the third n
            map (S7, 2026-10-14): front / rear multi-zone (8x8) boards build a local 3D occupancy map (ecps_map); the
            shield bounds motion by the nearest mapped obstacle per sector in the flight band (passable low box tops are
            left out), in addition to any single beams. See RangeShield._map_update().
+           x5 (drift study 2026-11-27): under 0.06 m/s uncompensated drift the drone drifts past the geofence, where the
+           SafetyGovernor zeroes every forward command, the shield's push away from a rear obstacle included, so it
+           backs into the net. fence_inward: forward passes there while the heading points inward. nearest_last: a final
+           projection on the nearest constraint (contradictory front / rear constraints). Both off by default.
 """
 
 from __future__ import annotations
@@ -110,6 +114,10 @@ class RangeShield:
         self.model = {k: float(cfg[k]) for k in ("noise_k", "max_m", "p_miss", "p_net") if k in cfg}  # S6 camera-style model
         self.d_safe, self.alpha = float(cfg.get("d_safe", 0.25)), float(cfg.get("alpha", 1.0))
         self.unstick_s = float(cfg.get("unstick_s", 0.0))
+        # x5 drift study (2026-11-27), both off by default: fence_inward lets the SafetyGovernor pass forward commands
+        # beyond the geofence while the heading points inward (EcpsPilot sets it); nearest_last ends the projection on the
+        # nearest constraint, so contradictory constraints never leave the drone pushed toward the closer obstacle.
+        self.fence_inward, self.nearest_last = bool(cfg.get("fence_inward", False)), bool(cfg.get("nearest_last", False))
         self.u = [(math.cos(math.radians(b)), math.sin(math.radians(b))) for b in self.beams]  # body: x forward, y right
         self.clamp_ticks = self.retreat_ticks = self.unsticks = 0
         self._blocked, self._t = 0.0, None
@@ -196,6 +204,13 @@ class RangeShield:
                 if s > lim + 1e-9:
                     vx, vy = vx - (s - lim) * ux, vy - (s - lim) * uy
                     retreat |= lim < 0
+        if self.nearest_last and cons:  # the cyclic passes end on whichever constraint comes last; the nearest must win
+            (ux, uy), di = min(cons, key=lambda c: c[1])
+            lim = self.alpha * (di - self.d_safe)
+            s = vx * ux + vy * uy
+            if s > lim + 1e-9:
+                vx, vy = vx - (s - lim) * ux, vy - (s - lim) * uy
+                retreat |= lim < 0
         fwd, lat = max(-1.0, min(1.0, vx / vm)), max(-1.0, min(1.0, vy / vm))
         if self.drift_on:
             self._cmd_sent = (fwd * vm, lat * vm)

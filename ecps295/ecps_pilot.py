@@ -145,6 +145,8 @@ class EcpsPilot(Pilot):
         self.gps_anchor = GpsAnchor(gps_anchor)  # 2026-11-23, off unless gps_anchor.enabled; needs drone.gps_sample()
         sg = StructGuard(struct)  # 2026-10-13 blind-side fixes (ecps_struct.py), off unless configured
         self.struct = sg if sg.enabled else None
+        if sg.shield is not None and sg.shield.fence_inward:  # x5 (2026-11-27): see RangeShield fence_inward
+            self.safety.fence_inward = True
 
     def _event(self, t: float, what: str) -> None:
         if not self.watchdog_events or self.watchdog_events[-1][1] != what:
