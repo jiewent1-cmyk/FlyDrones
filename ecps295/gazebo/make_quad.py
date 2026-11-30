@@ -12,6 +12,7 @@ from __future__ import annotations
 import argparse
 import json
 import math
+import os
 import pathlib
 import random
 
@@ -698,7 +699,9 @@ def lowbox_objects(seed: int, n: int = 6):
     return objs
 
 
-for k in range(50):  # 50 layouts: one per episode in the S8 ablation (n=50 for the key conditions; seeded per k)
+# 50 layouts: one per episode in the S8 ablation (n=50 for the key conditions; seeded per k). LOWBOX_N=150 also writes
+# lowbox_s50..149, the unseen worlds of the x5 N5 acceptance test (not in git, about 28 MB).
+for k in range(int(os.environ.get("LOWBOX_N", "50"))):
     objs = lowbox_objects(k)
     write_world(f"ecps295_lowbox_s{k}", lambda objs=objs: cage_extra(6.1, 3.05, objs), objs + cage_walls(6.1, 3.05), floor_m=6.5)
 print(
