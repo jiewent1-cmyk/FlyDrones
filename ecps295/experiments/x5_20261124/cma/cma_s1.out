@@ -1,0 +1,24 @@
+gen  0 2510s  v3_2 F=+0.251 pC=0.00 near=0.0 cov=0.35 | best F=+0.204 pC=0.00 near=0.0 cov=0.28 | median F=-1.998 sigma=0.182 feasible 4/14
+gen  1 2410s  v3_2 F=+0.296 pC=0.00 near=0.0 cov=0.40 | best F=+0.352 pC=0.00 near=0.1 cov=0.43 | median F=+0.244 sigma=0.172 feasible 13/14
+gen  2 2418s  v3_2 F=+0.377 pC=0.00 near=0.1 cov=0.45 | best F=+0.354 pC=0.00 near=0.1 cov=0.45 | median F=+0.278 sigma=0.172 feasible 14/14
+gen  3 2360s  v3_2 F=+0.316 pC=0.00 near=0.0 cov=0.38 | best F=+0.355 pC=0.00 near=0.0 cov=0.46 | median F=-1.645 sigma=0.172 feasible 6/14
+  VAL gen 4: mean F=-2.520 pC=0.00 near=0.2 cov=0.40 | v3_2 F=+0.295 pC=0.00 near=0.0 cov=0.38
+gen  4 2452s  v3_2 F=+0.268 pC=0.00 near=0.1 cov=0.35 | best F=+0.321 pC=0.00 near=0.1 cov=0.41 | median F=-1.025 sigma=0.176 feasible 6/14
+gen  5 2393s  v3_2 F=+0.321 pC=0.00 near=0.0 cov=0.41 | best F=+0.293 pC=0.00 near=0.1 cov=0.35 | median F=-1.945 sigma=0.183 feasible 4/14
+gen  6 2403s  v3_2 F=+0.350 pC=0.06 near=0.1 cov=0.44 | best F=+0.372 pC=0.00 near=0.0 cov=0.48 | median F=+0.283 sigma=0.184 feasible 13/14
+gen  7 2414s  v3_2 F=+0.308 pC=0.00 near=0.0 cov=0.39 | best F=+0.357 pC=0.00 near=0.0 cov=0.46 | median F=-2.748 sigma=0.182 feasible 2/14
+gen  8 2394s  v3_2 F=+0.356 pC=0.00 near=0.0 cov=0.43 | best F=+0.311 pC=0.00 near=0.0 cov=0.44 | median F=-1.970 sigma=0.180 feasible 5/14
+  VAL gen 9: mean F=-1.895 pC=0.00 near=0.1 cov=0.42 | v3_2 F=+0.295 pC=0.00 near=0.0 cov=0.38
+gen  9 2407s  v3_2 F=+0.344 pC=0.00 near=0.1 cov=0.41 | best F=+0.352 pC=0.00 near=0.0 cov=0.43 | median F=+0.307 sigma=0.173 feasible 11/14
+gen 10 2405s  v3_2 F=+0.247 pC=0.00 near=0.0 cov=0.33 | best F=+0.408 pC=0.00 near=0.0 cov=0.50 | median F=+0.310 sigma=0.167 feasible 9/14
+gen 11 2393s  v3_2 F=+0.327 pC=0.00 near=0.0 cov=0.41 | best F=+0.415 pC=0.00 near=0.1 cov=0.49 | median F=+0.325 sigma=0.168 feasible 10/14
+gen 12 2348s  v3_2 F=+0.257 pC=0.00 near=0.0 cov=0.36 | best F=+0.328 pC=0.00 near=0.0 cov=0.42 | median F=-1.485 sigma=0.174 feasible 5/14
+gen 13 2423s  v3_2 F=+0.343 pC=0.00 near=0.1 cov=0.42 | best F=+0.363 pC=0.00 near=0.1 cov=0.47 | median F=+0.280 sigma=0.174 feasible 11/14
+  VAL gen 14: mean F=-1.532 pC=0.00 near=0.0 cov=0.42 | v3_2 F=+0.295 pC=0.00 near=0.0 cov=0.38
+gen 14 2379s  v3_2 F=+0.317 pC=0.00 near=0.0 cov=0.40 | best F=+0.403 pC=0.00 near=0.0 cov=0.51 | median F=+0.357 sigma=0.173 feasible 13/14
+gen 15 2360s  v3_2 F=+0.345 pC=0.00 near=0.1 cov=0.42 | best F=+0.397 pC=0.00 near=0.1 cov=0.49 | median F=-1.250 sigma=0.173 feasible 6/14
+gen 16 2364s  v3_2 F=+0.306 pC=0.00 near=0.1 cov=0.39 | best F=+0.328 pC=0.00 near=0.1 cov=0.44 | median F=+0.235 sigma=0.172 feasible 9/14
+gen 17 2379s  v3_2 F=+0.321 pC=0.00 near=0.1 cov=0.42 | best F=+0.403 pC=0.00 near=0.0 cov=0.51 | median F=+0.276 sigma=0.165 feasible 10/14
+gen 18 2409s  v3_2 F=+0.300 pC=0.00 near=0.1 cov=0.41 | best F=+0.363 pC=0.00 near=0.1 cov=0.49 | median F=+0.272 sigma=0.166 feasible 9/14
+  VAL gen 19: mean F=-1.935 pC=0.00 near=0.0 cov=0.45 | v3_2 F=+0.295 pC=0.00 near=0.0 cov=0.38
+gen 19 2368s  v3_2 F=+0.272 pC=0.00 near=0.0 cov=0.37 | best F=+0.373 pC=0.00 near=0.0 cov=0.49 | median F=+0.237 sigma=0.168 feasible 9/14

@@ -1,0 +1,6 @@
+x5c0_cls__lowbox_s0 lowbox_s0 s7_w2map@classic 0 --mode patrol --seconds 120 --cruise 0.5 --max-forward 0.5 --fence-turn --ext-height
+x5c0_cls__cage20_k0 cage20 s7_w2map@classic 0 --mode patrol --seconds 120 --cruise 0.5 --max-forward 0.5 --fence-turn --ext-height
+x5c0_cls__lowbox_s1 lowbox_s1 s7_w2map@classic 1 --mode patrol --seconds 120 --cruise 0.5 --max-forward 0.5 --fence-turn --ext-height
+x5c0_cls__cage20_k1 cage20 s7_w2map@classic 1 --mode patrol --seconds 120 --cruise 0.5 --max-forward 0.5 --fence-turn --ext-height
+x5c0_cls__lowbox_s2 lowbox_s2 s7_w2map@classic 2 --mode patrol --seconds 120 --cruise 0.5 --max-forward 0.5 --fence-turn --ext-height
+x5c0_cls__cage20_k2 cage20 s7_w2map@classic 2 --mode patrol --seconds 120 --cruise 0.5 --max-forward 0.5 --fence-turn --ext-height
