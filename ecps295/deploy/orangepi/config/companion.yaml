@@ -59,14 +59,15 @@ tof:
       hfov: 60.0
       vfov: 60.0
       max_m: 3.5
-      flip_lr: false          # BENCH: tof_probe.py --orient, then set
+      flip_lr: true           # 2026-11-24 bench calibration on the aircraft (was false)
       flip_ud: false
-      transpose: false
+      transpose: true
       range_kind: radial      # BENCH: radial | perpendicular
       valid_status: [5, 9]
+    # rear ToF: new board fitted 2026-11-24, orientation set on the bench with tof_view.py (viewed facing the tail)
     rear:
       bearing: 180
-      bus: 1                  # TWI1 = /dev/i2c-1, header pins 38 (SDA?) / 40 (SCL?) - verify
+      bus: 1                  # TWI1 = /dev/i2c-1, header pins 38 (SDA) / 40 (SCL), checked against the official pinout 2026-11-30
       addr: 0x29
       hz: 15
       n: 8
@@ -74,8 +75,8 @@ tof:
       vfov: 60.0
       max_m: 3.5
       flip_lr: false
-      flip_ud: false
-      transpose: false
+      flip_ud: true
+      transpose: true
       range_kind: radial
       valid_status: [5, 9]
 
