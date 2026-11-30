@@ -46,6 +46,9 @@ class SafetyGovernor:
         self.events: list[str] = []
         self.invalid_commands = 0
         self.invalid_limit = max(1, int(s.get("invalid_command_land_count", 5)))
+        # Beyond the geofence forward is zeroed. With fence_inward (set by a caller, off by default) only while the
+        # heading points outward: a drone that drifted out and faces back in may fly home (x5 drift study, 2026-11-27).
+        self.fence_inward = False
 
     def hover(self, reason: str) -> FlightCommand:
         """An immediate stop also resets slew history for a controlled recovery."""
@@ -88,7 +91,9 @@ class SafetyGovernor:
                 notes.append("floor")
         if tel.x_m is not None and tel.y_m is not None:
             r = math.hypot(tel.x_m, tel.y_m)
-            if r > self.fence and out["forward"] > 0:
+            inward = (self.fence_inward and tel.yaw_deg is not None
+                      and math.cos(math.radians(tel.yaw_deg) - math.atan2(tel.y_m, tel.x_m)) < 0.0)
+            if r > self.fence and out["forward"] > 0 and not inward:
                 out["forward"] = 0.0
                 notes.append("geofence")
         if tel.battery_pct is not None and tel.battery_pct < self.min_batt:

@@ -340,6 +340,8 @@ class TwinDrone(Drone):
         jit0: float = 0.0,
         jit_yaw: float = 0.0,
         jit_tau: float = 0.5,
+        ood_drift: float | None = None,
+        ood_gust: float | None = None,
     ):
         self.world = world
         self.pos = np.array(start, dtype=float)
@@ -416,8 +418,9 @@ class TwinDrone(Drone):
             self.half = "L" if orng.random() < 0.5 else "R"
         elif ood == "wind":
             a = orng.uniform(0, 2 * math.pi)
-            self.drift = OOD_DRIFT * np.array([math.cos(a), math.sin(a), 0.0])
-            self.wind = OOD_GUST
+            # ood_drift / ood_gust (x5 drift study, 2026-11-27): magnitude sweeps; None = the module defaults
+            self.drift = (OOD_DRIFT if ood_drift is None else ood_drift) * np.array([math.cos(a), math.sin(a), 0.0])
+            self.wind = OOD_GUST if ood_gust is None else ood_gust
         elif ood == "tof":
             t = 0.0
             while t < 600.0:  # fault windows (start, end), one draw per second

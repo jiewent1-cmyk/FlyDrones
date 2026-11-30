@@ -16,6 +16,7 @@ These are working copies, kept as they were run. Paths inside the scripts still 
 | `sitl_bench/abl` | `~/sim/abl` | safety ablation of the new hardware layout (2026-11-21): `report.md`, `report_followup.md` (rounds 3 to 6 and Gazebo), `all_runs.csv` (10,236 SITL runs), tables per round, `gz/` (Gazebo matrices, scripts, result lines `matrix_e*.log`) |
 | `sitl_bench/field1119` | `~/sim/field1119` | rehearsal of the 2026-11-19 no-GPS AUTO mission: scripts, the four run logs, `README.md` with figures |
 | `gps_hover_20261123` | `~/sim/gps_hover` | GPS + compass hover study (2026-11-23, 2250 SITL runs): scripts, job lists, result tables, `report.md`; basis of `ecps295/ecps_gps_anchor.py` |
+| `x5_20261124` | `~/sim/x5` | five-day Gazebo campaign (2026-11-24 .. 11-28, 3188 flights): control arms with the shield on, N5 acceptance, N4 stress tests, geofence drift fix, classical baseline; `runs.csv`, `twin.csv`, Chinese report `report.zh.md` |
 | `bench_20261118` | Mac | bench-day tools (`s7_watch.py`, `tof_view.py`, `flow_check.py`) and FC parameters before / after |
 | `rl_h2` | `~/sim/rl_h2` | Gazebo matrices, chain scripts and patch scripts of the hover / hold / PIL work (`hv`, `n3a`, `s5gz`-`s7gz`) |
 | `rl_trk` | `~/sim/rl_trk` | TargetTrack matrix scripts not already under `ecps295/gazebo` |

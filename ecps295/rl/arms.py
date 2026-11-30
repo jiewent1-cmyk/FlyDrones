@@ -11,6 +11,9 @@
   bypass      no LIF: pseudo DN rates are a fixed-sign linear map of the encoder input rates (same anatomy as
               MiniFly: flow + haltere -> DNg02, ipsilateral loom + blank + near -> DNp03, loom - threshold -> DNp01)
               with 8 tunable gains (cfg["bypass"]), so the decoder/state machine can be optimised on raw features
+  classic     control C: no LIF and no decoder; classic_ctrl.ClassicController (centering, time to contact, saccades,
+              flow speed regulation, ventral retreat; cfg["classic"]) maps this tick's retina output (the VisualFrame
+              the encoder turns into the brain's inputs) to the FlightCommand. Retina, pilot safety layers unchanged
   black       camera frames are all zero            (evaluation only)
   frozen      camera repeats its first frame         (evaluation only)
   noloom      LPLC2 / LC4 / LCb / LCn inputs silenced (evaluation only)
@@ -105,6 +108,31 @@ def install(arm: str, brain, pilot, drone, cfg: dict, seed: int = 0) -> None:
         brain.last_counts = np.zeros(1, np.int64)  # EcpsPilot.tick reads these; the LIF never runs in this arm
         brain.last_raster = []
         brain.tick = tick
+    elif arm == "classic":
+        from classic_ctrl import ClassicController
+
+        ctrl = ClassicController.for_pilot(cfg, pilot.retina)
+        seen = {"vision": None, "yaw": 0.0}
+        enc = pilot.encoder.encode
+
+        def encode(vision, yaw_rate_dps=0.0, extra=None):  # the exact frame / gyro the brain's inputs are made from
+            seen["vision"], seen["yaw"] = vision, yaw_rate_dps
+            return enc(vision, yaw_rate_dps, extra)
+
+        def tick(inputs, ms):
+            out = {k: _mean(inputs, k) for k in brain.input_specs}
+            out.update({k: 0.0 for k in brain.output_specs})
+            brain.last_rates = out
+            brain.realtime_factor = float("inf")
+            return out
+
+        pilot.encoder.encode = encode
+        brain.last_counts = np.zeros(1, np.int64)  # as bypass: EcpsPilot.tick reads these; the LIF never runs
+        brain.last_raster = []
+        brain.tick = tick
+        pilot.decoder.update = lambda rates, dt: ctrl.update(seen["vision"], seen["yaw"], dt)
+        pilot.decoder.escapes = ctrl.escapes  # same list: episode / run_g4 logs and StructGuard read decoder.escapes
+        pilot.classic = ctrl
     elif arm == "noloom":
         orig = brain.tick
         silence = {f"{g}_{s}" for g in ("LPLC2", "LC4", "LCb", "LCn") for s in "LR"}

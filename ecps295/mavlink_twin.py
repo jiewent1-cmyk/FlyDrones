@@ -77,6 +77,11 @@ class Ecps295MavlinkDrone(MavlinkDrone):
 
         self.drift_mps = float(os.environ.get("ECPS_DRIFT_MPS", "0") or 0.0)
         self.drift_dir = 0.0
+        # x5 (2026-11-27): ECPS_DRIFT_HOLD=1 keeps the position hold (ECPS_HOLD=pos) under the drift hook; the hover target
+        # then slides with the drift (FC boot time as the clock), so hover and patrol see the same uncompensated drift.
+        # Off (default) = the hook as in N4: every command goes out as velocity + drift, the position hold is skipped
+        self.drift_hold = os.environ.get("ECPS_DRIFT_HOLD", "0") == "1"
+        self._drift_tb: float | None = None
         # hover hold (2026-10-20, hover_test.py results): ECPS_HOLD=pos turns a command with no horizontal motion into a
         # LOCAL_NED position target at the EKF position where the hover began (drift rms 14 -> 5 cm in Gazebo), and caps
         # the yaw rate of a turn in place at ECPS_HOLD_YAW_DPS (15: peak drift 13.5 -> 9.5 cm). Default vel = unchanged.
@@ -533,6 +538,8 @@ class Ecps295MavlinkDrone(MavlinkDrone):
         self._heartbeat()
         self.send_ext_height()
         if self.drift_mps > 0 and self.m is not None:
+            if self.drift_hold and self.hold == "pos" and self._send_hold(cmd, drift=True):
+                return
             att = self.m.messages.get("ATTITUDE")
             yw = att.yaw if att is not None else 0.0
             dn, de = self.drift_mps * math.cos(self.drift_dir), self.drift_mps * math.sin(self.drift_dir)
@@ -544,13 +551,13 @@ class Ecps295MavlinkDrone(MavlinkDrone):
             return
         super().send(cmd)
 
-    def _send_hold(self, cmd) -> bool:
+    def _send_hold(self, cmd, drift: bool = False) -> bool:
         """Position-target hover (ECPS_HOLD=pos); False when the command moves horizontally (then velocity as before)."""
         vx, vy = cmd.forward * self.v_max, cmd.lateral * self.v_max
         lp = self.m.messages.get("LOCAL_POSITION_NED")
         now = time.monotonic()
         if math.hypot(vx, vy) >= self.hold_eps or lp is None:
-            self.hold_anchor = self._brake_t0 = None
+            self.hold_anchor = self._brake_t0 = self._drift_tb = None
             return False
         if self.hold_anchor is None and self.hold_brake > 0:
             if self._brake_t0 is None:
@@ -565,6 +572,12 @@ class Ecps295MavlinkDrone(MavlinkDrone):
             self.hold_anchor = [lp.x - off[0], lp.y - off[1], lp.z]
         else:  # a climb / descent while hovering moves the height target with it
             self.hold_anchor[2] += vz * min(0.25, now - self._hold_t)
+            if drift and self._drift_tb is not None:  # ECPS_DRIFT_HOLD: the target slides with the drift (sim time)
+                dts = max(0.0, min(0.5, lp.time_boot_ms / 1000.0 - self._drift_tb))
+                self.hold_anchor[0] += self.drift_mps * math.cos(self.drift_dir) * dts
+                self.hold_anchor[1] += self.drift_mps * math.sin(self.drift_dir) * dts
+        if drift:
+            self._drift_tb = lp.time_boot_ms / 1000.0
         self._hold_t = now
         yr = max(-self.hold_yr_max, min(self.hold_yr_max, cmd.yaw * self.yr_max))
         n, e, z = self.hold_anchor

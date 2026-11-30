@@ -1,0 +1,55 @@
+2026-11-24 16:31:43 q1 start (792 lines, 3 instances, 36 GB free)
+2026-11-25 17:29:54 q1 finished: 792 results, 0 failed
+2026-11-25 17:29:54 q1 start (792 lines, 2 instances, 30 GB free)
+2026-11-25 17:48:01 q1 finished: 792 results, 0 failed
+2026-11-25 17:48:01 qcl start (132 lines, 3 instances, 30 GB free)
+2026-11-25 21:22:35 qcl finished: 132 results, 0 failed
+2026-11-25 21:22:35 q2 start (396 lines, 3 instances, 30 GB free)
+2026-11-26 00:11:46 twin speed start
+2026-11-26 02:33:20 twin speed end
+2026-11-26 02:33:20 twin shuffle start
+2026-11-26 08:05:56 q2 finished: 396 results, 0 failed
+2026-11-26 08:05:56 qcl2 start (66 lines, 3 instances, 27 GB free)
+2026-11-26 08:15:25 twin shuffle end
+2026-11-26 09:37:35 qcl2 finished: 66 results, 0 failed
+2026-11-26 09:37:35 q3 start (240 lines, 3 instances, 27 GB free)
+2026-11-26 15:12:16 q3 finished: 240 results, 0 failed
+2026-11-26 15:12:17 q3f5 start (40 lines, 3 instances, 26 GB free)
+2026-11-26 16:09:54 q3f5 finished: 40 results, 0 failed
+2026-11-26 16:09:54 q3d3 start (40 lines, 3 instances, 26 GB free)
+2026-11-26 17:21:00 q3d3 finished: 40 results, 0 failed
+2026-11-26 17:21:01 q3c start (120 lines, 3 instances, 25 GB free)
+2026-11-26 20:13:21 q3c finished: 120 results, 0 failed
+2026-11-26 20:13:21 q3d6 start (40 lines, 3 instances, 25 GB free)
+2026-11-26 21:12:30 q3d6 finished: 40 results, 0 failed
+2026-11-26 21:12:30 q3f10 start (40 lines, 3 instances, 25 GB free)
+2026-11-26 22:12:42 q3f10 finished: 40 results, 0 failed
+2026-11-26 22:12:43 q4 start (60 lines, 3 instances, 25 GB free)
+2026-11-27 01:07:55 q4 finished: 60 results, 0 failed
+2026-11-27 01:07:55 q5 start (330 lines, 3 instances, 25 GB free)
+2026-11-27 09:03:40 q5 finished: 330 results, 0 failed
+2026-11-27 09:03:41 q6h6 start (40 lines, 3 instances, 23 GB free)
+2026-11-27 10:51:56 q6h6 finished: 40 results, 0 failed
+2026-11-27 10:51:56 q6d4 start (40 lines, 3 instances, 23 GB free)
+2026-11-27 11:48:10 q6d4 finished: 40 results, 0 failed
+2026-11-27 11:48:10 q6d5 start (40 lines, 3 instances, 23 GB free)
+2026-11-27 12:44:22 q6d5 finished: 40 results, 0 failed
+2026-11-27 12:44:22 q6h3 start (40 lines, 3 instances, 23 GB free)
+2026-11-27 13:41:10 q6h3 finished: 40 results, 0 failed
+2026-11-27 13:41:11 q7d6 start (40 lines, 3 instances, 23 GB free)
+2026-11-27 14:37:58 q7d6 finished: 40 results, 0 failed
+2026-11-27 14:37:58 q7f10 start (40 lines, 3 instances, 23 GB free)
+2026-11-27 15:34:55 q7f10 finished: 40 results, 0 failed
+2026-11-27 15:34:56 q7d0 start (40 lines, 3 instances, 23 GB free)
+2026-11-27 16:32:12 q7d0 finished: 40 results, 0 failed
+2026-11-27 19:07:13 q8n start (132 lines, 3 instances, 23 GB free)
+2026-11-27 22:10:29 q8n finished: 132 results, 0 failed
+2026-11-27 22:10:29 q8d4 start (40 lines, 3 instances, 23 GB free)
+2026-11-27 23:07:46 q8d4 finished: 40 results, 0 failed
+2026-11-27 23:07:47 q8d5 start (40 lines, 3 instances, 22 GB free)
+2026-11-28 00:04:50 q8d5 finished: 40 results, 0 failed
+2026-11-28 00:04:50 q8w start (80 lines, 3 instances, 22 GB free)
+2026-11-28 01:55:10 q8w finished: 80 results, 0 failed
+2026-11-28 01:55:10 q8s start (320 lines, 3 instances, 23 GB free)
+2026-11-28 09:11:47 q8s finished: 320 results, 0 failed
+2026-11-28 21:51:51 q9n start (132 lines, 3 instances, 20 GB free)
