@@ -1,6 +1,6 @@
 # Figures and diagrams
 
-One page with every picture in the `ecps295/` documents: 147 data figures and photos, 46 diagrams, from 47 documents. Each entry links to the document that explains it.
+One page with every picture in the `ecps295/` documents: 154 data figures and photos, 46 diagrams, from 48 documents. Each entry links to the document that explains it.
 
 Data figures are made by the `make_figures.py` script next to each `figures/` directory, from the result files in the same directory. Diagrams are Mermaid blocks inside the documents; GitHub draws them.
 
@@ -563,4 +563,18 @@ Document: [`experiments/sitl_bench/val8/README.md`](../experiments/sitl_bench/va
 | <a href="../experiments/sitl_bench/val8/figures/fig4_guard_delay.png"><img src="../experiments/sitl_bench/val8/figures/fig4_guard_delay.png" width="320" alt="guard 从第一次改写测距参数到首次跳闸状态行的延迟，按条件分列"></a> | Figure 4. guard 跳闸延迟：首次出现 `tripped=1` 的状态行时刻 − 第一次 `SIM_SONAR_POS_Z` 改动时刻。两个时钟的对齐方法见 `make_figures.py` 文件头：用同一次解锁→上锁事件的 `guard_disarm_log_t − s1` 得到偏移（56 次运行，范围 −0.115…0.170 s，中位数 0.022 s），对所有运行扣除中位偏移。状态行约 1 Hz，所以这是**上界，粒度约 1 s**；延迟从阶梯的**第一步**算起，不是从读数偏差超过阈值那一刻算起。未跳闸的 4 次没有点。来源：results.csv；脚本：make_figures.py。 |
 | <a href="../experiments/sitl_bench/val8/figures/fig5_touchdown_speed.png"><img src="../experiments/sitl_bench/val8/figures/fig5_touchdown_speed.png" width="320" alt="每次运行的着陆速度，按条件分列"></a> | Figure 5. 每次运行的着陆速度 `touchdown_mps`（点：单次运行；黑线：条件中位数）。颜色含义同 Figure 3。来源：results.csv；脚本：make_figures.py。 |
 | <a href="../experiments/sitl_bench/val8/figures/fig6_guard_e_traces.png"><img src="../experiments/sitl_bench/val8/figures/fig6_guard_e_traces.png" width="320" alt="每个条件一个示例运行的 guard 水平差 e 随时间变化，12 个子图"></a> | Figure 6. guard 水平差 `e` 随时间变化（每个条件取第 1 次重复作示例；横轴：自第一次改写测距参数起的时间 s，`clean` 为自解锁起；点线：示例运行的首次跳闸状态行；虚线：±`e_m` = 0.7 m）。`a`、`i` 子图中橙色线为 guard 未跳闸的运行（`i` 的 3 次都未跳闸，示例 `i_r1` 本身即是）。状态行约 1 Hz，短脉冲的峰值可能被漏掉。来源：guard_status.csv、results.csv；脚本：make_figures.py。 |
+
+### x5: five-day Gazebo campaign (2026-11-24 .. 11-28)
+
+Document: [`experiments/x5_20261124/README.md`](../experiments/x5_20261124/README.md)
+
+| Figure | What it shows |
+|---|---|
+| <a href="../experiments/x5_20261124/figures/fig1_control_arms.png"><img src="../experiments/x5_20261124/figures/fig1_control_arms.png" width="320" alt="Control arms with the shield on"></a> | Figure 1. Shield clamp ticks (left) and coverage (right) per control arm, 66 paired worlds, Gazebo 120 s: the intact brain (w2) needs the shield least of the spiking arms; bypass needs it never; rewired connectomes (shf1..10) all sit above w2. Data: runs.csv (q1, q5, qcl, qcl2); script: make_figures.py. |
+| <a href="../experiments/x5_20261124/figures/fig2_twin_shuffle_null.png"><img src="../experiments/x5_20261124/figures/fig2_twin_shuffle_null.png" width="320" alt="Fast-twin wiring-shuffle null distribution"></a> | Figure 2. Fast twin, 30 rewired connectomes on 32 worlds: per-arm median clamp ticks and coverage, intact / brainoff / bypass marked. Intact has the fewest clamp ticks by the median (rank 1 of 31), but only rank 12 by the mean. Data: twin.csv (shuffle); script: make_figures.py. |
+| <a href="../experiments/x5_20261124/figures/fig3_drift.png"><img src="../experiments/x5_20261124/figures/fig3_drift.png" width="320" alt="Drift cliff and geofence fix"></a> | Figure 3. Runs with contact (of 40, Clopper-Pearson 95 %) and median minimum clearance against uncompensated drift: the cliff from 0.04 m/s disappears with the geofence fix; keeping position hold only halves it. Data: runs.csv (q3d*, q6*, q7*, q8d*, q8w); script: make_figures.py. |
+| <a href="../experiments/x5_20261124/figures/fig4_speed.png"><img src="../experiments/x5_20261124/figures/fig4_speed.png" width="320" alt="Coverage against cruise speed"></a> | Figure 4. Mean coverage against cruise speed (95 % bootstrap): in Gazebo bypass >= intact > classical at every speed; the fast twin does not reproduce the bypass advantage. Data: runs.csv (q3, q3c, q8s), twin.csv (speed); script: make_figures.py. |
+| <a href="../experiments/x5_20261124/figures/fig5_stress.png"><img src="../experiments/x5_20261124/figures/fig5_stress.png" width="320" alt="N4 stress tests"></a> | Figure 5. Minimum clearance per stress arm, 40 worlds each: ToF noise, range, rate and cruise speed change nothing; heavy optical-flow noise (fl10) gives 4/40 contacts. Data: runs.csv (q3 family); script: make_figures.py. |
+| <a href="../experiments/x5_20261124/figures/fig6_acceptance.png"><img src="../experiments/x5_20261124/figures/fig6_acceptance.png" width="320" alt="N5 acceptance on unseen worlds"></a> | Figure 6. Minimum clearance on the 132 unseen worlds: w2, w1 and the geofence-fixed w2 (dc) 0/132 contacts, the old v4 without shield 10/132. Data: runs.csv (q2, q8n); script: make_figures.py. |
+| <a href="../experiments/x5_20261124/figures/fig7_long.png"><img src="../experiments/x5_20261124/figures/fig7_long.png" width="320" alt="300 s flights"></a> | Figure 7. 300 s flights, w2 against w1 on the same 30 worlds and seeds: the rear board cuts shield clamp ticks (median 112 vs 386) at equal coverage. Data: runs.csv (q4); script: make_figures.py. |
 

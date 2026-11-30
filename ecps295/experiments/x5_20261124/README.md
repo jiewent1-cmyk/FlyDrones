@@ -16,6 +16,29 @@ there is no real-flight data. Full report (Chinese): [`report.zh.md`](report.zh.
 | Cause of the cliffs | The **geofence**, not the shield: outside the 2.0 m fence the safety governor zeroed every forward command, including the shield's push away from the rear net |
 | Fix (`fence_inward`, `nearest_last` under `struct.shield`, default off; config `minifly/x5_w2map_dc.yaml`) | Drift 0.04 / 0.05 / 0.06: 8 / 10 / 19 -> 0 / 0 / 0 of 40; heavy flow noise 4 -> 0; drift 0 unchanged; front-only airframe at 0.06: 22 -> 5 |
 
+## Figures
+
+![Control arms with the shield on](figures/fig1_control_arms.png)
+*Figure 1. Shield clamp ticks (left) and coverage (right) per control arm, 66 paired worlds, Gazebo 120 s: the intact brain (w2) needs the shield least of the spiking arms; bypass needs it never; rewired connectomes (shf1..10) all sit above w2. Data: runs.csv (q1, q5, qcl, qcl2); script: make_figures.py.*
+
+![Fast-twin wiring-shuffle null distribution](figures/fig2_twin_shuffle_null.png)
+*Figure 2. Fast twin, 30 rewired connectomes on 32 worlds: per-arm median clamp ticks and coverage, intact / brainoff / bypass marked. Intact has the fewest clamp ticks by the median (rank 1 of 31), but only rank 12 by the mean. Data: twin.csv (shuffle); script: make_figures.py.*
+
+![Drift cliff and geofence fix](figures/fig3_drift.png)
+*Figure 3. Runs with contact (of 40, Clopper-Pearson 95 %) and median minimum clearance against uncompensated drift: the cliff from 0.04 m/s disappears with the geofence fix; keeping position hold only halves it. Data: runs.csv (q3d*, q6*, q7*, q8d*, q8w); script: make_figures.py.*
+
+![Coverage against cruise speed](figures/fig4_speed.png)
+*Figure 4. Mean coverage against cruise speed (95 % bootstrap): in Gazebo bypass >= intact > classical at every speed; the fast twin does not reproduce the bypass advantage. Data: runs.csv (q3, q3c, q8s), twin.csv (speed); script: make_figures.py.*
+
+![N4 stress tests](figures/fig5_stress.png)
+*Figure 5. Minimum clearance per stress arm, 40 worlds each: ToF noise, range, rate and cruise speed change nothing; heavy optical-flow noise (fl10) gives 4/40 contacts. Data: runs.csv (q3 family); script: make_figures.py.*
+
+![N5 acceptance on unseen worlds](figures/fig6_acceptance.png)
+*Figure 6. Minimum clearance on the 132 unseen worlds: w2, w1 and the geofence-fixed w2 (dc) 0/132 contacts, the old v4 without shield 10/132. Data: runs.csv (q2, q8n); script: make_figures.py.*
+
+![300 s flights](figures/fig7_long.png)
+*Figure 7. 300 s flights, w2 against w1 on the same 30 worlds and seeds: the rear board cuts shield clamp ticks (median 112 vs 386) at equal coverage. Data: runs.csv (q4); script: make_figures.py.*
+
 ## Queues
 
 Each `queues/<q>.txt` is a run matrix (one flight per line: tag, world, `<config>@<arm>`, brain seed, `run_g4.py` options);
