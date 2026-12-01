@@ -451,7 +451,7 @@ function trkChip(t) {
 // ---------------------------------------------------------------- settings
 function fillSettings(s) {
   $("sHost").value = s.host; $("sEcl").value = s.ecl; $("sMav").value = s.mav;
-  $("sStreams").checked = !!s.streams; $("sRecAuto").checked = !!s.rec_auto;
+  $("sStreams").checked = !!s.streams; $("sRecAuto").checked = !!s.rec_auto; $("sRecStreams").checked = s.rec_streams !== false;
   $("sCamHz").value = String(Math.round(s.cam_hz || 5));
   $("sEclKey").placeholder = s.eclKeySet ? L("已保存到钥匙串（留空保持不变）", "Saved in Keychain (blank keeps it)") : L("必填：从 Pi 安全复制 console.key 并 base64 编码", "Required: securely copy Pi console.key and base64 encode it");
   $("sBw").value = String(s.bw == null ? -1 : s.bw);
@@ -462,7 +462,7 @@ $("bConnect").onclick = () => {
   link.send({ c: "connect", host: $("sHost").value.trim(), ecl: +$("sEcl").value, mav: +$("sMav").value, eclKey: $("sEclKey").value.trim() });
   $("sEclKey").value = "";
   link.send({ c: "streams", on: $("sStreams").checked });
-  link.send({ c: "rec", auto: $("sRecAuto").checked });
+  link.send({ c: "rec", auto: $("sRecAuto").checked, streams: $("sRecStreams").checked });
   link.send({ c: "cam", hz: +$("sCamHz").value, color_w: +$("sColorW").value });
   link.send({ c: "bw", lvl: +$("sBw").value });
   $("settings").classList.remove("on");

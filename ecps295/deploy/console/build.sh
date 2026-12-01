@@ -17,7 +17,7 @@ for try in 1 2 3; do
   mkdir -p "$SRC" "$APP/Contents/MacOS" "$APP/Contents/Resources"
   cp -R mac/Sources mac/web mac/Info.plist "$SRC"/ && [ ! -f mac/AppIcon.icns ] || cp mac/AppIcon.icns "$SRC"/
   if swiftc -O -swift-version 5 -target "$(uname -m)-apple-macos13.0" \
-       -framework AppKit -framework WebKit -framework Network \
+       -framework AppKit -framework WebKit -framework Network -framework AVFoundation \
        "$SRC"/Sources/*.swift -o "$APP/Contents/MacOS/ECPSConsole" 2> "$OUT/swiftc.log"; then
     js_ok=1
     if command -v node >/dev/null; then
