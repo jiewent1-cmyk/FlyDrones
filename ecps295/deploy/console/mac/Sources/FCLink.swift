@@ -21,6 +21,7 @@ final class FCLink {
     private var listener: NWListener?       // listener path (router Mode=Normal -> this Mac)
     private var inConn: NWConnection?       // the accepted flow from the router
     private var inRxT = 0.0                 // last frame received on inConn
+    private var inT0 = 0.0                  // when inConn was accepted
     private var listenPort: UInt16 = 0
     private(set) var host = ""
     private(set) var port: UInt16 = 14550
@@ -73,7 +74,9 @@ final class FCLink {
 
     init(queue: DispatchQueue) { q = queue }
 
-    func connect(host: String, port: UInt16) {
+    /// listenPort: the local port of the listener path when it is not `port` (tools/fclink_selftest.py, where the
+    /// "router" and this link share one machine).
+    func connect(host: String, port: UInt16, listenPort lp: UInt16? = nil) {
         self.host = host
         self.port = port
         conn?.cancel()
@@ -99,7 +102,7 @@ final class FCLink {
         c.start(queue: q)
         receive(c)
         Log.info("MAVLink -> \(host):\(port) (sysid \(enc.sysid))")
-        listen(port: port)
+        listen(port: lp ?? port)
     }
 
     /// Listener on local UDP `port` for a router that pushes to this Mac (Mode=Normal). Restarted only on a port change.
@@ -121,6 +124,11 @@ final class FCLink {
                 }
                 self.inConn?.cancel()
                 self.inConn = c
+                self.inT0 = mono()
+                c.stateUpdateHandler = { [weak self, weak c] st in
+                    guard let self = self, let c = c, c === self.inConn else { return }
+                    if case .failed(let e) = st { self.dropIn("failed: \(e.localizedDescription)") }
+                }
                 c.start(queue: self.q)
                 self.receiveIn(c)
                 Log.info("MAVLink <- \(c.endpoint) on local :\(port)")
@@ -146,8 +154,25 @@ final class FCLink {
         c.receiveMessage { [weak self] data, _, _, err in
             guard let self = self, c === self.inConn else { return }
             if let d = data, !d.isEmpty { self.inRxT = mono(); self.handle(d) }
-            if err == nil { self.receiveIn(c) }
+            if let e = err {
+                self.dropIn("receive error: \(e.localizedDescription)")
+            } else {
+                self.receiveIn(c)
+            }
         }
+    }
+
+    /// Give up the router's flow: its next datagram reaches the listener as a new flow. 2026-12-01: the console showed
+    /// "no FC heartbeat" for minutes while the FC frames kept arriving at this port (4 kB/s at the socket): the flow
+    /// was no longer read and nothing started it again (seen right after the Pi came up on the NetBird tunnel; an
+    /// error on the flow used to end its receive loop for good). Now a flow that fails, returns an error or delivers
+    /// nothing for 3 s (tick) is dropped, so the link comes back by itself.
+    private func dropIn(_ why: String) {
+        guard let c = inConn else { return }
+        Log.info("MAVLink listener: flow from \(c.endpoint) dropped (\(why))")
+        c.cancel()
+        inConn = nil
+        inRxT = 0
     }
 
     private func receive(_ c: NWConnection) {
@@ -175,6 +200,7 @@ final class FCLink {
             reconnectAt = 0
             connect(host: host, port: port)
         }
+        if inConn != nil, now - max(inRxT, inT0) > 3.0 { dropIn("silent for 3 s") }
         if now - lastHbSent >= 1.0 {
             lastHbSent = now
             send(enc.heartbeat())
