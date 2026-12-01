@@ -1,7 +1,8 @@
 #!/usr/bin/env python3
 """ECPS295 course mission tool: the 20 ft cage AUTO waypoint flight (take off, square, return, land).
 
-The FC flies the mission itself (ArduCopter AUTO) on optical flow + the companion's route-B height.
+The FC flies the mission itself (ArduCopter AUTO) on optical flow + its own downward rangefinder (MTF-01) for the
+height (EK3_SRC1_POSZ 2 since 2026-11-30; before that the companion's route-B relay, POSZ 6).
 There is no GPS position: the companion sets a fixed EKF origin (33.6430, -117.8420, 20 m) while the
 vehicle is disarmed, so every waypoint is a position relative to that origin.
 
@@ -127,12 +128,13 @@ REPORT_ONLY = {
     "FS_GCS_TIMEOUT": (5.0, "FC value: 5 s without the companion heartbeat before the failsafe"),
     "EK3_SRC1_POSXY": (0.0, "FC value: no GPS position is fused (flow only)"),
     "EK3_SRC1_VELXY": (5.0, "FC value: optical flow velocity"),
-    "EK3_SRC1_POSZ": (6.0, "FC value: the companion's route-B height (external nav / vision)"),
-    "FLOW_FYSCALER": (220.0, "FC value: +22 % on the forward axis, suspect (see the report)"),
+    "EK3_SRC1_POSZ": (2.0, "FC value since 2026-11-30: the FC's own rangefinder (was 6, the companion's route-B relay)"),
+    "VISO_TYPE": (0.0, "FC value since 2026-11-30: no external-nav height from the companion"),
+    "FLOW_FYSCALER": (0.0, "FC value since 2026-11-30 (220 until then: +22 % forward, the 11-25 LOITER oscillation suspect)"),
 }
 
 # parameters of the flight itself that the tool needs but does not write
-CONTEXT_ONLY = ("EK3_SRC1_POSXY", "EK3_SRC1_VELXY", "EK3_SRC1_POSZ", "FS_GCS_ENABLE", "FS_OPTIONS",
+CONTEXT_ONLY = ("EK3_SRC1_POSXY", "EK3_SRC1_VELXY", "EK3_SRC1_POSZ", "VISO_TYPE", "FS_GCS_ENABLE", "FS_OPTIONS",
                 "FS_GCS_TIMEOUT", "FLOW_FYSCALER")
 
 # DataFlash logging (ArduCopter 4.7.0, ~/sim/ap-fw470): checked and reported, never written by this tool.
