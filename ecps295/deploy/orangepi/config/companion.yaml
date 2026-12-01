@@ -11,7 +11,8 @@ mavlink:
   home_frame: true            # 2026-11-25: the pilot's x / y start at the arming point, not the EKF origin (real_drone._to_home_frame)
   ekf_origin: [33.6430, -117.8420, 20.0]  # no GPS: set while disarmed so the FC streams LOCAL_POSITION_NED (fixed, as in the sim)
   ext_height: true            # route B: VISION_POSITION_ESTIMATE z = -height above floor, 20 Hz
-                              # needs EK3_SRC1_POSZ 6, VISO_TYPE 1 on the FC (config/fc_flight.parm)
+                              # 2026-11-30: the FC uses its own rangefinder (EK3_SRC1_POSZ 2, VISO_TYPE 0) and ignores
+                              # this relay; kept on so switching back to route B is only an FC change
 
 guard:                        # companion-only safety layer (real_drone.py, 2026-10-16); max flight time = model safety.max_flight_s
   tof_stale_s: 0.3            # a ToF frame older than this: hover (and no hand-over)

@@ -83,8 +83,8 @@ flowchart TD
 通过受信任的 SSH 连接将 key 安全复制到 Mac；在应用连接设置中粘贴 `base64 -i console.key` 输出，应用保存在钥匙串。
 ECL1 报文使用 HMAC-SHA256、30 秒时间窗和递增序号；更换控制 Mac 或重装前应安全备份 key。不能通过 NetBird 做飞控连接。
 
-首次 Guided 启动会读回并比对 `fc_flight.parm` 中每个参数；不符或未响应时拒绝 Guided。参数文件暂列 2S 低压阈值 7.0/6.8 V，
-这不是已校准的电池配置：真机使用前须按实际电池确认阈值，并先征得 TA 同意启用低电压降落；更换电池规格后重新校准。参数文件不会由安装脚本自动写入飞控。FS_GCS_TIMEOUT 为 5 秒；应先无桨验证所有 failsafe 和围栏动作。
+首次 Guided 启动会读回并比对 `fc_flight.parm` 中每个参数；不符或未响应时拒绝 Guided。参数文件列 2S 低压阈值 6.6/6.4 V（2026-11-25 复核），
+更换电池规格后重新确认。2026-11-30 起高度改为飞控直接用下视测距（`EK3_SRC1_POSZ 2`、`VISO_TYPE 0`），围栏按 11-25 决定关闭（`FENCE_ENABLE 0`）。参数文件不会由安装脚本自动写入飞控。FS_GCS_TIMEOUT 为 5 秒；应先无桨验证所有 failsafe 和围栏动作。
 
 ```sh
 R=/opt/ecps295; PY=$R/venv/bin/python

@@ -1,7 +1,8 @@
 #!/usr/bin/env python3
 """ECPS295 course mission tool: the 20 ft cage AUTO waypoint flight (take off, square, return, land).
 
-The FC flies the mission itself (ArduCopter AUTO) on optical flow + the companion's route-B height.
+The FC flies the mission itself (ArduCopter AUTO) on optical flow + its own downward rangefinder (MTF-01) for the
+height (EK3_SRC1_POSZ 2 since 2026-11-30; before that the companion's route-B relay, POSZ 6).
 There is no GPS position: the companion sets a fixed EKF origin (33.6430, -117.8420, 20 m) while the
 vehicle is disarmed, so every waypoint is a position relative to that origin.
 
@@ -127,12 +128,13 @@ REPORT_ONLY = {
     "FS_GCS_TIMEOUT": (5.0, "FC value: 5 s without the companion heartbeat before the failsafe"),
     "EK3_SRC1_POSXY": (0.0, "FC value: no GPS position is fused (flow only)"),
     "EK3_SRC1_VELXY": (5.0, "FC value: optical flow velocity"),
-    "EK3_SRC1_POSZ": (6.0, "FC value: the companion's route-B height (external nav / vision)"),
-    "FLOW_FYSCALER": (220.0, "FC value: +22 % on the forward axis, suspect (see the report)"),
+    "EK3_SRC1_POSZ": (2.0, "FC value since 2026-11-30: the FC's own rangefinder (was 6, the companion's route-B relay)"),
+    "VISO_TYPE": (0.0, "FC value since 2026-11-30: no external-nav height from the companion"),
+    "FLOW_FYSCALER": (0.0, "FC value since 2026-11-30 (220 until then: +22 % forward, the 11-25 LOITER oscillation suspect)"),
 }
 
 # parameters of the flight itself that the tool needs but does not write
-CONTEXT_ONLY = ("EK3_SRC1_POSXY", "EK3_SRC1_VELXY", "EK3_SRC1_POSZ", "FS_GCS_ENABLE", "FS_OPTIONS",
+CONTEXT_ONLY = ("EK3_SRC1_POSXY", "EK3_SRC1_VELXY", "EK3_SRC1_POSZ", "VISO_TYPE", "FS_GCS_ENABLE", "FS_OPTIONS",
                 "FS_GCS_TIMEOUT", "FLOW_FYSCALER")
 
 # DataFlash logging (ArduCopter 4.7.0, ~/sim/ap-fw470): checked and reported, never written by this tool.
@@ -455,7 +457,7 @@ class FC:
                 st["rng"] = msg.current_distance / 100.0
         elif k == "OPTICAL_FLOW":
             st["flow_q"] = msg.quality
-            st["flow_dist"] = msg.distance
+            st["flow_dist"] = getattr(msg, "ground_distance", None)  # MAVLink field name (2026-11-30: was .distance, crashed on the real FC)
         elif k == "SYS_STATUS":
             st["sensors"] = (msg.onboard_control_sensors_present, msg.onboard_control_sensors_enabled,
                              msg.onboard_control_sensors_health)
@@ -948,6 +950,14 @@ def cmd_preflight(args):
     check(volt is not None and volt > 3.0, "battery voltage", "%.2f V" % volt if volt else "no SYS_STATUS")
     if volt is not None and lowv is not None:
         check(volt > lowv, "battery above BATT_LOW_VOLT", "%.2f V > %.2f V" % (volt, lowv))
+    # 2026-11-30: a 3S pack (12.6 V) on this 2S-tuned airframe passed the check above. MOT_BAT_VOLT_MAX is the full
+    # pack the thrust scaling and the tune assume; well above it = more cells than tuned for (gain about x1.5 for 3S
+    # on 2S settings) and the low-voltage thresholds are meaningless.
+    vmax, _ = fc.param_get("MOT_BAT_VOLT_MAX")
+    if volt is not None and vmax:
+        check(volt <= vmax + 0.3, "battery matches the tune (<= MOT_BAT_VOLT_MAX + 0.3 V)",
+              "%.2f V, MOT_BAT_VOLT_MAX %.2f V%s" % (volt, vmax, "" if volt <= vmax + 0.3 else
+                                                     ": more cells than the airframe is set up for, do not fly"))
 
     check(st["rc_ok"], "RC input present", "%d channels, first four raw %s" %
           (st["rc_ch"], st["rc_values"]))
