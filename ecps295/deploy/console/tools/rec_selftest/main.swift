@@ -10,6 +10,8 @@
 //   rec_selftest nostreams   10 ticks with the "streams" setting off: no ecl.bin, no cam.mp4
 //   rec_selftest lowdisk     60 ticks with the free-space limit set above what the disk has, looked at every second:
 //                            the streams stop (video finished), fc.tlog and the telemetry go on
+//   rec_selftest manual      a recording started by hand, FC disarmed: it must go on; after the FC was armed once,
+//                            disarming ends it (the 10 s are 1 s here)
 //   rec_selftest probe <cam.mp4>   reads the video with AVFoundation (as QuickTime Player does): frame count, times
 
 import AVFoundation
@@ -82,6 +84,20 @@ if mode == "probe" {
     exit(reader.status == .completed ? 0 : 1)
 }
 let rec = Recorder()
+if mode == "manual" {
+    Recorder.autoStopAfter = 1.0
+    _ = rec.start(reason: "manual")
+    func feed(_ armed: Bool, _ seconds: Double) {
+        for _ in 0..<Int(seconds * 10) { rec.autoUpdate(armed: armed, fcFresh: true); Thread.sleep(forTimeInterval: 0.1) }
+    }
+    feed(false, 2.5)
+    let kept = rec.active
+    feed(true, 0.5)
+    let armedOn = rec.active
+    feed(false, 2.5)
+    print(jsonString(["dir": rec.dir!.path, "kept_while_disarmed": kept, "on_while_armed": armedOn, "stopped_after_disarm": !rec.active]))
+    exit(0)
+}
 rec.streams = mode != "nostreams"
 let ticks = mode == "nostreams" ? 10 : mode == "lowdisk" ? 60 : 100
 if mode == "lowdisk" {

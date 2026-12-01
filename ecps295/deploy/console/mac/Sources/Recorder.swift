@@ -35,6 +35,7 @@ final class Recorder {
     var auto = true  // start when the FC arms, stop 10 s after it disarms
     var streams = true  // also record the camera frames, brain view and ToF grids (read when a recording starts)
     private var disarmedSince = 0.0
+    private var sawArmed = false  // the FC was armed during this recording: only then does disarming end it
     private(set) var active = false
     private var streamsOn = false  // this recording writes ecl.bin and cam.mp4
     private var video: VideoTrack?
@@ -47,6 +48,7 @@ final class Recorder {
     static let streamTypes: Set<UInt8> = [2, 3, 5]  // ECLLink.T_BRAIN, T_CAM, T_TOF
     static let streamBacklogMax = 32 * 1024 * 1024  // bytes of ecl.bin waiting for the disk before messages are dropped
     static var streamMinFree: Int64 = 200 * 1024 * 1024  // below this the streams stop; tlog and telemetry carry on
+    static var autoStopAfter = 10.0  // seconds disarmed before a recording of an armed FC stops
     static var spaceCheckFlushes = 20  // free space is looked at every 10 s, on the writing queue (the call can take long)
 
     /// ECPS_REC_DIR=<folder> puts the recordings there (tests: tools/rec_selftest.py).
@@ -84,6 +86,7 @@ final class Recorder {
         started = mono()
         active = true
         streamsOn = streams
+        sawArmed = false
         camFrames = 0
         streamDrops = 0
         lock.lock()
@@ -196,13 +199,14 @@ final class Recorder {
         append("events.jsonl", d + Data("\n".utf8))
     }
 
-    /// Auto start / stop with the FC's arming state (10 Hz from AppCore).
+    /// Auto start / stop with the FC's arming state (10 Hz from AppCore). 2026-12-01: a recording started by hand
+    /// with the FC disarmed (bench) was stopped after 10 s; now only a recording that saw the FC armed ends this way.
     func autoUpdate(armed: Bool, fcFresh: Bool) {
         guard auto else { return }
         if armed && fcFresh && !active { start(reason: L("飞控已解锁", "FC armed")) }
         if active {
-            if armed { disarmedSince = 0 } else if disarmedSince == 0 { disarmedSince = mono() }
-            if disarmedSince > 0 && mono() - disarmedSince > 10 && mono() - started > 10 {
+            if armed { disarmedSince = 0; sawArmed = true } else if disarmedSince == 0 { disarmedSince = mono() }
+            if sawArmed && disarmedSince > 0 && mono() - disarmedSince > Recorder.autoStopAfter && mono() - started > Recorder.autoStopAfter {
                 event("record", L("停止记录（上锁 10 s）", "recording stopped (disarmed for 10 s)"))
                 stop()
                 disarmedSince = 0

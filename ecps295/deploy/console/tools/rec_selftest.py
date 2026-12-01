@@ -12,6 +12,7 @@ mac/Sources/Recorder.swift (+ Util.swift) and feeds it synthetic companion messa
   kill       the feed is killed (SIGKILL) while it records: ecl.bin reads up to the last flush, cam.mp4 plays
   nostreams  with the setting off there is no ecl.bin and no cam.mp4
   lowdisk    free disk space under the limit: the streams stop and the video is finished, fc.tlog goes on
+  manual     a recording started by hand with the FC disarmed is not ended by the auto stop
 
     python tools/rec_selftest.py [--keep] [--skip-kill]
 
@@ -196,6 +197,15 @@ def lowdisk_test(exe: Path, base: Path) -> None:
           "the video was finished with the frames taken until then", {k: x for k, x in v.items() if k != "pts"})
 
 
+def manual_test(exe: Path, base: Path) -> None:
+    print("manual: started by hand with the FC disarmed")
+    r = subprocess.run([str(exe), "manual"], capture_output=True, text=True, env={**os.environ, "ECPS_REC_DIR": str(base)})
+    st = last_json(r.stdout)
+    check(st.get("kept_while_disarmed") is True, "the recording goes on while the FC stays disarmed", st)
+    check(st.get("on_while_armed") is True and st.get("stopped_after_disarm") is True,
+          "once the FC was armed, disarming ends the recording")
+
+
 def main() -> int:
     ap = argparse.ArgumentParser(description=__doc__.splitlines()[0])
     ap.add_argument("--keep", action="store_true", help="keep the build and the recordings (the folder is printed)")
@@ -216,6 +226,7 @@ def main() -> int:
             kill_test(exe, tmp / "kill")
         nostreams_test(exe, tmp / "nostreams")
         lowdisk_test(exe, tmp / "lowdisk")
+        manual_test(exe, tmp / "manual")
     finally:
         if a.keep:
             print(f"kept: {tmp}")

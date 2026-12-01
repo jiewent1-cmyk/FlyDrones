@@ -175,7 +175,7 @@
       <label><span data-en="MAVLink port (mavlink-router GCS)">MAVLink 端口（mavlink-router GCS）</span><input id="sMav" type="number" min="1" max="65535"></label>
     </div>
     <label class="chk"><input type="checkbox" id="sStreams"> <span data-en="Ask the FC for extra display-only data (optical flow, vibration, HUD, battery; the streams the companion relies on are left alone)">向飞控请求额外显示用数据（光流、振动、HUD、电池；不影响机载程序依赖的数据流）</span></label>
-    <label class="chk"><input type="checkbox" id="sRecAuto"> <span data-en="Record automatically while the FC is armed, stop 10 s after it disarms">飞控解锁时自动记录，上锁 10 秒后停止</span></label>
+    <label class="chk"><input type="checkbox" id="sRecAuto"> <span data-en="Record automatically while the FC is armed, stop 10 s after it disarms (a recording started by hand with the FC disarmed goes on until stopped)">飞控解锁时自动记录，上锁 10 秒后停止（未解锁时手动开始的记录不会自动停）</span></label>
     <label class="chk"><input type="checkbox" id="sRecStreams"> <span data-en="Also record the camera video, brain view and ToF grids (cam.mp4 + ecl.bin; the camera view shown is the one recorded)">同时记录相机视频、大脑视图和 ToF 网格（cam.mp4 + ecl.bin；录下的是当前显示的相机画面）</span></label>
     <div class="row2">
       <label><span data-en="Camera frame rate (capped by the bandwidth level)">相机帧率（受带宽档位限制）</span><select id="sCamHz"><option value="2">2 fps</option><option value="5">5 fps</option><option value="10">10 fps</option><option value="15">15 fps</option><option value="20">20 fps</option></select></label>

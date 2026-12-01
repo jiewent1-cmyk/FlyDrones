@@ -253,3 +253,9 @@ python tools/rec_read.py <记录目录> --mp4 cam_rebuilt.mp4                   
 ```sh
 python tools/rec_selftest.py
 ```
+
+飞控链路（路由器主动推到 Mac 的那条路径）的自测：扮演路由器，检查端口关闭 4 秒、静默 6 秒之后链路自己恢复（2026-12-01 实机出现过「飞控数据一直到达 14550 端口，界面却显示飞控心跳缺失」，此后 3 秒没有数据的连接会被丢弃重建）：
+
+```sh
+python tools/fclink_selftest.py
+```
