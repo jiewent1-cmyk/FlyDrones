@@ -221,3 +221,35 @@ ssh root@192.168.86.20 'sh /root/ecps_console_test/rig_stop.sh'
 调试：`ECPS_WEB_ROOT=<mac/web 目录>` 让应用直接读网页源文件（改完 ⌘R 重载）；`ECPS_SNAPSHOT=<png>` 后
 `kill -USR1 <pid>` 保存界面截图；菜单「显示 → 在浏览器中打开界面」。飞行记录在 `~/Library/Logs/ECPS Console/<时间>/`
 （`fc.tlog` 可用 Mission Planner / pymavlink 打开，`ecps.jsonl` 为机载遥测，`events.jsonl` 为控制台事件）。
+
+### 飞行记录里的相机视频、大脑视图和 ToF 网格（2026-12-01）
+
+设置里「同时记录相机视频、大脑视图和 ToF 网格」打开时（默认打开，下一次记录起生效），记录目录里多三个文件：
+
+| 文件 | 内容 |
+|-|-|
+| `cam.mp4` | 相机画面的视频（H.264），直接双击播放。每帧按到达 Mac 的时刻显示，所以视频是实时的，链路卡顿时画面停住。小画面（192×144 的大脑视图）整数倍放大到至少 480 宽。应用没正常退出时，文件仍能播放到最后一个 2 秒分段 |
+| `cam.json` | 视频的起始时刻 `t0_unix`：视频里某一刻的 Unix 时间 = `t0_unix` + 视频时间。另有帧数、被跳过的帧数 |
+| `ecl.bin` | 机载程序发来的原始消息：相机 JPEG 帧（CAM）、大脑视图（BRAIN：每个神经元的脉冲数 + 双眼特征网格）、ToF 网格（TOF）。每条带到达时刻（微秒），格式见 `mac/Sources/Recorder.swift` 开头 |
+
+注意：
+
+- 机载程序一次只发一种相机画面，就是界面上选的那一种（大脑视图或彩色），录下的也是它。要录大脑看到的画面，相机选「大脑视图」。
+- 录到的是链路送达的数据：Wi-Fi 丢掉的帧这里也没有（CAM 的帧号会跳），带宽档位降低时帧率跟着降。
+- 体积：`ecl.bin` 大脑视图 20 fps 约 7 MB/分钟（相机帧 4.6 + 大脑视图消息约 2），彩色 480 px 20 fps 约 20 MB/分钟（按 10-20 测的每帧大小估算）；`cam.mp4` 按目标码率至多约 6 MB/分钟（576×432）或 4 MB/分钟（480×360）。磁盘剩余不足 200 MB 时这三个文件停止写入，`fc.tlog` 和遥测继续。
+- 3D 地图不记录。
+
+读取和导出（`tools/rec_read.py`；只看概要不需要 numpy）：
+
+```sh
+python tools/rec_read.py ~/Library/Logs/ECPS\ Console/<时间>                 # 概要：各类消息的条数、频率、最大间隔、丢帧数
+python tools/rec_read.py <记录目录> --frames frames/                         # JPEG 帧 + frames.csv（可直接给机载端 camera.source: replay:<目录>）
+python tools/rec_read.py <记录目录> --tof tof.npz --brain brain.npz          # ToF 网格、大脑视图导出为 numpy 数组
+python tools/rec_read.py <记录目录> --mp4 cam_rebuilt.mp4                    # cam.mp4 损坏时从 ecl.bin 重建视频（需要 opencv）
+```
+
+自测（不需要无人机；用合成消息驱动应用的记录代码，检查三个文件、视频的帧时刻、应用被强杀后文件仍可读）：
+
+```sh
+python tools/rec_selftest.py
+```

@@ -3,6 +3,7 @@
 // Web UI <- binary [1][ECL type][payload] for every companion message, text JSON {"k": "state" | "ack" | "log" | ...}
 // Web UI -> text JSON {"c": "connect" | "cmd" | "stick" | "estop" | "land" | "estop_reset" | "estop_stop" | "cam" |
 //                       "topo" | "rec" | "streams" | "lang" | "settings", ...}
+//   "rec": {on} start / stop, {auto} with the FC's arming state, {streams} also camera frames / brain view / ToF grids
 
 import Foundation
 
@@ -34,6 +35,7 @@ final class AppCore {
         web = WebServer(root: webRoot)
         if defaults.object(forKey: "extraStreams") != nil { fc.extraStreams = defaults.bool(forKey: "extraStreams") }
         if defaults.object(forKey: "recAuto") != nil { rec.auto = defaults.bool(forKey: "recAuto") }
+        if defaults.object(forKey: "recStreams") != nil { rec.streams = defaults.bool(forKey: "recStreams") }
         if let cam = defaults.string(forKey: "cam") { ecl.prefs["cam"] = cam }
         if defaults.double(forKey: "camHz") > 0 { ecl.prefs["cam_hz"] = defaults.double(forKey: "camHz") }
         Log.sink = { [weak self] line in self?.net.async { self?.pushLog(line) } }
@@ -90,6 +92,7 @@ final class AppCore {
             "app": ["lag_ms": jnum(lag.max(), 1)],
             "settings": ["host": host, "ecl": Int(eclPort), "mav": Int(mavPort), "streams": fc.extraStreams,
                          "cam": ecl.prefs["cam"] ?? "brain", "cam_hz": ecl.prefs["cam_hz"] ?? 5, "rec_auto": rec.auto,
+                         "rec_streams": rec.streams,
                          "bw": ecl.userLevel ?? -1, "lang": Lang.current, "eclKeySet": ecl.authenticatedKeyReady],
             "tab": tab,
         ]
@@ -118,6 +121,7 @@ final class AppCore {
         web.broadcast(binary: d, droppable: droppable)
         if typ == ECLLink.T_TICK { rec.ecpsMessage("tick", body) }
         if typ == ECLLink.T_STATUS { rec.ecpsMessage("status", body) }
+        if droppable { rec.stream(typ, body) }  // camera frames, brain view, ToF grids (the map is not one of its types)
     }
 
     // ------------------------------------------------------------------ UI commands (on net)
@@ -182,6 +186,7 @@ final class AppCore {
             ecl.requestTopo()
         case "rec":
             if let a = obj["auto"] as? Bool { rec.auto = a; defaults.set(a, forKey: "recAuto") }
+            if let s = obj["streams"] as? Bool { rec.streams = s; defaults.set(s, forKey: "recStreams") }  // from the next recording on
             if let on = obj["on"] as? Bool {
                 if on {
                     let msg = rec.start(reason: L("手动", "manual"))
@@ -236,6 +241,15 @@ final class AppCore {
         net.async {
             self.tab = t == "gps" ? "gps" : "main"
             self.web.broadcast(text: jsonString(["k": "tab", "name": self.tab]))
+        }
+    }
+
+    /// Quitting: close the recording (up to 3 s for the video to finish).
+    func shutdown() {
+        net.sync {
+            guard rec.active else { return }
+            rec.event("record", L("停止记录（退出）", "recording stopped (quit)"))
+            rec.stop(wait: 3)
         }
     }
 
