@@ -1,7 +1,7 @@
 # x5: five-day Gazebo campaign (2026-11-24 .. 11-28)
 
 Five days of the simulation PC, 24 h a day: 3188 Gazebo flights (ArduPilot SITL 4.7 + Gazebo Harmonic, 3 instances,
-0 invalid runs left), 1632 fast-twin episodes, two CMA-ES tunings of a classical baseline. Everything here is simulation;
+0 invalid runs left), plus 252 bypass stress flights (q9) run 11-29 .. 11-30, 1632 fast-twin episodes, two CMA-ES tunings of a classical baseline. Everything here is simulation;
 there is no real-flight data. Full report (Chinese): [`report.zh.md`](report.zh.md).
 
 ## Results in one table
@@ -15,6 +15,7 @@ there is no real-flight data. Full report (Chinese): [`report.zh.md`](report.zh.
 | N4 stress tests | ToF noise / range / rate and cruise 0.35-0.8: 0 contacts. Two cliffs: uncommanded drift >= 0.04 m/s (0.06: 19/40) and heavy flow noise (4/40) |
 | Cause of the cliffs | The **geofence**, not the shield: outside the 2.0 m fence the safety governor zeroed every forward command, including the shield's push away from the rear net |
 | Fix (`fence_inward`, `nearest_last` under `struct.shield`, default off; config `minifly/x5_w2map_dc.yaml`) | Drift 0.04 / 0.05 / 0.06: 8 / 10 / 19 -> 0 / 0 / 0 of 40; heavy flow noise 4 -> 0; drift 0 unchanged; front-only airframe at 0.06: 22 -> 5 |
+| Is the LIF brain more robust than bypass under stress (q9, added 11-30) | **No.** Paired with the intact runs, bypass is never worse: N5 worlds 0/132 contacts both, clearance +0.04 m, coverage +0.06; flow noise 0.25 / 0.5: contacts 0 / 0 and 4 -> 1 (p = 0.38); drift 0.04 without the fix: 8 -> 0 of 40 (p = 0.008), shield ticks -148. Caveat: bypass spends 2-3x more time above the low boxes (`over_box_s` median 16-20 s vs 7-8 s), so part of its clearance gain may come from flying over instead of around; not yet checked. Tables: `results/q9*_stats.md` |
 
 ## Figures
 
@@ -55,9 +56,8 @@ Each `queues/<q>.txt` is a run matrix (one flight per line: tag, world, `<config
 | q8n | 132 | N5 worlds again with the fix |
 | q8w | 80 | front-only airframe at drift 0.06, without / with the fix |
 | q8s | 320 | speed sweep 0.35-0.8: bypass and classical (CMA seed 2) |
+| q9n, q9f5, q9f10, q9d4 | 132 + 40 x3 | bypass stress test (run 2026-11-29 .. 11-30): the `bypass` arm on the q2 N5 worlds and the q3f5 / q3f10 / q6d4 conditions, paired with the intact runs there; original `s7_w2map`, no geofence fix |
 | qc0, smk | - | smoke tests |
-
-`q9*` (bypass stress test) was queued and stopped by hand before any run finished; it has no results.
 
 ## Files
 

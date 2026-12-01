@@ -53,3 +53,13 @@
 2026-11-28 01:55:10 q8s start (320 lines, 3 instances, 23 GB free)
 2026-11-28 09:11:47 q8s finished: 320 results, 0 failed
 2026-11-28 21:51:51 q9n start (132 lines, 3 instances, 20 GB free)
+2026-11-30 00:29:32 q9n start (132 lines, 3 instances, 25 GB free)
+2026-11-30 02:26:39 q9n start (132 lines, 3 instances, 24 GB free)
+2026-11-30 04:45:34 q9n finished: 132 results, 0 failed
+2026-11-30 04:45:34 q9f5 start (40 lines, 3 instances, 24 GB free)
+2026-11-30 05:36:16 q9f5 finished: 40 results, 0 failed
+2026-11-30 05:36:17 q9f10 start (40 lines, 3 instances, 24 GB free)
+2026-11-30 06:30:32 q9f10 finished: 40 results, 0 failed
+2026-11-30 06:30:33 q9d4 start (40 lines, 3 instances, 24 GB free)
+2026-11-30 07:20:50 q9d4 finished: 40 results, 0 failed
+2026-11-30 13:18:51 chain stopped by STOP file
