@@ -13,7 +13,7 @@
 | 位置 | 内容 |
 |---|---|
 | `mac/Sources/*.swift` | 原生外壳：窗口与菜单、Esc 急停（原生按键监听，页面卡死也有效）、MAVLink 编解码与飞控链路、机载遥测链路（ECL1）、急停逻辑、飞行记录、本机网页服务 |
-| `mac/web/` | 界面（three.js r170 来自 FlyDrones `docs/vendor`，MIT；Leaflet 1.9.4 见 `mac/web/vendor/leaflet/`，BSD-2）：`brain.js` 大脑面板、`eyes.js` 相机、`map3d.js` 3D 建图、`flight.js` + `charts.js` 飞行参数、`gps.js` GPS 地图页、`app.js` 指引与急停交互、`i18n.js` 界面语言 |
+| `mac/web/` | 界面（three.js r170 来自 FlyDrones `docs/vendor`，MIT；Leaflet 1.9.4 见 `mac/web/vendor/leaflet/`，BSD-2）：`brain.js` 大脑面板、`eyes.js` 相机、`map3d.js` 3D 建图、`flight.js` + `charts.js` 飞行参数、`gps.js` GPS 地图页、`sysmon.js` 机载系统页、`app.js` 指引与急停交互、`i18n.js` 界面语言 |
 | `mac/Info.plist`、`mac/AppIcon.icns` | 应用包信息、图标 |
 | `build.sh` | 只用 Command Line Tools（无需 Xcode）构建 `ECPS Console.app`；`--install` 装到 `/Applications` |
 | `tools/ecl_client.py` | ECL1 参考客户端（命令行看遥测、发指令、急停；`--lvl` 指定带宽档位，输出相机实收帧率、帧间隔和流量），也用于测试 |
@@ -73,6 +73,23 @@ macOS 的首选语言。网页界面、菜单、对话框、窗口标题、急�
 实现：原生侧 `Lang` / `L("中文", "English")`（`Util.swift`），网页 `js/i18n.js`：`index.html` 里的固定文字用 `data-en`
 （提示文字用 `data-en-title`）写英文，脚本里的文字用 `L(...)`。网页从地址里的 `?lang=` 开始，之后跟随状态里的 `settings.lang`；
 切换命令是 `{"c": "lang", "lang": "en"}`。
+
+## 机载系统页（2026-12-01）
+
+页签「机载系统」（或菜单「显示 → 机载系统」，或点顶栏的「机载电脑」芯片）：Orange Pi 的温度与负载。数据来自机载程序的
+STATUS `sys`（`orangepi/companion/sysmon.py`，2 Hz，约 0.4 kB/条；内核温控点每 10 s 带一次），记录文件里的 STATUS 也就带着它。
+
+- 检查项（图标 + 文字）：温度、降频、CPU 总占用、大核（大脑所在的 cpu6–7）占用、负载 / 核数、内存；STATUS 超过 3 s 没来显示「数据过期」。
+- **温度按 Pi 自己的温控点判断**，不是固定阈值：离临界点（内核关机）5 °C 内 = 严重，达到最高的降频点 = 较重，再往下 10 °C = 注意。
+  A733 上 CPU 区 55 / 90 °C 降频、110 °C 关机；**外壳 `skin_zone` 50 °C 就是临界点**，所以页面单独给出「离临界温度最近」的余量。
+- 降频：`scaling_max_freq` 低于硬件最高频率即为内核在限频（显示被限到多少 MHz）。
+- 每个核的占用（按 cpufreq 簇分大核 / 小核，标出机载程序绑定的核）、各温区的条（刻线 = 降频点，右端 = 临界点）、
+  机载程序自己的 CPU（单核 %）、内存、线程数。
+- 右侧 10 分钟曲线：温度（大核 / 小核 / 外壳，附 90 °C 降频线和外壳关机线）、CPU 占用（总 / 大核 / 小核）、负载、机载程序 CPU。
+  切到别的页时历史照样累积。
+- 顶栏芯片「机载电脑 温度 · CPU · 负载」随时可见；主界面健康行的「机载温度」也改用同样的按温控点判断，降频时多一项「机载降频」。
+
+Pi 上没有 `sysmon.py`（老版本）时 `console_link.py` 退回原来的温度 + `load1`，页面只显示有的部分。
 
 ## GPS 地图页（2026-11-25）
 

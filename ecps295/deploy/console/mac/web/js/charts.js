@@ -2,9 +2,10 @@
 // tooltip on hover. Series colours are the validated dark categorical slots (--s1..--s3).
 
 export class TimeChart {
-  constructor(el, { title, unit, series, window_s = 30, min = null, max = null, refs = [] }) {
+  constructor(el, { title, unit, series, window_s = 30, min = null, max = null, refs = [], digits = null }) {
     this.el = el; this.title = title; this.unit = unit; this.series = series; this.win = window_s;
     this.min = min; this.max = max; this.refs = refs;
+    this.digits = digits;  // decimals of the value labels (default: 2 at the line end, 3 in the tooltip)
     this.data = series.map(() => []);
     el.innerHTML = `<canvas></canvas><div class="ttl"></div><div class="lg"></div><div class="tt"></div>`;
     this.c = el.querySelector("canvas"); this.g = this.c.getContext("2d"); this.tt = el.querySelector(".tt");
@@ -42,7 +43,7 @@ export class TimeChart {
     this.last = nowMs;
     const dpr = window.devicePixelRatio || 1, W = this.el.clientWidth, H = this.el.clientHeight;
     if (!W || !H) return;
-    if (this.c.width !== Math.round(W * dpr)) { this.c.width = Math.round(W * dpr); this.c.height = Math.round(H * dpr); }
+    if (this.c.width !== Math.round(W * dpr) || this.c.height !== Math.round(H * dpr)) { this.c.width = Math.round(W * dpr); this.c.height = Math.round(H * dpr); }
     const g = this.g;
     g.setTransform(dpr, 0, 0, dpr, 0, 0);
     g.clearRect(0, 0, W, H);
@@ -67,7 +68,8 @@ export class TimeChart {
       g.fillText(v.toFixed(Math.abs(hi - lo) < 3 ? 2 : 0), L - 4, y + 3);
     }
     g.textAlign = "center";
-    for (let s = 0; s <= this.win; s += 10) g.fillText(s === 0 ? "now" : `-${s}s`, X(t1 - s), H - 2);
+    const step = this.win > 120 ? 60 : 10;  // long windows (the system page, 10 min): a label a minute
+    for (let s = 0; s <= this.win; s += step) g.fillText(s === 0 ? "now" : step >= 60 ? `-${s / 60}min` : `-${s}s`, X(t1 - s), H - 2);
     for (const r of this.refs) {
       g.strokeStyle = r.color || "rgba(208,59,59,.7)"; g.setLineDash([4, 3]);
       g.beginPath(); g.moveTo(L, Y(r.v)); g.lineTo(L + pw, Y(r.v)); g.stroke(); g.setLineDash([]);
@@ -88,7 +90,7 @@ export class TimeChart {
       g.stroke();
       if (lastV != null) {  // direct label: last value at the line end
         g.fillStyle = "#e8eef5"; g.textAlign = "left"; g.font = "10px ui-monospace, Menlo, monospace";
-        g.fillText(`${lastV.toFixed(2)}`, L + pw + 4, Y(Math.max(lo, Math.min(hi, lastV))) + 3 + i * 0);
+        g.fillText(`${lastV.toFixed(this.digits ?? 2)}`, L + pw + 4, Y(Math.max(lo, Math.min(hi, lastV))) + 3 + i * 0);
       }
     });
     // crosshair + tooltip
@@ -98,7 +100,7 @@ export class TimeChart {
       const rows = this.series.map((s, i) => {
         let best = null;
         for (const p of this.data[i]) if (p[1] != null && (!best || Math.abs(p[0] - t) < Math.abs(best[0] - t))) best = p;
-        return best && Math.abs(best[0] - t) < 1 ? `${s.name} ${best[1].toFixed(3)} ${this.unit}` : `${s.name} —`;
+        return best && Math.abs(best[0] - t) < Math.max(1, this.win / 300) ? `${s.name} ${best[1].toFixed(this.digits ?? 3)} ${this.unit}` : `${s.name} —`;
       });
       this.tt.innerHTML = `${(t - t1).toFixed(1)} s<br>${rows.join("<br>")}`;
       this.tt.style.display = "block";

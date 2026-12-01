@@ -19,7 +19,8 @@ Protocol ECL1 (UDP; the Pi listens on console.port, default 14700). Authenticate
     TOF 5     <B count> + per sensor <hBB bearing, n, age (10 ms units)> + float16[n*n] slant ranges (NaN: none)
     TOPO 6    zlib(JSON brain topology: populations, CSC weights, input / output groups); chunked; on request
     ACK 7     JSON {id, op, ok, msg}
-    STATUS 8  JSON 2 Hz: config and limits, event log tail, system (temperatures, clocks, load), counters, marker
+    STATUS 8  JSON 2 Hz: config and limits, event log tail, system (sysmon.py: temperatures, CPU per core, clocks,
+              load, memory, the companion process), counters, marker
               detector
     PONG 9    PING payload echoed
     STILL 10  (2026-11-03) <IHH id of the still command, w, h> + JPEG of the survey camera's whole frame; chunked
@@ -102,6 +103,11 @@ from pathlib import Path
 import numpy as np
 
 from flydrones.motor.command import FlightCommand
+
+try:  # 2026-12-01: Pi load / temperature monitor; an older Pi tree without sysmon.py keeps the old temperatures + load1
+    from sysmon import SysMon
+except ImportError:
+    SysMon = None
 
 MAGIC = b"ECL1"
 HDR = struct.Struct("<4sBBHHHI")
@@ -755,6 +761,7 @@ class ConsoleLink:
         self.port = port
         self.pilot, self.drone, self.cam, self.tofs = pilot, drone, cam, tofs
         self.survey_cam = survey_cam
+        self.sysmon = SysMon() if SysMon is not None else None
         self._still_busy = threading.Event()
         self.run_info = run_info
         self.log = log
@@ -1476,7 +1483,13 @@ class ConsoleLink:
                          separators=(",", ":")).encode()
         return struct.pack("<H", len(hdr)) + hdr + zlib.compress(delta.tobytes() + conf.tobytes(), 3)
 
-    def _status_json(self, live) -> dict:
+    def _sys_json(self) -> dict:
+        if self.sysmon is not None:
+            try:
+                return self.sysmon.sample()
+            except Exception as e:  # the monitor must never cost the STATUS message
+                self.sysmon = None
+                self.event("console", f"system monitor off: {e}")
         si = {}
         try:
             for z in sorted(Path("/sys/class/thermal").glob("thermal_zone*")):
@@ -1488,6 +1501,10 @@ class ConsoleLink:
             si["load1"] = round(os.getloadavg()[0], 2)
         except OSError:
             pass
+        return si
+
+    def _status_json(self, live) -> dict:
+        si = self._sys_json()
         with self.lock:
             ev = list(self.events)[-40:]
         dr = self.drone

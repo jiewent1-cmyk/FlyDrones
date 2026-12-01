@@ -5,6 +5,7 @@ import { EyesView } from "./eyes.js";
 import { MapView } from "./map3d.js";
 import { FlightView } from "./flight.js";
 import { GpsView } from "./gps.js";
+import { SysView, sysChecks } from "./sysmon.js";
 import { L, lang, setLang, onLang, baseTitle } from "./i18n.js";
 
 const $ = (id) => document.getElementById(id);
@@ -18,6 +19,7 @@ const gps = new GpsView($("gpsMap"), link, {
   tracks: $("gpsTracks"), missionOn: $("gpsMissionOn"), values: $("gpsValues"), fix: $("gpsFix"),
   tiles: $("gpsTiles"), chip: $("gpsChip"), missionInfo: $("gpsMissionInfo"), missionList: $("gpsMissionList")
 });
+const sysView = new SysView($("pageSys"));
 let tab = "main";
 
 const MODES = { PATROL: ["大脑巡逻", "Brain patrol"], HOLD: ["悬停", "Hold"], GOTO: ["前往目标", "Go to goal"], MANUAL: ["手动", "Manual"], TRACK: ["跟踪目标", "Track target"], RTL: ["返航降落", "Return & land"], LAND: ["降落", "Land"] };
@@ -32,6 +34,7 @@ let ST = null;         // last companion STATUS
 let topo = null;       // companion TOPO (once per connection)
 let mapHdr = null;     // header of the last MAP
 let tickAt = 0;
+let stAt = 0;          // arrival of the last STATUS (performance.now())
 let stateAt = 0;
 let uiDown = false;    // the page lost its WebSocket to the app
 let armedAt = null, lastArmed = false, lastFlight = 0;
@@ -52,7 +55,7 @@ link.addEventListener("state", (e) => {
   onState();
 });
 link.addEventListener("tick", (e) => { T = e.detail; tickAt = performance.now(); onTick(); });
-link.addEventListener("status", (e) => { ST = e.detail; onStatus(); });
+link.addEventListener("status", (e) => { ST = e.detail; stAt = performance.now(); sysView.onSys(ST.sys); onStatus(); });
 link.addEventListener("topo", (e) => { topo = e.detail; brain.setTopo(topo); topoText(); });
 link.addEventListener("brain", (e) => { brain.onBrain(e.detail); eyes.onBrain(e.detail); });
 link.addEventListener("cam", (e) => eyes.onCam(e.detail));
@@ -107,13 +110,14 @@ function onState() {
   $("fcLinkTxt").textContent = fc.link ? `MAVLink ${fc.link.host}:${fc.link.port} · ${fc.link.fps} ${L("帧/s", "msg/s")}` : "MAVLink —";
   if (!$("settings").classList.contains("on") && S.settings) fillSettings(S.settings);
   if (S.settings && S.settings.cam && S.settings.cam !== eyes.mode) setCam(S.settings.cam, false);  // the app's saved choice
-  flight.render(fc, freshTick(), ST, ecl, S.app);
+  flight.render(fc, freshTick(), ST, ecl, S.app, sysNow());
+  sysView.tick();
   dockState();
 }
 
-function chip(level, label, value) {
+function chip(level, label, value, attrs = "") {
   const icon = { good: "●", warn: "▲", serious: "■", critical: "✕", off: "○" }[level];
-  return `<div class="chip"><span class="st ${level}">${icon}</span>${label} <b>${value}</b></div>`;
+  return `<div class="chip"${attrs}><span class="st ${level}">${icon}</span>${label} <b>${value}</b></div>`;
 }
 
 // values with a fixed width: the chips wrap in the header, so a value growing by one character could add a row and
@@ -138,8 +142,18 @@ function chips(fc, ecl) {
   const ch = fc.comp_hb_age;
   out.push(chip(ch == null ? "off" : ch < 1.5 ? "good" : "critical", L("机载心跳", "Companion HB"), ch == null ? "—" : `${fixw(ch.toFixed(1), "4ch")} s`));
   if (fc.link && fc.link.loss_pct != null) out.push(chip(fc.link.loss_pct < 2 ? "good" : fc.link.loss_pct < 10 ? "warn" : "serious", L("丢包", "Loss"), `${fixw(Number(fc.link.loss_pct).toFixed(1), "4ch")}%`));
+  const k = sysNow();
+  if (k) {
+    const v = k.stale ? L("过期", "stale") : `${fixw(k.temp.tmax != null ? k.temp.tmax.toFixed(0) : "—", "2ch")}°C · CPU ${fixw(k.cpu.total != null ? k.cpu.total.toFixed(0) : "—", "3ch")}% · ${L("负载", "load")} ${fixw(k.load.l1 != null ? k.load.l1.toFixed(1) : "—", "4ch")}`;
+    out.push(chip(k.level, L("机载电脑", "Companion PC"), v,
+      ` data-goto="sys" title="${L("机载电脑（Orange Pi）的温度、CPU 占用和负载；点开看详情", "Companion computer (Orange Pi) temperature, CPU use and load; click for details")}"`));
+  }
   $("chips").innerHTML = out.join("");
 }
+
+// Orange Pi load / temperature checks from the last STATUS (null before the first one)
+function sysNow() { return ST && ST.sys ? sysChecks(ST.sys, sysView.trips, (performance.now() - stAt) / 1000) : null; }
+$("chips").addEventListener("click", (e) => { const g = e.target.closest("[data-goto]"); if (g) { applyTab(g.dataset.goto); link.send({ c: "tab", name: g.dataset.goto }); } });
 
 function freshTick() { return T && performance.now() - tickAt < 1500 ? T : null; }
 
@@ -328,9 +342,11 @@ document.querySelectorAll("[data-cam]").forEach((b) => (b.onclick = () => setCam
 
 // ---------------------------------------------------------------- pages: 主界面 / GPS 地图
 function applyTab(name) {
-  tab = name === "gps" ? "gps" : "main";
+  tab = name === "gps" || name === "sys" ? name : "main";
   $("pageMain").classList.toggle("on", tab === "main");
   $("pageGps").classList.toggle("on", tab === "gps");
+  $("pageSys").classList.toggle("on", tab === "sys");
+  if (tab === "sys") sysView.show(); else sysView.hide();
   document.querySelectorAll("[data-tab]").forEach((b) => b.classList.toggle("on", b.dataset.tab === tab));
   if (tab === "gps") gps.show(); else gps.hide();
 }

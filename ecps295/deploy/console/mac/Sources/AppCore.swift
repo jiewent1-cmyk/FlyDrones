@@ -210,7 +210,7 @@ final class AppCore {
             fc.requestMission()
             reply(obj, true, "")
         case "tab":  // which page the UI shows (主界面 / GPS 地图)
-            tab = ((obj["name"] as? String) == "gps") ? "gps" : "main"
+            tab = AppCore.page((obj["name"] as? String) ?? "")
             web.broadcast(text: jsonString(["k": "tab", "name": tab]))
             reply(obj, true, "")
         case "lang":
@@ -236,10 +236,13 @@ final class AppCore {
         net.async { self.web.broadcast(text: jsonString(self.state())) }
     }
 
-    /// The page the UI shows (主界面 / GPS 地图): the menu and the page both drive it.
+    /// The pages of the UI: 主界面 (main), GPS 地图 (gps), 机载系统 (sys, 2026-12-01); anything else is the main page.
+    static func page(_ name: String) -> String { ["gps", "sys"].contains(name) ? name : "main" }
+
+    /// The page the UI shows (主界面 / GPS 地图 / 机载系统): the menu and the page both drive it.
     func setTab(_ t: String) {
         net.async {
-            self.tab = t == "gps" ? "gps" : "main"
+            self.tab = AppCore.page(t)
             self.web.broadcast(text: jsonString(["k": "tab", "name": self.tab]))
         }
     }
