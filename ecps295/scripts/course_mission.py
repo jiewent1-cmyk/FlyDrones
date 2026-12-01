@@ -457,7 +457,7 @@ class FC:
                 st["rng"] = msg.current_distance / 100.0
         elif k == "OPTICAL_FLOW":
             st["flow_q"] = msg.quality
-            st["flow_dist"] = msg.distance
+            st["flow_dist"] = getattr(msg, "ground_distance", None)  # MAVLink field name (2026-11-30: was .distance, crashed on the real FC)
         elif k == "SYS_STATUS":
             st["sensors"] = (msg.onboard_control_sensors_present, msg.onboard_control_sensors_enabled,
                              msg.onboard_control_sensors_health)
@@ -950,6 +950,14 @@ def cmd_preflight(args):
     check(volt is not None and volt > 3.0, "battery voltage", "%.2f V" % volt if volt else "no SYS_STATUS")
     if volt is not None and lowv is not None:
         check(volt > lowv, "battery above BATT_LOW_VOLT", "%.2f V > %.2f V" % (volt, lowv))
+    # 2026-11-30: a 3S pack (12.6 V) on this 2S-tuned airframe passed the check above. MOT_BAT_VOLT_MAX is the full
+    # pack the thrust scaling and the tune assume; well above it = more cells than tuned for (gain about x1.5 for 3S
+    # on 2S settings) and the low-voltage thresholds are meaningless.
+    vmax, _ = fc.param_get("MOT_BAT_VOLT_MAX")
+    if volt is not None and vmax:
+        check(volt <= vmax + 0.3, "battery matches the tune (<= MOT_BAT_VOLT_MAX + 0.3 V)",
+              "%.2f V, MOT_BAT_VOLT_MAX %.2f V%s" % (volt, vmax, "" if volt <= vmax + 0.3 else
+                                                     ": more cells than the airframe is set up for, do not fly"))
 
     check(st["rc_ok"], "RC input present", "%d channels, first four raw %s" %
           (st["rc_ch"], st["rc_values"]))
