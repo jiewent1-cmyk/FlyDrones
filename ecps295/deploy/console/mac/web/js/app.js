@@ -502,7 +502,7 @@ document.querySelectorAll("[data-lang]").forEach((b) => (b.onclick = () => {
 // what the static switch in i18n.js does not reach: texts the scripts wrote, charts, the map legend
 function relabel() {
   document.querySelectorAll("[data-lang]").forEach((b) => b.classList.toggle("on", b.dataset.lang === lang));
-  topoText(); mapText(); setCam(eyes.mode, false); map.drawLegend(); flight.relabel(); gps.relabel();
+  topoText(); mapText(); setCam(eyes.mode, false); map.drawLegend(); flight.relabel(); gps.relabel(); sysView.relabel();
   $("ackTxt").textContent = "";
   if (T) tickText();
   if (S && !uiDown) onState();
