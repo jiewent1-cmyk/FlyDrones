@@ -109,6 +109,16 @@ class Ecps295MavlinkDrone(MavlinkDrone):
         self.hold_clamp = float(os.environ.get("ECPS_HOLD_CLAMP_M", "0.4"))
         self._off_cmd: tuple[float, float] = (0.0, 0.0)  # the offset the hold target applies (slewed pos_offset)
         self.hold_clamp_ticks = 0
+        # 2026-12-02 hysteresis: a hover starts once |horizontal cmd| < ECPS_HOLD_EPS_MPS for ECPS_HOLD_DWELL_S and ends
+        # only at >= ECPS_HOLD_EPS_OUT_MPS, so a command that flickers around eps does not re-anchor the hold every
+        # tick. Defaults = no hysteresis (sim runs unchanged); the Pi's systemd unit sets 0.06 / 0.5
+        self.hold_eps_out = max(self.hold_eps, float(os.environ.get("ECPS_HOLD_EPS_OUT_MPS", "0") or 0.0))
+        self.hold_dwell = float(os.environ.get("ECPS_HOLD_DWELL_S", "0"))
+        self._hold_in = False  # hovering (past the dwell) until the command exceeds hold_eps_out
+        self._below_t: float | None = None  # when the command fell below hold_eps
+        # for the companion's ticks.csv: the position target of this tick (None = no position hold) and its clamp
+        self.hold_target: tuple[float, float, float] | None = None
+        self.hold_clamped = False
 
     # ------------------------------------------------------------------ link
     def connect(self) -> None:
@@ -568,6 +578,8 @@ class Ecps295MavlinkDrone(MavlinkDrone):
     def reset_hold(self) -> None:
         """Forget the hover anchor and the brake timer: the next hover brakes and anchors where the drone is then."""
         self.hold_anchor = self._brake_t0 = self._drift_tb = None
+        self._hold_in, self._below_t = False, None
+        self.hold_target, self.hold_clamped = None, False
 
     def _slew_offset(self, off, dt: float) -> tuple[float, float]:
         """The applied offset one step closer to off: no move within hold_db, at most hold_slew * dt otherwise."""
@@ -588,9 +600,16 @@ class Ecps295MavlinkDrone(MavlinkDrone):
         if now - self._hold_call_t > self.hold_stale:
             self.reset_hold()
         self._hold_call_t = now
-        if math.hypot(vx, vy) >= self.hold_eps or lp is None:
+        spd = math.hypot(vx, vy)
+        if lp is None or spd >= (self.hold_eps_out if self._hold_in else self.hold_eps):
             self.reset_hold()
             return False
+        if not self._hold_in:  # below eps: hover once it stayed there for hold_dwell
+            if self._below_t is None:
+                self._below_t = now
+            if now - self._below_t < self.hold_dwell:
+                return False
+            self._hold_in = True
         if self.hold_anchor is None and self.hold_brake > 0:
             if self._brake_t0 is None:
                 self._brake_t0 = now
@@ -617,12 +636,15 @@ class Ecps295MavlinkDrone(MavlinkDrone):
         yr = max(-self.hold_yr_max, min(self.hold_yr_max, cmd.yaw * self.yr_max))
         n, e, z = self.hold_anchor
         n, e = n + self._off_cmd[0], e + self._off_cmd[1]
+        self.hold_clamped = False
         if self.hold_clamp > 0:  # never ask the FC to fly more than hold_clamp at once (PSC_NE_POS_P x clamp = speed)
             dn, de = n - lp.x, e - lp.y
             d = math.hypot(dn, de)
             if d > self.hold_clamp:
                 n, e = lp.x + dn * self.hold_clamp / d, lp.y + de * self.hold_clamp / d
                 self.hold_clamp_ticks += 1
+                self.hold_clamped = True
+        self.hold_target = (n, e, z)
         # LOCAL_NED position + velocity (z feed-forward) + yaw rate; acceleration and yaw ignored
         self.m.mav.set_position_target_local_ned_send(
             0, self.m.target_system, self.m.target_component, self.mavutil.mavlink.MAV_FRAME_LOCAL_NED,

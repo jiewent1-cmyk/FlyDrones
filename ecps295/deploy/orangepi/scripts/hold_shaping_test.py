@@ -11,6 +11,10 @@ Added 2026-12-01 (hover research, the two defects in the hold target):
   anchor_snap    an offset already there when the hover starts does not move the target away from the drone
   clamp          the target is never more than 0.4 m from the drone; it still points at the anchor
   no_slew        ECPS_HOLD_SLEW_MPS=0 / ECPS_HOLD_CLAMP_M=0: the offset applies at once (old behaviour)
+Added 2026-12-02 (hysteresis, ECPS_HOLD_EPS_OUT_MPS 0.06 / ECPS_HOLD_DWELL_S 0.5 as on the Pi):
+  dwell          a hover starts 0.5 s after the command fell below eps, not at once
+  hysteresis     a 0.04 m/s command keeps the hover and its anchor; 0.07 m/s ends it
+  no_hysteresis_default  without the variables 0.04 m/s ends the hover as before
 
     python hold_shaping_test.py        exit code 0 = all pass
 """
@@ -172,7 +176,34 @@ def t_no_slew():
     assert near(d.m.target, (1.0, 0.0, -1.0)), d.m.target
 
 
-TESTS = [t_stale_anchor, t_keep_anchor, t_latch_release, t_slew, t_deadband, t_anchor_snap, t_clamp, t_no_slew]
+def t_dwell():
+    d = make(ECPS_HOLD_EPS_OUT_MPS=0.06, ECPS_HOLD_DWELL_S=0.5)
+    held = [tick(d) for _ in range(12)]  # 0.05 s ticks
+    assert held[:9] == [False] * 9 and held[-1], held  # 0.5 s = tick 10 or 11 (float clock)
+    assert d.hold_target is not None
+
+
+def t_hysteresis():
+    d = make(ECPS_HOLD_EPS_OUT_MPS=0.06, ECPS_HOLD_DWELL_S=0.5)
+    for _ in range(15):
+        tick(d)
+    a0 = list(d.hold_anchor)
+    jitter = SimpleNamespace(forward=0.04, lateral=0.0, throttle=0.0, yaw=0.0)  # 0.04 m/s: between eps and eps_out
+    assert all(tick(d, cmd=jitter) for _ in range(10)) and d.hold_anchor == a0
+    move = SimpleNamespace(forward=0.07, lateral=0.0, throttle=0.0, yaw=0.0)
+    assert tick(d, cmd=move) is False and d.hold_anchor is None and d.hold_target is None
+    assert tick(d, cmd=jitter) is False  # below eps_out but above eps: no new hover
+
+
+def t_no_hysteresis_default():
+    d = make()
+    tick(d)
+    jitter = SimpleNamespace(forward=0.04, lateral=0.0, throttle=0.0, yaw=0.0)
+    assert tick(d, cmd=jitter) is False and d.hold_anchor is None  # old behaviour: >= 0.03 m/s leaves the hover
+
+
+TESTS = [t_stale_anchor, t_keep_anchor, t_latch_release, t_slew, t_deadband, t_anchor_snap, t_clamp, t_no_slew,
+         t_dwell, t_hysteresis, t_no_hysteresis_default]
 
 if __name__ == "__main__":
     bad = 0

@@ -12,6 +12,8 @@ Environment=ECPS_MODE=shadow
 # horizontal motion becomes a LOCAL_NED position target at the point where the drone stopped (brake to < 0.1 m/s first),
 # turns in place capped at 30 deg/s. ECPS_HOLD=vel = the old velocity-0 hover.
 Environment=ECPS_HOLD=pos ECPS_HOLD_YAW_DPS=30 ECPS_HOLD_BRAKE_MPS=0.1
+# 2026-12-02: hover hysteresis (mavlink_twin.py): starts after 0.5 s below 0.03 m/s, ends at >= 0.06 m/s
+Environment=ECPS_HOLD_EPS_OUT_MPS=0.06 ECPS_HOLD_DWELL_S=0.5
 # A76 cluster (policy6 = cpu6-7) at full clock while the companion runs: tick p50 32 -> 22 ms (report P1 vs P5)
 ExecStartPre=/bin/sh -c 'echo performance > /sys/devices/system/cpu/cpufreq/policy6/scaling_governor'
 ExecStopPost=/bin/sh -c 'echo schedutil > /sys/devices/system/cpu/cpufreq/policy6/scaling_governor'

@@ -20,6 +20,16 @@ guard:                        # companion-only safety layer (real_drone.py, 2026
   camera_ready_s: 0.3         # hand-over only with a camera frame younger than this
   tof_min_valid_zones: 8
   required_tof_bearings: [0, 180]
+  loop_stale_s: 1.5           # 2026-12-02: main loop silent this long under our control -> heartbeat off, the FC's
+                              #   GCS failsafe lands (FS_GCS_ENABLE 5, FS_GCS_TIMEOUT 5 on the drone); 0 = off
+  osc_monitor:                # 2026-12-02: roll / pitch oscillation of the FC's position loop (11-25 LOITER crash, 0.6 Hz)
+    enabled: true             #   in LOITER / GUIDED / POSHOLD ...: STATUSTEXT to the pilot, nothing else (osc_monitor.py)
+    band_hz: [0.3, 1.5]
+    n_half: 3                 # growing: 3 half-cycles in the band, latest peak >= amp_deg and >= growth x the first
+    amp_deg: 5.0
+    growth: 2.0
+    sustain_n: 4              # sustained: 4 half-cycles all >= sustain_deg
+    sustain_deg: 6.0
   height_monitor:               # 2026-11-21: the barometer vouches for the rangefinder (companion/height_guard.py, SITL val7)
     enabled: false              # switch on only after e has been checked on this airframe's flight logs
     fc_hz: 0.5                  # low-pass of both heights
@@ -107,6 +117,11 @@ landmark:                     # 2026-10-22 position fix from fixed ArUco markers
   auto_register: true
   max_range_m: 3.0            # fixes farther than this, or more than max_bearing_deg off the nose, are not used
   max_bearing_deg: 30
+  alpha: 0.03                 # 2026-12-02 EMA weight of a fix (code default 0.15 = the SITL studies): slow, the marker
+                              #   noise of the OV7725 at 1-3 m is larger than the flow drift over a few seconds
+  freeze_mps: 0.15            # no fix while the drone moves faster than this ...
+  freeze_yaw_dps: 20          # ... or turns faster than this (over freeze_window_s); 0 = off
+  freeze_window_s: 0.5
 
 gps_anchor:                   # 2026-11-23 GPS bounds the flow drift (ecps295/ecps_gps_anchor.py). The FC stays on flow + compass
   enabled: false              # (EK3_SRC1_POSXY 0): the GPS position is used here only, never in the EKF. Outdoors only.

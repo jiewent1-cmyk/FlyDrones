@@ -30,6 +30,7 @@ import numpy as np
 from flydrones.motor.command import FlightCommand
 from flydrones.safety import Telemetry
 from height_guard import HeightGuard
+from osc_monitor import OscMonitor
 from mavlink_twin import Ecps295MavlinkDrone
 
 
@@ -146,6 +147,15 @@ class RealDrone(_Sensors, Ecps295MavlinkDrone):
         self._last_text = 0.0
         self.guard_note = ""
         self.height_guard = HeightGuard((guard or {}).get("height_monitor"))  # baro vouches for the rangefinder
+        # 2026-12-02 (hover research): the heartbeat thread kept FS_GCS quiet even when the main loop hung. Under our
+        # control it now stops the heartbeat once the main loop has not ticked for loop_stale_s, so the FC's GCS
+        # failsafe (FS_GCS_ENABLE 5 = LAND after FS_GCS_TIMEOUT) takes over. 0 = off
+        self.loop_stale_s = float(g.get("loop_stale_s", 1.5))
+        self._tick_t: float | None = None  # monotonic time of the last main-loop telemetry() call
+        self.loop_stalled = False
+        # 2026-12-02: roll / pitch oscillation of the FC's position loop (11-25 LOITER crash): warn the pilot
+        self.osc = OscMonitor(g.get("osc_monitor"))
+        self._osc_on = False
         self.guard_events: list[tuple[float, str]] = []
         self.guard_ticks = {"tof_hover": 0, "tof_land": 0, "time_hold": 0, "handover_refused": 0}
 
@@ -213,8 +223,10 @@ class RealDrone(_Sensors, Ecps295MavlinkDrone):
         deadline = time.monotonic()
         while not self._hb_stop.is_set():
             try:
+                stalled = self._loop_stalled()
                 if not self.mute:
-                    self._heartbeat()
+                    if not stalled:
+                        self._heartbeat()
                     self.send_ext_height()
                 if self.height_guard.stalled(self.armed()):  # the main loop no longer runs the guard: tell the pilot
                     self._gevent("HEIGHT GUARD STALLED: the companion loop does not run it")
@@ -225,6 +237,36 @@ class RealDrone(_Sensors, Ecps295MavlinkDrone):
             self._hb_stop.wait(max(0.0, deadline - time.monotonic()))
             if time.monotonic() - deadline > 0.2:
                 deadline = time.monotonic()
+
+    def _loop_stalled(self) -> bool:
+        """Heartbeat thread: True while we hold control and the main loop has not ticked for loop_stale_s."""
+        t = self._tick_t
+        stalled = bool(self.loop_stale_s > 0 and self._latched and t is not None
+                       and time.monotonic() - t > self.loop_stale_s)
+        if stalled != self.loop_stalled:
+            self.loop_stalled = stalled
+            if stalled:
+                self._gevent(f"MAIN LOOP STALLED > {self.loop_stale_s:.1f} s: heartbeat stopped (FC GCS failsafe)")
+                self._text("ECPS: LOOP STALLED, heartbeat off", every_s=0.0)
+            else:
+                self._gevent("main loop running again: heartbeat on")
+        return stalled
+
+    def _osc_tick(self) -> None:
+        """Feed the oscillation monitor while the FC holds position itself (armed, OSC_MODES); warn on an alarm."""
+        on = self.armed() and self.fc_mode() in self.OSC_MODES
+        if on != self._osc_on:
+            self.osc.reset()
+            self._osc_on = on
+        att = self.m.messages.get("ATTITUDE") if on and self.m is not None else None
+        if att is None:
+            return
+        why = self.osc.update(att.time_boot_ms / 1000.0, att.roll, att.pitch)
+        if why:
+            self._gevent(f"OSCILLATION ({self.fc_mode()}): {why}")
+            self._text(f"ECPS: {why}", every_s=2.0)
+
+    OSC_MODES = ("LOITER", "GUIDED", "POSHOLD", "AUTO", "RTL", "LAND", "BRAKE", "SMART_RTL")
 
     def stop_heartbeat(self) -> None:
         self._hb_stop.set()
@@ -436,6 +478,8 @@ class RealDrone(_Sensors, Ecps295MavlinkDrone):
         send(); in SITL that starved the heartbeat and the height, and the FC refused to arm: GCS failsafe, VisOdom)."""
         t = Ecps295MavlinkDrone.telemetry(self)
         now = time.monotonic()
+        self._tick_t = now  # main-loop liveness for the heartbeat thread
+        self._osc_tick()
         if self.m is not None and now - getattr(self, "_req_t", 0.0) >= self.REQ_EVERY_S:
             self._req_t = now
             self._request_streams()
