@@ -16,6 +16,11 @@ EK3_SRC1_VELXY   5
 EK3_SRC1_POSZ    2
 EK3_RNG_USE_HGT  -1
 VISO_TYPE        0
+# 2026-12-02: GPS off for the cage mission. Outdoors with a GPS fix the EKF also fused GPS velocity
+# (EK3_SRC_OPTIONS 1 = FuseAllVelocities, default); after the drone was lifted and set down (disarmed) the EKF
+# velocity ran away to ~70 m/s for 75 s while GPS read 0.1 m/s, and the GSF reset the EKF yaw from GPS velocity
+# (also at take-off, 0 -> 68 deg). Without a fix (outdoor ground static S1) there was no drift. Needs a reboot.
+GPS1_TYPE        0
 # 2026-11-25: the pilot disabled the FC fence after an altitude-fence LAND overrode STABILIZE and ended in a crash.
 # The companion's own geofence (RangeShield / console goto limit) still applies under its control.
 FENCE_ENABLE     0
