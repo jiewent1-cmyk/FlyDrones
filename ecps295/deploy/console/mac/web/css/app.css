@@ -223,3 +223,30 @@ button.g:disabled { opacity: .38; cursor: not-allowed; }
 /* Leaflet blends the tiles with "plus-lighter" (a Chromium workaround). On an opaque tile that is the same as the
    normal blend, and it keeps the console's own screenshot (ECPS_SNAPSHOT) from showing black tiles. */
 .leaflet-container img.leaflet-tile { mix-blend-mode: normal; }
+
+/* ---------------------------------------------------------------- companion system page (2026-12-01, js/sysmon.js) */
+.chip[data-goto] { cursor: pointer; }
+.chip[data-goto]:hover { border-color: var(--line2); color: var(--text); }
+.sysPage { display: none; flex: 1; min-height: 0; gap: 8px; padding: 8px; grid-template-columns: minmax(380px, 34%) 1fr; }
+.sysPage.on { display: grid; }
+.sysCol { display: flex; flex-direction: column; gap: 8px; min-height: 0; overflow-y: auto; }
+.sysCol .panel { flex: 0 0 auto; }
+.sysChecks { margin-bottom: 7px; }
+.sysAge { font-family: var(--mono); }
+.sysAge.stale { color: var(--critical); }
+.sysCharts { display: flex; flex-direction: column; gap: 8px; min-height: 0; }
+.sysCharts .chart { flex: 1; min-height: 90px; height: auto; }
+.sysGrp { display: flex; justify-content: space-between; font-size: 11px; color: var(--text2); margin: 6px 0 3px; font-family: var(--mono); }
+.sysGrp:first-child { margin-top: 0; }
+.sysGrp .capped { color: var(--warn); }
+.sysBar { display: grid; grid-template-columns: 118px 1fr 92px; align-items: center; gap: 8px; font-size: 11px; margin: 2px 0; }
+.sysBar .n { color: var(--text2); white-space: nowrap; overflow: hidden; text-overflow: ellipsis; font-family: var(--mono); }
+.sysBar .n em { font-style: normal; font-size: 9.5px; color: var(--cyan); border: 1px solid rgba(76,201,240,.4); border-radius: 4px; padding: 0 3px; margin-left: 5px; font-family: var(--sans); }
+.sysBar .bar { position: relative; height: 9px; border-radius: 3px; background: rgba(255,255,255,.05); overflow: hidden; }
+.sysBar .bar i { position: absolute; left: 0; top: 0; bottom: 0; border-radius: 3px; background: var(--s1); transition: width .3s; }
+.sysBar .bar i.warn { background: var(--warn); } .sysBar .bar i.serious { background: var(--serious); } .sysBar .bar i.critical { background: var(--critical); }
+.sysBar .bar b { position: absolute; top: 0; bottom: 0; width: 1px; background: rgba(232,238,245,.45); z-index: 1; }
+.sysBar .val { font-family: var(--mono); text-align: right; white-space: nowrap; color: var(--text); }
+.sysBar .val small { color: var(--muted); }
+.sysBar .val .st { display: inline-block; margin-right: 3px; }
+.sysPage .muted { color: var(--muted); font-size: 11px; }

@@ -47,8 +47,8 @@ export class FlightView {
     if (tick && tick.ms != null) { this.tick.push(now, [tick.ms]); this.ms.push(tick.ms); if (this.ms.length > 400) this.ms.shift(); }
   }
 
-  render(fc, tick, status, ecl, app) {
-    this.last = [fc, tick, status, ecl, app];
+  render(fc, tick, status, ecl, app, sysk) {
+    this.last = [fc, tick, status, ecl, app, sysk];
     fc = fc || {};
     const lpn = fc.lpn || [], att = fc.att || [];
     const ekfAlt = FlightView.ekfAlt(fc, tick);
@@ -88,9 +88,10 @@ export class FlightView {
     H.push(S(ta[0] == null ? "off" : age(ta[0] / 1000, 0.3, 1.0), L("相机", "Camera"), ta[0] != null ? `${f(ta[0], 0)} ms` : "—"));
     H.push(S(ta[1] == null || ta[1] === "" ? "off" : age(ta[1] / 1000, 0.3, 1.0), L("ToF 前", "ToF front"), ta[1] !== "" && ta[1] != null ? `${f(ta[1], 0)} ms` : "—"));
     H.push(S(ta[2] == null || ta[2] === "" ? "off" : age(ta[2] / 1000, 0.3, 1.0), L("ToF 后", "ToF rear"), ta[2] !== "" && ta[2] != null ? `${f(ta[2], 0)} ms` : "—"));
-    const temps = status && status.sys ? Object.entries(status.sys).filter(([k]) => k.startsWith("T_")).map(([, v]) => v) : [];
-    const tmax = temps.length ? Math.max(...temps) : null;
-    H.push(S(tmax == null ? "off" : tmax < 70 ? "good" : tmax < 80 ? "warn" : "critical", L("机载 CPU 温度", "Companion CPU temp"), tmax != null ? `${tmax.toFixed(0)} °C` : "—"));
+    // companion temperatures (2026-12-01): judged per zone against the Pi's trip points (js/sysmon.js), throttling shown
+    const tk = sysk && sysk.temp;
+    H.push(S(tk ? tk.level : "off", L("机载温度", "Companion temp"), tk && tk.tmax != null ? `${tk.tmax.toFixed(0)} °C` : "—"));
+    if (sysk && sysk.throttle.capped.length) H.push(S("warn", L("机载降频", "Companion throttled"), sysk.throttle.capped.map((c) => `≤ ${c.cap} MHz`).join(", ")));
     H.push(S(p95 == null ? "off" : p95 < 25 ? "good" : p95 < 50 ? "warn" : "serious", L("大脑实时性", "Brain real-time"), p95 != null ? `p95 ${f(p95, 1)} ms` : "—"));
     if (vib) H.push(S(Math.max(vib[0], vib[1], vib[2]) < 30 ? "good" : Math.max(vib[0], vib[1], vib[2]) < 60 ? "warn" : "critical", L("振动", "Vibration"), `${L("削顶", "clipping")} ${vib[3] + vib[4] + vib[5]}`));
     if (app && app.lag_ms != null) H.push(S(app.lag_ms < 100 ? "good" : app.lag_ms < 500 ? "warn" : "critical", L("控制台处理", "Console processing"), `${L("延迟", "lag")} ${f(app.lag_ms, 0)} ms`));
