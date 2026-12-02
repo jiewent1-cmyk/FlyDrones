@@ -396,6 +396,7 @@ class RealDrone(_Sensors, Ecps295MavlinkDrone):
         if not ok:
             if self._latched:
                 self._latch_t, self._hold, self._bad_since = None, False, None
+                self.reset_hold()  # 2026-12-01: the next hand-over hovers where the pilot left the drone
             self._latched = False
         elif not self._latched and (self._tel.alt_m or 0.0) >= self.handover_alt_m:
             why = self.sensors_ready()

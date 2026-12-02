@@ -95,6 +95,20 @@ class Ecps295MavlinkDrone(MavlinkDrone):
         self._brake_t0: float | None = None
         self._hold_t = 0.0
         self.hold_ticks = 0
+        # 2026-12-01 (hover research): a hand-back (GUIDED -> LOITER -> GUIDED) kept the old anchor, so the next hover
+        # flew back to it, height included. _send_hold forgets the anchor when it was not called for ECPS_HOLD_STALE_S
+        # (control handed back, console pause; RealDrone also calls reset_hold() when it releases control)
+        self.hold_stale = float(os.environ.get("ECPS_HOLD_STALE_S", "1.0"))
+        self._hold_call_t = 0.0
+        # 2026-12-01: the landmark / GPS offset stepped the hold target by up to 1.5 m in one tick (first fix, reset
+        # beyond max_offset). The offset the target applies now slews toward pos_offset at ECPS_HOLD_SLEW_MPS
+        # (0 = no rate limit), changes under ECPS_HOLD_DB_M are ignored, and the target stays within
+        # ECPS_HOLD_CLAMP_M of the drone (0 = off)
+        self.hold_slew = float(os.environ.get("ECPS_HOLD_SLEW_MPS", "0.15"))
+        self.hold_db = float(os.environ.get("ECPS_HOLD_DB_M", "0.03"))
+        self.hold_clamp = float(os.environ.get("ECPS_HOLD_CLAMP_M", "0.4"))
+        self._off_cmd: tuple[float, float] = (0.0, 0.0)  # the offset the hold target applies (slewed pos_offset)
+        self.hold_clamp_ticks = 0
 
     # ------------------------------------------------------------------ link
     def connect(self) -> None:
@@ -551,13 +565,31 @@ class Ecps295MavlinkDrone(MavlinkDrone):
             return
         super().send(cmd)
 
+    def reset_hold(self) -> None:
+        """Forget the hover anchor and the brake timer: the next hover brakes and anchors where the drone is then."""
+        self.hold_anchor = self._brake_t0 = self._drift_tb = None
+
+    def _slew_offset(self, off, dt: float) -> tuple[float, float]:
+        """The applied offset one step closer to off: no move within hold_db, at most hold_slew * dt otherwise."""
+        dn, de = off[0] - self._off_cmd[0], off[1] - self._off_cmd[1]
+        d = math.hypot(dn, de)
+        if d <= self.hold_db:
+            return self._off_cmd
+        if self.hold_slew <= 0:
+            return (float(off[0]), float(off[1]))
+        k = min(1.0, self.hold_slew * dt / d)
+        return (self._off_cmd[0] + k * dn, self._off_cmd[1] + k * de)
+
     def _send_hold(self, cmd, drift: bool = False) -> bool:
         """Position-target hover (ECPS_HOLD=pos); False when the command moves horizontally (then velocity as before)."""
         vx, vy = cmd.forward * self.v_max, cmd.lateral * self.v_max
         lp = self.m.messages.get("LOCAL_POSITION_NED")
         now = time.monotonic()
+        if now - self._hold_call_t > self.hold_stale:
+            self.reset_hold()
+        self._hold_call_t = now
         if math.hypot(vx, vy) >= self.hold_eps or lp is None:
-            self.hold_anchor = self._brake_t0 = self._drift_tb = None
+            self.reset_hold()
             return False
         if self.hold_anchor is None and self.hold_brake > 0:
             if self._brake_t0 is None:
@@ -569,9 +601,12 @@ class Ecps295MavlinkDrone(MavlinkDrone):
         # drift the markers measure (pos_offset = EKF - world, set by EcpsPilot every tick; (0, 0) without landmarks)
         off = getattr(self, "pos_offset", (0.0, 0.0))
         if self.hold_anchor is None:
+            self._off_cmd = (float(off[0]), float(off[1]))  # the target starts at the drone, whatever the offset
             self.hold_anchor = [lp.x - off[0], lp.y - off[1], lp.z]
         else:  # a climb / descent while hovering moves the height target with it
-            self.hold_anchor[2] += vz * min(0.25, now - self._hold_t)
+            dt_h = min(0.25, now - self._hold_t)
+            self.hold_anchor[2] += vz * dt_h
+            self._off_cmd = self._slew_offset(off, dt_h)
             if drift and self._drift_tb is not None:  # ECPS_DRIFT_HOLD: the target slides with the drift (sim time)
                 dts = max(0.0, min(0.5, lp.time_boot_ms / 1000.0 - self._drift_tb))
                 self.hold_anchor[0] += self.drift_mps * math.cos(self.drift_dir) * dts
@@ -581,7 +616,13 @@ class Ecps295MavlinkDrone(MavlinkDrone):
         self._hold_t = now
         yr = max(-self.hold_yr_max, min(self.hold_yr_max, cmd.yaw * self.yr_max))
         n, e, z = self.hold_anchor
-        n, e = n + off[0], e + off[1]
+        n, e = n + self._off_cmd[0], e + self._off_cmd[1]
+        if self.hold_clamp > 0:  # never ask the FC to fly more than hold_clamp at once (PSC_NE_POS_P x clamp = speed)
+            dn, de = n - lp.x, e - lp.y
+            d = math.hypot(dn, de)
+            if d > self.hold_clamp:
+                n, e = lp.x + dn * self.hold_clamp / d, lp.y + de * self.hold_clamp / d
+                self.hold_clamp_ticks += 1
         # LOCAL_NED position + velocity (z feed-forward) + yaw rate; acceleration and yaw ignored
         self.m.mav.set_position_target_local_ned_send(
             0, self.m.target_system, self.m.target_component, self.mavutil.mavlink.MAV_FRAME_LOCAL_NED,
