@@ -250,6 +250,22 @@ class RealDrone(_Sensors, Ecps295MavlinkDrone):
             name = msg.param_id.decode(errors="ignore").rstrip("\0") if isinstance(msg.param_id, bytes) else str(msg.param_id).rstrip("\0")
             if name in wanted:
                 values[name] = float(msg.param_value)
+        # 2026-12-02 (first guided start on the real drone): the full list (1135 parameters over the 115200 UART, next
+        # to the telemetry streams) does not finish in 20 s, so the same late-index parameters were reported missing
+        # every time. Read whatever is still missing by name (PARAM_REQUEST_READ), up to 3 tries each.
+        for name in sorted(wanted - values.keys()):
+            for _ in range(3):
+                self.m.mav.param_request_read_send(self.m.target_system, self.m.target_component, name.encode(), -1)
+                end = time.monotonic() + 1.5
+                while name not in values and time.monotonic() < end:
+                    msg = self.m.recv_match(type="PARAM_VALUE", blocking=True, timeout=0.25)
+                    if msg is None:
+                        continue
+                    got = msg.param_id.decode(errors="ignore").rstrip("\0") if isinstance(msg.param_id, bytes) else str(msg.param_id).rstrip("\0")
+                    if got in wanted:
+                        values[got] = float(msg.param_value)
+                if name in values:
+                    break
         missing = sorted(wanted - values.keys())
         wrong = sorted((name, expected[name], values[name]) for name in wanted & values.keys()
                        if not math.isclose(expected[name], values[name], abs_tol=0.01))
