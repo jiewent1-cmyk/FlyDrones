@@ -231,6 +231,7 @@ class State:
     reason: str = ""
     warn: str = ""
     volts: float | None = None
+    block_confirmed: bool = True  # False: a block (BATT_ARM_VOLT 20) was sent but the FC has not echoed it yet
     history: list[str] = field(default_factory=list)
 
 
@@ -303,12 +304,14 @@ class BatteryProfileManager:
             return self._set("skip", "FC armed before the switch: profile left alone")
         problems = apply_profile(io, dec.profile)
         if problems:
+            self.st.block_confirmed = not any("could not block" in x for x in problems)
             return self._set("blocked", f"switch to {dec.profile.name} failed: {'; '.join(problems)}")
         self.st.profile = dec.profile.name
         return self._set("applied", f"{dec.reason}: switched to {dec.profile.name}")
 
     def _block(self, io: ParamIO, reason: str) -> State:
         ok = io.write("BATT_ARM_VOLT", BLOCK_ARM_V)
+        self.st.block_confirmed = ok  # unconfirmed: the loop keeps re-sending (RealDrone._batt_tick)
         return self._set("blocked", reason + ("" if ok else "; BATT_ARM_VOLT block NOT confirmed by the FC"))
 
     def tick(self, volts: float | None, armed: bool, now: float, send_set=None) -> str:
@@ -322,6 +325,7 @@ class BatteryProfileManager:
         if cells == 0:  # pack removed: the FC runs from USB, nothing can spin
             return ""
         self._blocked_in_loop = True
+        self.st.block_confirmed = False  # confirmed by the caller when the FC echoes the value (UART may drop it)
         if send_set is not None:
             send_set("BATT_ARM_VOLT", BLOCK_ARM_V)
         was = "no pack" if self.st.cells in (0, None) else f"{self.st.cells}S"

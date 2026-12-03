@@ -282,6 +282,31 @@ mgr = bp.BatteryProfileManager(PROFILES, {}, log=lambda s: None)
 mgr.st = bp.State(state="blocked", cells=3, profile="2S", reason="x", volts=12.345)
 check("batt_status: list for the console", RealDrone.batt_status(SimpleNamespace(batt=mgr)) == ["blocked", "2S", 3, 12.35, "x"])
 
+# _batt_tick: an unconfirmed block is re-sent every BATT_RESEND_S until the FC echoes it (UART drops)
+sets, gev = [], []
+pv = {"m": None}
+mgr = bp.BatteryProfileManager(PROFILES, {}, log=lambda s: None)
+mgr.st = bp.State(state="ok", cells=2, profile="2S")
+fake_m = SimpleNamespace(messages={}, target_system=1, target_component=1,
+                         mav=SimpleNamespace(param_set_send=lambda ts, tc, n, v, t: sets.append((n.decode(), v))))
+d = SimpleNamespace(batt=mgr, m=fake_m, mute=False, BATT_RESEND_S=RealDrone.BATT_RESEND_S, armed=lambda: False,
+                    battery_volts=lambda: 12.4, _gevent=gev.append, _text=lambda *a, **k: None)
+real_drone.time.monotonic = clock
+for i in range(60):  # 6 s at 10 Hz: 3 s to settle the 3S band, then the block, then ~2 re-sends
+    clock.t += 0.1
+    RealDrone._batt_tick(d)
+n_sent = len(sets)
+check("_batt_tick: block re-sent while unconfirmed", mgr.st.state == "changed" and n_sent >= 3 and not mgr.st.block_confirmed, (n_sent, mgr.st))
+fake_m.messages["PARAM_VALUE"] = SimpleNamespace(param_id="BATT_ARM_VOLT", param_value=20.0)
+clock.t += 0.1
+RealDrone._batt_tick(d)
+for i in range(30):
+    clock.t += 0.1
+    RealDrone._batt_tick(d)
+check("_batt_tick: echo seen -> confirmed, no more re-sends", mgr.st.block_confirmed and len(sets) == n_sent, (len(sets), n_sent))
+check("_batt_tick: confirmation logged", any("confirmed" in g for g in gev), gev)
+real_drone.time.monotonic = _real_monotonic
+
 bp.time.monotonic = _real_monotonic
 print(f"\n{'ALL PASS' if not fails else f'{fails} FAIL'}")
 sys.exit(1 if fails else 0)

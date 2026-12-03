@@ -30,7 +30,7 @@ import numpy as np
 
 from flydrones.motor.command import FlightCommand
 from flydrones.safety import Telemetry
-from battery_profile import BatteryProfileManager, ParamIO
+from battery_profile import BLOCK_ARM_V, BatteryProfileManager, ParamIO
 from height_guard import HeightGuard
 from mavlink_twin import Ecps295MavlinkDrone
 
@@ -304,6 +304,8 @@ class RealDrone(_Sensors, Ecps295MavlinkDrone):
                 self._text(f"ECPS: FC profile -> {st.profile}", every_s=0.0, key="batt")
         return st
 
+    BATT_RESEND_S = 1.0
+
     def _batt_tick(self) -> None:
         if self.batt is None or self.m is None:
             return
@@ -311,8 +313,22 @@ class RealDrone(_Sensors, Ecps295MavlinkDrone):
         msg = self.batt.tick(self.battery_volts(), self.armed(), time.monotonic(), None if io is None else io.send_set)
         if msg:
             self._gevent(f"battery profile: {msg}")
-        if self.batt.st.state in ("blocked", "changed") and not self.armed():
+        st = self.batt.st
+        if st.state in ("blocked", "changed") and not self.armed():
             self._text("ECPS: ARM BLOCKED batt profile", every_s=10.0, key="batt")
+            # 2026-12-02 (SITL test review): one PARAM_SET can be lost on the UART / router; re-send every
+            # BATT_RESEND_S until the FC's PARAM_VALUE echo of BATT_ARM_VOLT >= the block value is seen
+            if not st.block_confirmed:
+                pv = self.m.messages.get("PARAM_VALUE")
+                pid = getattr(pv, "param_id", b"")
+                pid = (pid.decode(errors="ignore") if isinstance(pid, bytes) else str(pid)).rstrip("\0")
+                now = time.monotonic()
+                if pid == "BATT_ARM_VOLT" and float(pv.param_value) >= BLOCK_ARM_V - 0.01:
+                    st.block_confirmed = True
+                    self._gevent("battery profile: arming block confirmed by the FC")
+                elif io is not None and now - getattr(self, "_batt_resend_t", -1e9) >= self.BATT_RESEND_S:
+                    self._batt_resend_t = now
+                    io.send_set("BATT_ARM_VOLT", BLOCK_ARM_V)
 
     def batt_status(self) -> list | None:
         """[state, FC profile, pack cells, volts, reason] for the console; None without a profile check."""
