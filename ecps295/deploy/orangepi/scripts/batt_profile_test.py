@@ -129,7 +129,7 @@ finally:
 
 # ---------------------------------------------------------------- cell detection
 for v, want in ((0.0, 0), (4.6, 0), (6.0, 2), (7.4, 2), (8.4, 2), (8.75, 2), (8.8, None), (9.0, 3), (11.1, 3),
-                (12.6, 3), (13.2, None), (None, None), (float("nan"), None)):
+                (12.6, 3), (13.05, 3), (13.2, None), (None, None), (float("nan"), None)):
     check(f"cells_for({v}) = {want}", bp.cells_for(v) == want, bp.cells_for(v))
 
 # ---------------------------------------------------------------- decision table

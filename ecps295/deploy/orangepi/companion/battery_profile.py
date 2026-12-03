@@ -32,7 +32,7 @@ MARKER = "BATT_SERIAL_NUM"
 BLOCK_ARM_V = 20.0  # above any 2S / 3S pack: arming refused
 NO_PACK_V = 5.0  # below: the FC runs from USB (or the 5 V rail) only
 # resting voltage bands per cell count; the gap 8.75-9.0 V (a full 2S cannot read it, a 3S there is flat) is "unknown"
-CELL_BANDS = {2: (6.0, 8.75), 3: (9.0, 12.95)}
+CELL_BANDS = {2: (6.0, 8.75), 3: (9.0, 13.1)}  # 3S top: HV LiPo 4.35 V per cell
 
 
 @dataclass
