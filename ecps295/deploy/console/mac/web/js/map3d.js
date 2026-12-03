@@ -389,7 +389,9 @@ export class MapView {
     let k = 0;
     const put = (q) => { const v = V(q[0], q[1], 0.02); a[k++] = v.x; a[k++] = v.y; a[k++] = v.z; };
     if (n && from) put(from);  // the line runs from the drone through the waypoints still ahead
-    for (let i = idx != null ? Math.min(idx, n - 1) : 0; i < n; i++) put(pts[i]);
+    // 2026-12-02: with no route (pts null, n 0) but a waypoint index still set, min(idx, n - 1) = -1 started the loop
+    // and read null[-1] on every telemetry frame (after a GOTO ended by the E-stop): start at 0 at the least
+    for (let i = idx != null ? Math.max(0, Math.min(idx, n - 1)) : 0; i < n; i++) put(pts[i]);
     this.routeGeo.setDrawRange(0, k / 3);
     this.routeGeo.attributes.position.needsUpdate = true;
     this.routeLine.material.color.setHex(color);
