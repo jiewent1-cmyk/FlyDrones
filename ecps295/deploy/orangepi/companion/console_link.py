@@ -1344,6 +1344,8 @@ class ConsoleLink:
             "guard": row.get("guard", ""),
             # 2026-12-02: why GUIDED + armed is not in control ("" = in control or not asked) and the threshold
             "hw": getattr(self.drone, "handover_wait", ""),
+            # 2026-12-02: FC battery profile [state, FC profile, pack cells, V, reason] (None: not checked)
+            "bp": self.drone.batt_status() if hasattr(self.drone, "batt_status") else None,
             "hwa": _r(getattr(self.drone, "handover_alt_m", None)),
             "rates": {k: round(float(v), 1) for k, v in info.rates.items()},
             "dec": {

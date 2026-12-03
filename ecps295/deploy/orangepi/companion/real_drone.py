@@ -30,6 +30,7 @@ import numpy as np
 
 from flydrones.motor.command import FlightCommand
 from flydrones.safety import Telemetry
+from battery_profile import BatteryProfileManager, ParamIO
 from height_guard import HeightGuard
 from mavlink_twin import Ecps295MavlinkDrone
 
@@ -146,6 +147,7 @@ class RealDrone(_Sensors, Ecps295MavlinkDrone):
         self._hold = False
         self._text_t: dict[str, float] = {}  # STATUSTEXT throttle per key (2026-12-02: one shared throttle let hints delay LAND)
         self.handover_wait = ""  # why GUIDED + armed is not (yet) in control; "" = in control or not asked (2026-12-02)
+        self.batt: BatteryProfileManager | None = None  # FC battery profile (2S / 3S), set by check_battery_profile()
         self._alt_ok_since: float | None = None
         self._gevent_key = ""
         self._gevent_t: dict[str, float] = {}
@@ -276,6 +278,49 @@ class RealDrone(_Sensors, Ecps295MavlinkDrone):
                        if not math.isclose(expected[name], values[name], abs_tol=0.01))
         if missing or wrong:
             raise RuntimeError(f"refusing guided: flight parameters missing={missing}, mismatched={wrong}")
+
+    # ---------------------------------------------------------------- battery profile (2026-12-02)
+    # One airframe, 2S or 3S packs: the voltage-dependent FC parameters come from config/fc_profiles/<N>s.parm
+    # (battery_profile.py). Checked once at start while disarmed (parameter I/O on this thread, before the main loop),
+    # then watched passively every tick: a pack swapped to another cell count blocks arming until a restart.
+    def battery_volts(self) -> float | None:
+        """SYS_STATUS battery voltage [V], None when stale (> 3 s) or unknown."""
+        s = None if self.m is None else self.m.messages.get("SYS_STATUS")
+        if s is None or time.time() - s._timestamp > 3.0 or s.voltage_battery in (None, 0xFFFF):
+            return None
+        return s.voltage_battery / 1000.0
+
+    def check_battery_profile(self, folder: str, cfg: dict | None = None):
+        self.batt = BatteryProfileManager(folder, cfg, log=lambda s: print(s, flush=True))
+        if self.mute:  # a muted companion writes nothing to the FC
+            self.batt.enabled = False
+        st = self.batt.ensure(ParamIO(self.m), self.battery_volts, self.armed, pump=lambda: self._pump(0.1))
+        if st.state in ("blocked", "changed"):
+            self._gevent(f"battery profile: arming blocked: {st.reason}")
+            self._text(f"ECPS: ARM BLOCKED batt profile ({st.reason})"[:50], every_s=0.0, key="batt")
+        elif st.state in ("ok", "applied"):
+            self._gevent(f"battery profile {st.state}: {st.reason}" + (f" ({st.warn})" if st.warn else ""))
+            if st.state == "applied":
+                self._text(f"ECPS: FC profile -> {st.profile}", every_s=0.0, key="batt")
+        return st
+
+    def _batt_tick(self) -> None:
+        if self.batt is None or self.m is None:
+            return
+        io = None if self.mute else ParamIO(self.m)
+        msg = self.batt.tick(self.battery_volts(), self.armed(), time.monotonic(), None if io is None else io.send_set)
+        if msg:
+            self._gevent(f"battery profile: {msg}")
+        if self.batt.st.state in ("blocked", "changed") and not self.armed():
+            self._text("ECPS: ARM BLOCKED batt profile", every_s=10.0, key="batt")
+
+    def batt_status(self) -> list | None:
+        """[state, FC profile, pack cells, volts, reason] for the console; None without a profile check."""
+        if self.batt is None:
+            return None
+        st = self.batt.st
+        return [st.state, st.profile, st.cells, None if st.volts is None else round(st.volts, 2),
+                (st.reason + (f" ({st.warn})" if st.warn else ""))[:120]]
 
     # ---------------------------------------------------------------- sensor guard + time hold (2026-10-16)
     # EcpsPilot watches the camera and the route-B height, but nothing watched the two VL53L7CX: a sensor that never
@@ -506,6 +551,7 @@ class RealDrone(_Sensors, Ecps295MavlinkDrone):
             self.send_ext_height()
         self._keep_origin()
         self.height_guard.tick(self)  # own path, like the E-stop: acts whether or not we are in control
+        self._batt_tick()
         t.flying = self.armed()
         return self._to_home_frame(t)
 

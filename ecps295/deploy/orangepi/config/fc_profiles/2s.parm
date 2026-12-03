@@ -1,0 +1,28 @@
+# ECPS295 FC battery profile: 2S LiPo (Zeee 2S 2200 mAh 50C).
+# Format (companion/battery_profile.py): "@cells N", "@status tuned|untuned", "NAME VALUE" = written on a profile switch
+# and checked by the companion at every start, "@init NAME VALUE" = written on a switch only (the FC learns it later).
+# The FC's BATT_SERIAL_NUM holds the profile it carries (2 / 3; -1 = never managed); the companion writes it last.
+# Values: FC dump 2026-11-25 (fc_params_20261125, unchanged in the 2026-11-30 CSV). After any tuning in Mission
+# Planner run `fc_profile.py capture 2s` on the Pi, or the companion blocks arming (FC differs from the profile).
+@cells 2
+@status tuned
+# 3.65 / 3.3 / 3.2 V per cell (failsafe action: BATT_FS_LOW_ACT / CRT_ACT 1 = LAND, common, in fc_flight.parm)
+BATT_ARM_VOLT     7.3
+BATT_LOW_VOLT     6.6
+BATT_CRT_VOLT     6.4
+BATT_CAPACITY     2200
+# motor voltage compensation range = the pack's full .. low voltage
+MOT_BAT_VOLT_MAX  8.4
+MOT_BAT_VOLT_MIN  6.6
+MOT_SPIN_MAX      0.95
+# rate loop (the loop gain scales with the motors' maximum thrust, ~ pack voltage squared)
+ATC_RAT_RLL_P     0.0691281
+ATC_RAT_RLL_I     0.0691281
+ATC_RAT_RLL_D     0.0019514
+ATC_RAT_PIT_P     0.1372119
+ATC_RAT_PIT_I     0.1372119
+ATC_RAT_PIT_D     0.0032842
+ATC_RAT_YAW_P     0.3919352
+ATC_RAT_YAW_I     0.0391935
+# learned on 2S (MOT_HOVER_LEARN 2)
+@init MOT_THST_HOVER 0.2865

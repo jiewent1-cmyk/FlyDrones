@@ -330,6 +330,13 @@ if a.sitl and isinstance(drone, RealDrone):
     print("ecps_companion: --sitl, FC is a simulator (SIM_STATE): simulated sources allowed, FC parameter check skipped", flush=True)
 elif a.mode == "guided" and isinstance(drone, RealDrone):
     drone.verify_flight_parameters(str(ROOT / "config" / "fc_flight.parm"))
+# 2026-12-02: FC battery profile (2S / 3S, companion/battery_profile.py), shadow and guided, before the main loop.
+# --sitl runs skip it unless the config asks (battery_profile.sitl: true, the SITL profile test).
+_bp = hw.get("battery_profile", {}) or {}
+if isinstance(drone, RealDrone) and a.mode in ("shadow", "guided") and (not a.sitl or _bp.get("sitl", False)):
+    _bst = drone.check_battery_profile(str(_bp.get("dir") or ROOT / "config" / "fc_profiles"), _bp)
+    if a.mode == "guided" and _bst.state in ("blocked", "changed"):
+        raise RuntimeError(f"refusing guided: battery profile {_bst.state}: {_bst.reason}")
 T0 = time.monotonic()
 print("warming up the brain...", flush=True)
 pilot.warmup(pilot.decoder.settle_s + 0.1, DT)

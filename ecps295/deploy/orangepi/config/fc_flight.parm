@@ -32,10 +32,8 @@ FENCE_ENABLE     0
 FS_THR_ENABLE    3
 FS_THR_VALUE     975
 FS_EKF_ACTION    1
-BATT_CAPACITY    2200
-# 2S pack (decided 2026-11-18 / reviewed 2026-11-25): 3.3 / 3.2 V per cell
-BATT_LOW_VOLT    6.6
-BATT_CRT_VOLT    6.4
+# 2026-12-02: the pack-dependent values (BATT_CAPACITY / LOW / CRT / ARM_VOLT, MOT_BAT_VOLT_*, rate PIDs) moved to
+# config/fc_profiles/<N>s.parm (2S / 3S), checked by the companion at every start (battery_profile.py).
 BATT_FS_LOW_ACT  1
 BATT_FS_CRT_ACT  1
 # 4.7.0 replaced ARMING_CHECK with ARMING_SKIPCHK (checks to skip); 4104 = what this airframe skips (no GPS position)
