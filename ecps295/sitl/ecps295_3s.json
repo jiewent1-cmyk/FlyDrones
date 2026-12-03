@@ -1,0 +1,43 @@
+# ECPS295 FHB v1 twin on a 3S pack (2026-12-02): ecps295.json with the pack values changed. ESTIMATES: no 3S
+# flight yet; mass = the 2S build (weigh the 3S pack, fix mass + battCapacityAh), motor model scaled by voltage only.
+# Use with config/fc_profiles/3s.parm. SITL: --model quad:<this file>
+{
+    # kg, weight budget §11.2 nominal
+    "mass" : 0.295,
+    # m, wheelbase (measure after build)
+    "diagonal_size" : 0.16,
+    # m/s  [estimate] drag reference
+    "refSpd" : 8.0,
+    # deg  [estimate]
+    "refAngle" : 30.0,
+    # V, 3S nominal under load (2S 7.8 x 3 / 2 = 11.7, rounded down for sag) [estimate]
+    "refVoltage" : 11.4,
+    # A, same hover power as 2S: 12 x 7.8 / 11.4 [estimate]
+    "refCurrent" : 8.2,
+    # m AMSL (Irvine)
+    "refAlt" : 50,
+    "refTempC" : 25,
+    # ohm, 3 cells x ~12.5 mohm
+    "refBatRes" : 0.0375,
+    # 3S full; capacity PLACEHOLDER (fc_profiles/3s.parm BATT_CAPACITY)
+    "maxVoltage" : 12.6,
+    "battCapacityAh" : 1.5,
+    # course MOT_THST_EXPO
+    "propExpo" : 0.52,
+    # deg/s [estimate]
+    "refRotRate" : 360,
+    # 2S 0.32 at the same thrust: (0.48 u + 0.52 u^2) scaled by (7.8 / 11.4)^2 -> u = 0.17 [estimate]
+    "hoverThrOut" : 0.17,
+    "pwmMin" : 1000,
+    "pwmMax" : 2000,
+    # course MOT_SPIN_MIN
+    "spin_min" : 0.15,
+    # course MOT_SPIN_MAX
+    "spin_max" : 0.95,
+    # 4 x pi x 0.0508^2
+    "disc_area" : 0.0324,
+    "mdrag_coef" : 0.10,
+    # kg m^2 point-mass estimate
+    "moment_inertia" : [0.00020, 0.00020, 0.00035],
+    "num_motors" : 4
+}
