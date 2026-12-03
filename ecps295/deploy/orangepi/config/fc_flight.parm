@@ -21,6 +21,10 @@ VISO_TYPE        0
 # velocity ran away to ~70 m/s for 75 s while GPS read 0.1 m/s, and the GSF reset the EKF yaw from GPS velocity
 # (also at take-off, 0 -> 68 deg). Without a fix (outdoor ground static S1) there was no drift. Needs a reboot.
 GPS1_TYPE        0
+# 2026-12-02: MTF-01 is mounted in the INAV/FMT orientation (big lenses toward the nose). ArduPilot's default is
+# rotated 180 deg from that, so with 0 both flow axes were inverted (log: OF.flowX ~ -1.0 x IMU.GyrX) -> positive
+# feedback in LOITER -> crash. 18000 fixed it (hand check: flow_x ~ +rollspeed, flow_y ~ +pitchspeed).
+FLOW_ORIENT_YAW  18000
 # 2026-11-25: the pilot disabled the FC fence after an altitude-fence LAND overrode STABILIZE and ended in a crash.
 # The companion's own geofence (RangeShield / console goto limit) still applies under its control.
 FENCE_ENABLE     0
