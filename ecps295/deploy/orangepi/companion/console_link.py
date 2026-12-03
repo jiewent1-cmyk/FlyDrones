@@ -1342,6 +1342,9 @@ class ConsoleLink:
             "note": (cmd.note or "")[:80],
             "bnote": (braw.note or "")[:60],
             "guard": row.get("guard", ""),
+            # 2026-12-02: why GUIDED + armed is not in control ("" = in control or not asked) and the threshold
+            "hw": getattr(self.drone, "handover_wait", ""),
+            "hwa": _r(getattr(self.drone, "handover_alt_m", None)),
             "rates": {k: round(float(v), 1) for k, v in info.rates.items()},
             "dec": {
                 "brake": _r(getattr(dec, "_brake", 0.0), 2),

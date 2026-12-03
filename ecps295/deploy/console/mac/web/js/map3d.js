@@ -191,6 +191,13 @@ export class MapView {
     return s;
   }
 
+  /** 2026-12-02: the flown track kept piling up over a whole session; the 3D map header has a button to clear it */
+  clearTrail() {
+    this.trail = [];
+    this.trailGeo.setDrawRange(0, 0);
+    this.trailGeo.attributes.position.needsUpdate = true;
+  }
+
   setTrack(on) {
     if (on === this.hasTrack) return;
     this.hasTrack = on; this.drawLegend();

@@ -18,7 +18,10 @@ guard:                        # companion-only safety layer (real_drone.py, 2026
   tof_stale_s: 0.3            # a ToF frame older than this: hover (and no hand-over)
   tof_land_s: 2.0             # still stale after this: LAND
   camera_ready_s: 0.3         # hand-over only with a camera frame younger than this
-  tof_min_valid_zones: 8
+  tof_min_valid_zones: 0         # 2026-12-02: was 8. The driver reports "no target in range" (ULD status 255) as invalid, so
+                                 # in open space (outdoors, behind the drone) 0-1 zones were valid and the hand-over was refused
+                                 # ("ToF rear invalid (0 zones)"). Frame freshness is still checked. Back to a zone check once the
+                                 # driver tells "no target" from errors / blocked (12-02 improvement list item 10).
   required_tof_bearings: [0, 180]
   height_monitor:               # 2026-11-21: the barometer vouches for the rangefinder (companion/height_guard.py, SITL val7)
     enabled: false              # switch on only after e has been checked on this airframe's flight logs

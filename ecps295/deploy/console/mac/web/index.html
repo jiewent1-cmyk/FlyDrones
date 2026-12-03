@@ -70,7 +70,8 @@
   <section class="col center">
     <div class="panel mapP">
       <div class="ph"><span><b data-en="3D map">3D 建图</b> · <span data-en="local occupancy grid">局部占据栅格</span> <span id="mapInfo"></span></span>
-        <span class="seg" id="viewSeg"><button data-view="orbit" class="on" data-en="Orbit">自由</button><button data-view="top" data-en="Top">俯视</button><button data-view="chase" data-en="Chase">跟随</button></span></div>
+        <span><span class="seg" style="margin-right:6px"><button id="trailClear" data-en="Clear track" title="清除无人机航迹线">清除航迹</button></span>
+        <span class="seg" id="viewSeg"><button data-view="orbit" class="on" data-en="Orbit">自由</button><button data-view="top" data-en="Top">俯视</button><button data-view="chase" data-en="Chase">跟随</button></span></span></div>
       <div class="mapwrap" id="mapwrap">
         <canvas id="map3d"></canvas>
         <div class="maplegend" id="mapLegend"></div>

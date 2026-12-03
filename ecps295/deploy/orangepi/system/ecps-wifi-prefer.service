@@ -1,0 +1,9 @@
+[Unit]
+Description=ECPS295 prefer the phone hotspot over other Wi-Fi networks
+After=netplan-wpa-wlan0.service
+Wants=netplan-wpa-wlan0.service
+[Service]
+Type=oneshot
+ExecStart=/usr/local/sbin/ecps-wifi-prefer.sh
+[Install]
+WantedBy=multi-user.target

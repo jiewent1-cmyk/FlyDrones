@@ -22,6 +22,7 @@ from __future__ import annotations
 import dataclasses
 import math
 import os
+import re
 import threading
 import time
 
@@ -143,7 +144,11 @@ class RealDrone(_Sensors, Ecps295MavlinkDrone):
         self._bad_since: float | None = None
         self._latch_t: float | None = None
         self._hold = False
-        self._last_text = 0.0
+        self._text_t: dict[str, float] = {}  # STATUSTEXT throttle per key (2026-12-02: one shared throttle let hints delay LAND)
+        self.handover_wait = ""  # why GUIDED + armed is not (yet) in control; "" = in control or not asked (2026-12-02)
+        self._alt_ok_since: float | None = None
+        self._gevent_key = ""
+        self._gevent_t: dict[str, float] = {}
         self.guard_note = ""
         self.height_guard = HeightGuard((guard or {}).get("height_monitor"))  # baro vouches for the rangefinder
         self.guard_events: list[tuple[float, str]] = []
@@ -345,16 +350,36 @@ class RealDrone(_Sensors, Ecps295MavlinkDrone):
         self.m.mav.command_long_send(self.m.target_system, self.m.target_component, mav.MAV_CMD_REQUEST_MESSAGE, 0,
                                      mav.MAVLINK_MSG_ID_GPS_GLOBAL_ORIGIN, 0, 0, 0, 0, 0, 0)
 
-    def _gevent(self, what: str) -> None:
-        if not self.guard_events or self.guard_events[-1][1] != what:
-            self.guard_events.append((round(time.monotonic(), 2), what))
-            print(f"[guard] {what}", flush=True)
+    GEVENT_REPEAT_S = 5.0
 
-    def _text(self, msg: str, every_s: float = 5.0) -> None:
+    def _gevent(self, what: str) -> None:
+        """Guard event (console log + stdout). 2026-12-02: compared without the numbers in the text, and the same kind
+        at most every GEVENT_REPEAT_S: "ToF rear invalid (0 zones)" / "(1 zones)" alternated and filled the console
+        log with 26 lines in 11.5 s."""
+        key = re.sub(r"[-+]?\d+(?:\.\d+)?", "#", what)
         now = time.monotonic()
-        if self.m is not None and not self.mute and now - self._last_text >= every_s:
-            self._last_text = now
+        if key == self._gevent_key or now - self._gevent_t.get(key, -1e9) < self.GEVENT_REPEAT_S:
+            return
+        self._gevent_key, self._gevent_t[key] = key, now
+        self.guard_events.append((round(now, 2), what))
+        print(f"[guard] {what}", flush=True)
+
+    def _text(self, msg: str, every_s: float = 5.0, key: str | None = None) -> None:
+        """STATUSTEXT to the FC / GCS, throttled per key (default: the message itself)."""
+        now, k = time.monotonic(), key or msg
+        if self.m is not None and not self.mute and now - self._text_t.get(k, -1e9) >= every_s:
+            self._text_t[k] = now
             self.m.mav.statustext_send(4, msg[:50].encode())  # MAV_SEVERITY_WARNING, shown in Mission Planner / OSD
+
+    HANDOVER_DEBOUNCE_S = 0.3
+
+    def _wait(self, why: str, text: str) -> None:
+        """GUIDED + armed but not taking control: tell the console (one event per new reason, the reason is in
+        handover_wait for the telemetry) and the GCS (STATUSTEXT every 5 s)."""
+        if why != self.handover_wait:
+            self._gevent(f"hand-over waiting: {why}")
+        self.handover_wait = why
+        self._text(text, 5.0, key="handover_wait")
 
     def _guard(self, cmd):
         """Applied to every command while in control; returns the command to send, or None for LAND."""
@@ -407,21 +432,43 @@ class RealDrone(_Sensors, Ecps295MavlinkDrone):
         Hand-over latch (SITL test 2026-10-15): control is only TAKEN while the FC reports >= handover_alt_m (the pilot
         has taken off); once taken it is kept while GUIDED + armed. Arming in GUIDED on the ground therefore never hands
         the motors to the brain (in SITL the companion's setpoints had overridden the GCS take-off)."""
-        ok = (self.allow_cmd and not self.mute and self.fc_hb_age_s() < FC_HB_TIMEOUT_S and self.fc_mode() == self.GUIDED
-              and self.armed())
+        fc_guided = (not self.mute and self.fc_hb_age_s() < FC_HB_TIMEOUT_S and self.fc_mode() == self.GUIDED
+                     and self.armed())
+        ok = self.allow_cmd and fc_guided
         if not ok:
             if self._latched:
                 self._latch_t, self._hold, self._bad_since = None, False, None
             self._latched = False
-        elif not self._latched and (self._tel.alt_m or 0.0) >= self.handover_alt_m:
-            why = self.sensors_ready()
-            if why:  # never hand the motors to a brain that cannot see (guard, 2026-10-16)
-                self.guard_ticks["handover_refused"] += 1
-                self._gevent(f"hand-over refused: {why}")
-                self._text(f"ECPS: not taking control: {why[:22]}")
+            self._alt_ok_since = None
+            if fc_guided:  # the pilot asked (GUIDED + armed) but this companion only watches
+                self._wait("shadow mode", "ECPS: shadow mode, not controlling")
             else:
-                self._latched = True
-                self._latch_t = time.monotonic()
+                self.handover_wait = ""
+        elif not self._latched:
+            # 2026-12-02: below the hand-over height the companion used to wait silently (36 s in GUIDED + armed at
+            # 0.31-0.60 m, the pilot did not know why); now it says why, and the height must hold for 0.3 s (one
+            # reading was 0.5996 m, so noise around the threshold could hand over at a random moment)
+            alt = self._tel.alt_m
+            now = time.monotonic()
+            if alt is None:
+                self._alt_ok_since = None
+                self._wait("no FC height", "ECPS: no height from the FC, not taking control")
+            elif alt < self.handover_alt_m:
+                self._alt_ok_since = None
+                self._wait(f"below the hand-over height {self.handover_alt_m:.2f} m",
+                           f"ECPS: climb above {self.handover_alt_m:.1f} m to hand over")
+            else:
+                if self._alt_ok_since is None:
+                    self._alt_ok_since = now
+                if now - self._alt_ok_since >= self.HANDOVER_DEBOUNCE_S:
+                    why = self.sensors_ready()
+                    if why:  # never hand the motors to a brain that cannot see (guard, 2026-10-16)
+                        self.guard_ticks["handover_refused"] += 1
+                        self._wait(f"refused: {why}", f"ECPS: not taking control: {why[:22]}")
+                    else:
+                        self._latched = True
+                        self._latch_t = now
+                        self.handover_wait = ""
         return ok and self._latched
 
     def send(self, cmd) -> None:

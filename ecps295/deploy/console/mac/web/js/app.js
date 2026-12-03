@@ -331,6 +331,7 @@ document.querySelectorAll("[data-ho]").forEach((b) => (b.onclick = () => {
 document.querySelectorAll("[data-view]").forEach((b) => (b.onclick = () => {
   document.querySelectorAll("[data-view]").forEach((x) => x.classList.toggle("on", x === b)); map.setView(b.dataset.view);
 }));
+$("trailClear").onclick = () => map.clearTrail();
 const CAMS = { brain: ["大脑视角", "Brain view"], color: ["彩色", "Color"], off: ["关", "Off"] };
 function setCam(mode, send = true) {
   document.querySelectorAll("[data-cam]").forEach((x) => x.classList.toggle("on", x.dataset.cam === mode));
@@ -440,7 +441,7 @@ function dockState() {
   document.querySelectorAll("[data-ho]").forEach((b) => b.classList.toggle("on", t && (t.ho || "").toLowerCase() === b.dataset.ho));
   const ho = t ? modeName((t.ho || "").toUpperCase(), t.ho) : "";
   $("modeNow").textContent = !t ? (on ? L("等待数据", "Waiting for data") : L("未连接", "Not connected")) : t.ctl ? modeName(t.opm) : L(`待交接 → ${ho}`, `Standby → ${ho}`);
-  $("modeNote").textContent = t ? (t.ctl ? (t.opm === "TRACK" && t.trk ? trkText(t) : t.gnote || zh(t.note || "")) : L("飞手起飞后拨到 GUIDED 即交接", "Hand-over: switch to GUIDED")) : "";
+  $("modeNote").textContent = t ? (t.ctl ? (t.opm === "TRACK" && t.trk ? trkText(t) : t.gnote || zh(t.note || "")) : t.hw ? hwHint(t) : L("飞手起飞后拨到 GUIDED 即交接", "Hand-over: switch to GUIDED")) : "";
   $("manualHint").textContent = opm === "MANUAL" ? L("手动：W/S 前后 · A/D 偏航 · Q/E 平移 · R/F 升降（松开 = 悬停）", "Manual: W/S fwd/back · A/D yaw · Q/E sideways · R/F up/down (release = hover)") : "";
   document.querySelectorAll("[data-g]").forEach((b) => (b.disabled = !(on && t && t.op === "PATROL")));
 }
@@ -527,6 +528,8 @@ const ZH = [
   [/^height source stale -> (hover|land)$/, (m) => `路线B 高度源中断 → ${m[1] === "hover" ? "悬停" : "降落"}`],
   [/^ToF (\w+) stale \((.*)\) -> (hover|land)$/, (m) => `ToF ${m[1] === "front" ? "前" : m[1] === "rear" ? "后" : m[1]} 中断 → ${m[3] === "hover" ? "悬停" : "降落"}`],
   [/^hand-over refused: (.*)$/, (m) => `拒绝交接：${zh(m[1])}`],
+  [/^hand-over waiting: (.*)$/, (m) => `等待交接：${hwZh(m[1])}`],
+  [/^ToF (\w+) invalid \((\d+) zones\)$/, (m) => `ToF ${m[1] === "front" ? "前" : m[1] === "rear" ? "后" : m[1]} 有效区太少（${m[2]} 区）`],
   [/^flight time (\d+) s -> hover, pilot takes over$/, (m) => `飞行 ${m[1]} s 到时 → 悬停，请飞手接管`],
   [/^waypoint (\d+) (reached|skipped)$/, (m) => `航点 ${m[1]} ${m[2] === "reached" ? "已到达" : "已跳过（无进展）"}`],
   [/^waypoints: done -> hover$/, () => "航点完成 → 悬停"],
@@ -578,6 +581,20 @@ function rtlWhy(w) {
   if ((m = w.match(/^console lost (\d+) s$/))) return `控制台断联 ${m[1]} s`;
   if ((m = w.match(/^pilot: (.*)$/))) return `机载触发：${rtlWhy(m[1])}`;
   return w;
+}
+// 2026-12-02: why GUIDED + armed is not in control (companion handover_wait), shown in place of the hand-over hint
+function hwZh(w) {
+  let m;
+  if ((m = w.match(/^below the hand-over height ([\d.]+) m$/))) return `低于接管高度 ${m[1]} m`;
+  if ((m = w.match(/^refused: (.*)$/))) return `拒绝接管：${zh(m[1])}`;
+  return { "shadow mode": "机载程序是 shadow 模式，不会接管", "no FC height": "飞控没有高度，不接管" }[w] || w;
+}
+function hwHint(t) {
+  const alt = t.tel && t.tel[2] != null ? t.tel[2].toFixed(2) : "?";
+  if (/^below the hand-over height/.test(t.hw))
+    return L(`未接管：高度 ${alt} m，${hwZh(t.hw)}。拨回 LOITER 升到约 1 m 再拨 GUIDED`,
+      `Not in control: height ${alt} m, ${t.hw}. Climb in LOITER to about 1 m, then GUIDED`);
+  return L(`未接管：${hwZh(t.hw)}`, `Not in control: ${t.hw}`);
 }
 function zh(text) {
   if (lang === "en") return text;
