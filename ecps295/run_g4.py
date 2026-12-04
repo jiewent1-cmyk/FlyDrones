@@ -391,7 +391,7 @@ if a.record_frames:
     from shm_frames import ShmFrame
 
     Path(a.record_frames).mkdir(parents=True, exist_ok=True)
-    rec = ShmFrame("/dev/shm/ecps295_cam_rgb")
+    rec = ShmFrame(a.shm_rgb)  # this instance's colour stream (was the single-instance path: nothing recorded with INST=n)
 
 
 def tick(t: float, dt: float, phase: str):
