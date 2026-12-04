@@ -83,7 +83,9 @@ ap.add_argument("--net", choices=["off", "observe", "act"], default="off",
                 help="2026-12-04 cage-net detector (ecps_net.py) on the brain's camera frame, --pilot ecps only:"
                 " observe = report and log, act = the pilot's net layer stops and turns back")
 ap.add_argument("--net-set", action="append", default=[], metavar="KEY=VALUE", help="ecps_net setting (YAML value), e.g. trigger_m=0.6")
-ap.add_argument("--net-shadow", default="", help="other analysis widths run alongside on the colour camera and only logged, e.g. 320,640")
+ap.add_argument("--net-shadow", default="", help="other analysis widths run alongside on the colour camera and only logged, e.g."
+                " 320,640. Each reports cells of the same size in pixels as the main detector, i.e. trigger_m x width / 192:"
+                " from how far that width resolves the mesh")
 ap.add_argument("--tof-no-net", action="store_true",
                 help="the emulated ToF (ranges, 3D map, shield) does not see the net walls, as on the real drone (2026-12-03: no"
                 " valid zone at any distance from the net); the clearance metric still counts them")
@@ -204,7 +206,8 @@ if a.net != "off":
             return (_rgb.img @ np.array([0.299, 0.587, 0.114])).astype(np.uint8), _rgb.last_new
 
         for _w in a.net_shadow.split(","):
-            NET_SHADOW[int(_w)] = NetThread(_gray_full, {**_ncfg, "width": int(_w), "cpus": ""}).start()
+            NET_SHADOW[int(_w)] = NetThread(_gray_full, {**_ncfg, "width": int(_w), "cpus": "",
+                                                         "trigger_m": NET.detector.trigger_m * int(_w) / 192}).start()
 
 
 def _net_truth(north: float, east: float, yaw: float) -> tuple[float | None, float | None]:

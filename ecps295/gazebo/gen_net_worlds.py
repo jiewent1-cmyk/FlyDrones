@@ -5,8 +5,11 @@ and scenery stay what the other Gazebo runs use. Changed:
 
   net     the four net walls are drawn again with the given mesh and strand. The camera model is a 120 deg equidistant
           lens (focal length / image width 0.477), and the detector was calibrated on the real approach of 2026-12-03 as
-          mesh period / image width = 0.0357 m / distance. A 7.5 cm mesh gives the same pixel scale here; strands of
-          4 % of the mesh (3 mm) give about the contrast seen in the real frames.
+          mesh period / image width = 0.0357 m / distance. A 7.5 cm mesh gives the same pixel scale here. Strand
+          1.75 mm gives the strand contrast measured in the real frames (16 gray levels at a period of 11 px); the
+          renderer has no lens blur, so 3 mm strands were about twice as clear as the real net (27 gray levels).
+  ground  gray of the ground outside the cage floor. The generated cage worlds use 0.5 (bright under this light); the
+          real cage stands on a lawn, in front of which the net hardly shows. 0.22 here.
   shift   the whole cage is moved against the take-off point (the origin), so that a net stands inside the 2.0 m
           geofence, as on 2026-12-03 (take-off 1.6 m from the net). Layout boxes are moved with it.
   yaw     spawn heading (ENU degrees, 90 = north): the brain flies off along it, so this sets the angle at which the
@@ -27,18 +30,21 @@ HERE = pathlib.Path(__file__).parent / "worlds"
 NET_RGB = (0.16, 0.16, 0.16)  # make_quad.NET
 
 # name: base world, cage shift (east, north) m, spawn yaw deg ENU, and optional mesh / strand m, net gray, boxes, backdrop
+N = dict(base="cage20", shift=(0.0, -1.5))  # north net 1.55 m ahead of the take-off point
 WORLDS = {
-    "net_c": dict(base="cage20", boxes=True),  # the usual cage20 flight, finer net: is anything reported in a normal patrol?
-    "net_n": dict(base="cage20", shift=(0.0, -1.5)),  # north net 1.55 m ahead of the take-off point, met head-on
-    "net_n30": dict(base="cage20", shift=(0.0, -1.5), yaw=60.0),  # ... at 30 deg from the normal
-    "net_n55": dict(base="cage20", shift=(0.0, -1.5), yaw=35.0),  # ... at 55 deg
+    "net_c": dict(base="cage20", boxes=True),  # the usual cage20 flight with this net: is anything reported in a normal patrol?
+    "net_n": dict(N),  # met head-on
+    "net_n30": dict(N, yaw=60.0),  # ... at 30 deg from the normal
+    "net_n55": dict(N, yaw=35.0),  # ... at 55 deg
     "net_ne": dict(base="cage20", shift=(-1.5, -1.5), yaw=45.0),  # into the north-east corner, both nets 1.55 m away
     "net_s10": dict(base="cage10"),  # 3.05 m cage: every net 1.5 m away, the fence turn (1.65 m) never comes first
-    "net_n_m50": dict(base="cage20", shift=(0.0, -1.5), mesh=0.05, strand=0.002),  # finer net: resolved later
-    "net_n_m100": dict(base="cage20", shift=(0.0, -1.5), mesh=0.10, strand=0.004),  # coarser net (make_quad's own)
-    "net_n_bright": dict(base="cage20", shift=(0.0, -1.5), backdrop=0.85),
-    "net_n_mid": dict(base="cage20", shift=(0.0, -1.5), backdrop=0.40),
-    "net_n_dark": dict(base="cage20", shift=(0.0, -1.5), backdrop=0.20),  # net (0.16) on a wall nearly as dark
+    "net_n_t30": dict(N, strand=0.003),  # clearer net than the real one
+    "net_n_t10": dict(N, strand=0.001),  # fainter
+    "net_n_m50": dict(N, mesh=0.05, strand=0.00117),  # finer net, same strand / mesh ratio: resolved later
+    "net_n_m100": dict(N, mesh=0.10, strand=0.00233),  # coarser net: resolved earlier
+    "net_n_bright": dict(N, backdrop=0.85),
+    "net_n_mid": dict(N, backdrop=0.40),
+    "net_n_dark": dict(N, backdrop=0.20),  # net (0.16) on a wall nearly as dark
 }
 
 MODEL = re.compile(r'\n    <model name="([^"]+)">.*?</model>', re.S)
@@ -50,7 +56,7 @@ def vbox(vname: str, xyz, size, rgb) -> str:
     return (
         f"""
         <visual name="{vname}"><pose>{xyz[0]:.3f} {xyz[1]:.3f} {xyz[2]:.3f} 0 0 0</pose>"""
-        f"""<geometry><box><size>{size[0]:.4f} {size[1]:.4f} {size[2]:.4f}</size></box></geometry>
+        f"""<geometry><box><size>{size[0]:.5f} {size[1]:.5f} {size[2]:.5f}</size></box></geometry>
           <material><ambient>{c} 1</ambient><diffuse>{c} 1</diffuse></material></visual>"""
     )
 
@@ -86,9 +92,16 @@ def shifted(block: str, de: float, dn: float) -> str:
     return m.group(1) + "<pose>" + " ".join(f"{x:g}" for x in v) + "</pose>" + block[m.end():]
 
 
-def build(name: str, base: str, shift=(0.0, 0.0), yaw: float = 90.0, mesh: float = 0.075, strand: float = 0.003,
-          net_gray: float | None = None, boxes: bool = False, backdrop: float | None = None) -> None:
+GROUND = "<material><ambient>0.5 0.5 0.5 1</ambient><diffuse>0.5 0.5 0.5 1</diffuse></material>"  # make_quad's ground plane
+
+
+def build(name: str, base: str, shift=(0.0, 0.0), yaw: float = 90.0, mesh: float = 0.075, strand: float = 0.00175,
+          net_gray: float | None = None, boxes: bool = False, backdrop: float | None = None, ground: float = 0.22) -> None:
     text = (HERE / f"ecps295_{base}.sdf").read_text()
+    if text.count(GROUND) != 1:
+        raise SystemExit(f"{base}: ground plane material not found")
+    g = f"{ground:.2f} {ground:.2f} {ground:.2f}"
+    text = text.replace(GROUND, f"<material><ambient>{g} 1</ambient><diffuse>{g} 1</diffuse></material>")
     lay = json.loads((HERE / f"ecps295_{base}.layout.json").read_text())
     de, dn = shift
     rgb = NET_RGB if net_gray is None else (net_gray,) * 3
@@ -129,7 +142,8 @@ def build(name: str, base: str, shift=(0.0, 0.0), yaw: float = 90.0, mesh: float
     text = text.replace(f"ecps295_{base}", f"ecps295_{name}").replace("make_quad.py:", "make_quad.py + gen_net_worlds.py:")
     (HERE / f"ecps295_{name}.sdf").write_text(text)
     out = {"world": f"ecps295_{name}", "floor_m": lay["floor_m"] + 2 * max(abs(de), abs(dn)), "boxes": [], "spawn_yaw_enu_deg": yaw,
-           "net": {"mesh_m": mesh, "strand_m": strand, "gray": rgb[0], "cage_shift_enu": [de, dn], "backdrop": backdrop}}
+           "net": {"mesh_m": mesh, "strand_m": strand, "gray": rgb[0], "cage_shift_enu": [de, dn], "backdrop": backdrop,
+                   "ground": ground}}
     for b in lay["boxes"]:
         if b["name"] in objects and not boxes:
             continue
