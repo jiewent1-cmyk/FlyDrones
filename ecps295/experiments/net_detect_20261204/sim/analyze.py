@@ -58,6 +58,10 @@ def table(g: pd.DataFrame, by: list[str], title: str) -> None:
 h = d[d.block.isin(["h17", "h10"])].copy()
 h["strand"] = h.block.map({"h17": "1.75 mm", "h10": "1.0 mm"})
 table(h, ["strand", "brain", "mode"], "Head-on at a net 1.55 m from the take-off point")
+x = d[d.block.isin(["x17", "x10"])].copy()
+if len(x):
+    x["strand"] = x.block.map({"x17": "1.75 mm", "x10": "1.0 mm"})
+    table(x, ["strand", "brain", "mode"], "The same, flown again with the detector's exposure step (other seeds)")
 g = d[d.block.isin(["g30", "g55", "gne", "s10"])].copy()
 g["case"] = g.block.map({"g30": "30 deg off the normal", "g55": "55 deg off the normal", "gne": "into a corner", "s10": "3.05 m cage, every net inside the fence"})
 table(g, ["case", "brain", "mode"], "Other geometries")

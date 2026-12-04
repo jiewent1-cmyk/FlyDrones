@@ -4,6 +4,8 @@
     python3 gen_matrix.py > main.txt
     python3 gen_matrix.py far > far.txt      # detection range by analysis width (run with 2 instances: the 640 px
                                              # detector threads load the simulation PC)
+    python3 gen_matrix.py confirm > confirm.txt   # head-on, looming-blind, other seeds: flown again after the detector
+                                             # got its exposure step (the main matrix had flown without it)
 
 Arms
   see / blind   the brain as flown, or with its looming reactions off (no brake, no saccade, no giant-fibre escape, no
@@ -63,4 +65,10 @@ if "far" in sys.argv[1:]:
     for world in ("net_open", "net_open_t10", "net_open_t07", "net_open_t05"):
         for seed in (1, 2):
             lines.append(f"net_f{world.removeprefix('net_open').lstrip('_') or 't17'}_bo_s{seed} {world} s7_w2map {seed} {far}")
+if "confirm" in sys.argv[1:]:
+    lines.clear()
+    for world, name in (("net_n", "x17"), ("net_n_t10", "x10")):
+        for net in ("observe", "act"):
+            for seed in (5, 6):
+                add(name, world, seed, 30, "blind", net)
 print("\n".join(lines))
