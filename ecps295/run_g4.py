@@ -79,6 +79,14 @@ ap.add_argument("--rtl-at", type=float, default=-1.0, help="2026-10-22: pilot.rt
 ap.add_argument("--landmark", default="", help="2026-10-22 landmark position fix: JSON config merged over {enabled: true}"
                 " ('{}' = defaults); detections from --track's GzMarker")
 ap.add_argument("--shm-rgb", default="/dev/shm/ecps295_cam_rgb", help="colour drone camera (cam_bridge rgb stream)")
+ap.add_argument("--net", choices=["off", "observe", "act"], default="off",
+                help="2026-12-04 cage-net detector (ecps_net.py) on the brain's camera frame, --pilot ecps only:"
+                " observe = report and log, act = the pilot's net layer stops and turns back")
+ap.add_argument("--net-set", action="append", default=[], metavar="KEY=VALUE", help="ecps_net setting (YAML value), e.g. trigger_m=0.6")
+ap.add_argument("--net-shadow", default="", help="other analysis widths run alongside on the colour camera and only logged, e.g. 320,640")
+ap.add_argument("--tof-no-net", action="store_true",
+                help="the emulated ToF (ranges, 3D map, shield) does not see the net walls, as on the real drone (2026-12-03: no"
+                " valid zone at any distance from the net); the clearance metric still counts them")
 a = ap.parse_args()
 
 cfg = load_config(a.config or None, {"safety": dict(ECPS295_SAFETY_20FT), "brain": {"seed": a.seed}})
@@ -149,6 +157,106 @@ RTL_DONE = [False]
 
 if a.layout:
     drone.room = room_from_layout(a.layout)  # read by the dashboard ROOM panel
+METRIC_ROOM = getattr(drone, "room", None)  # clearance / contact metric: every layout box, the net walls included
+if a.tof_no_net and METRIC_ROOM is not None:
+    import copy as _copy
+
+    from mavlink_twin import _box_name
+
+    drone.room = _copy.copy(METRIC_ROOM)  # what the emulated ToF sees: no net walls
+    drone.room.boxes = [b for b in METRIC_ROOM.boxes if not _box_name(b).startswith("net_")]
+
+NET = None  # 2026-12-04 cage-net detector on the brain's frame; stepped from tick(), not on a thread: runs repeat exactly
+NET_SHADOW: dict = {}  # analysis width -> detector thread on the colour camera, logged only
+NET_EVERY = 1
+if a.net != "off":
+    import yaml
+    from ecps_net import NetGuard, NetThread
+
+    assert a.pilot == "ecps", "--net needs --pilot ecps"
+    _ncfg = {"enabled": True, "act": a.net == "act"}
+    for item in a.net_set:
+        _k, _, _v = item.partition("=")
+        _ncfg[_k] = yaml.safe_load(_v)
+    pilot.net = NetGuard(_ncfg)
+    NET = NetThread(lambda: (None, 0.0), _ncfg)
+    NET_EVERY = max(1, round(HZ / NET.hz))
+
+    class _NetNow:
+        """NetThread stamps its frames with flight time (simulated seconds, so the report's hold time is simulated time);
+        the pilot layer checks freshness on the wall clock. The detector is stepped every NET_EVERY ticks: always fresh."""
+
+        watch = NET.watch
+
+        def latest(self):
+            return NET.near, NET.obs, time.monotonic()
+
+    pilot.net.source = _NetNow()
+    if a.net_shadow:
+        from shm_frames import ShmFrame
+
+        _rgb = ShmFrame(a.shm_rgb)
+
+        def _gray_full():
+            _rgb.read()
+            if _rgb.img is None:
+                return None, 0.0
+            return (_rgb.img @ np.array([0.299, 0.587, 0.114])).astype(np.uint8), _rgb.last_new
+
+        for _w in a.net_shadow.split(","):
+            NET_SHADOW[int(_w)] = NetThread(_gray_full, {**_ncfg, "width": int(_w), "cpus": ""}).start()
+
+
+def _net_truth(north: float, east: float, yaw: float) -> tuple[float | None, float | None]:
+    """Truth for the net columns: distance from the body centre to the nearest net wall, and to a net wall along the
+    heading (None beyond 6 m), m."""
+    gap, ahead = None, None
+    dn, de = math.cos(yaw), math.sin(yaw)
+    for b in METRIC_ROOM.boxes if METRIC_ROOM else []:
+        if not _net_name(b).startswith("net_"):
+            continue
+        g = math.hypot(max(b.lo[0] - north, 0.0, north - b.hi[0]), max(b.lo[1] - east, 0.0, east - b.hi[1]))
+        gap = g if gap is None else min(gap, g)
+        t0, t1 = 0.0, 6.0
+        for p_, d_, lo, hi in ((north, dn, b.lo[0], b.hi[0]), (east, de, b.lo[1], b.hi[1])):
+            if abs(d_) < 1e-9:
+                if not lo <= p_ <= hi:
+                    t0 = math.inf
+                    break
+            else:
+                u, v = (lo - p_) / d_, (hi - p_) / d_
+                t0, t1 = max(t0, min(u, v)), min(t1, max(u, v))
+        if t0 <= t1:
+            ahead = t0 if ahead is None else min(ahead, t0)
+    return gap, ahead
+
+
+def _net_name(b) -> str:
+    v = getattr(b, "name", None)
+    return v if isinstance(v, str) else ""
+
+
+def _net_row(north: float, east: float, note: str) -> dict:
+    if NET is None:
+        return {}
+    s_ = drone.m.messages.get("SIM_STATE") if drone.m is not None else None
+    gap, ahead = _net_truth(north, east, s_.yaw if s_ is not None else 0.0)
+    o = NET.obs
+    row = {
+        "net": pilot.net.state(),
+        "net_cells": round(o.cells, 1) if o is not None else None,
+        "net_all": round(o.all_cells, 1) if o is not None else None,
+        "net_d": round(o.dist_m, 2) if o is not None and o.dist_m is not None else None,
+        "net_gap": None if gap is None else round(gap, 3),
+        "net_ahead": None if ahead is None else round(ahead, 3),
+        "note": note,
+    }
+    for w, th in NET_SHADOW.items():
+        so = th.obs
+        row[f"net{w}_cells"] = round(so.cells, 1) if so is not None else None
+        row[f"net{w}_d"] = round(so.dist_m, 2) if so is not None and so.dist_m is not None else None
+        row[f"net{w}_hit"] = int(so.hit) if so is not None else None
+    return row
 
 PIL = os.environ.get("ECPS_PIL")  # 2026-10-16 processor-in-the-loop: the brain runs on the Orange Pi (pil_rog.py)
 pil = None
@@ -173,7 +281,7 @@ PROP_TIP_R = 0.13  # body centre to prop tip: 0.08 m arm diagonal + 0.0508 m pro
 
 def clearance(north: float, east: float, alt: float) -> float:
     """Horizontal gap between the prop disc and the nearest obstacle that reaches the drone's height (NED room)."""
-    room = getattr(drone, "room", None)
+    room = METRIC_ROOM
     best = float("inf")
     for b in room.boxes if room else []:
         if b.hi[2] < alt - 0.03:  # drone is above it
@@ -307,6 +415,8 @@ def tick(t: float, dt: float, phase: str):
         RTL_DONE[0] = pilot.rtl_start(f"test at {a.rtl_at:.0f} s", t)
     if HT is not None:
         HT.step()
+    if NET is not None and len(rows) % NET_EVERY == 0 and drone.cam.img is not None:
+        NET.step(drone.cam.img, t)  # the frame the brain saw on the previous tick (50 ms old, as a detector thread's would be)
     c0 = time.perf_counter()
     info = pilot.tick(t, dt) if pil is None else pil.info(drone.telemetry())
     compute_ms = (time.perf_counter() - c0) * 1000
@@ -367,6 +477,7 @@ def tick(t: float, dt: float, phase: str):
             "rtl": getattr(pilot, "rtl_state", ""),
             "lm_dn": round(pilot.landmark.offset[0], 3) if a.landmark else None,
             "lm_de": round(pilot.landmark.offset[1], 3) if a.landmark else None,
+            **_net_row(tn, te, info.cmd.note),
         }
     )
     if a.gif:
@@ -746,6 +857,32 @@ if HT is not None:
 summary["hold_mode"] = getattr(drone, "hold", "vel")  # 2026-10-20 ECPS_HOLD=pos hover hold
 summary["hold_ticks"] = getattr(drone, "hold_ticks", 0)
 summary["simclock"] = SIMCLOCK  # 2026-10-15: brain paced by simulated time
+if NET is not None:  # 2026-12-04 cage-net detector: what it reported, checked against the truth distance to the net walls
+    _gaps = [r["net_gap"] for r in rows if r.get("net_gap") is not None]
+    _reps = []
+    for _t, _d, _c, _x, _y in pilot.net.log:
+        _r = min(rows, key=lambda r: abs(r["t"] - _t))
+        _reps.append({"t": _t, "dist_m": _d, "cells": _c, "gap_m": _r.get("net_gap"), "ahead_m": _r.get("net_ahead"),
+                      "clearance_m": _r["clearance"], "north": _r["north"], "east": _r["east"]})
+    summary["net"] = {
+        "mode": a.net,
+        "settings": {k: NET.detector.cfg[k] for k in ("trigger_m", "cells_min", "contrast_min", "snr_min", "mesh_m", "hfov_deg")},
+        "tof_no_net": a.tof_no_net,
+        "frames": NET.frames,
+        "hits": NET.hits,
+        "det_ms_p50_p95_max": [round(float(np.percentile(NET.det_ms, q)), 2) for q in (50, 95, 100)] if NET.det_ms else None,
+        "reports": _reps,
+        "n_reports": len(_reps),
+        "turn_ticks": pilot.net.ticks,
+        "turn_s": round(sum(1 for r in rows if r.get("note") == "net turn-back") / HZ, 1),
+        "min_gap_m": round(min(_gaps), 3) if _gaps else None,  # body centre to the nearest net wall
+        "net_contact": bool(_gaps) and min(_gaps) - PROP_TIP_R < 0,  # a prop tip reached a net wall
+        "shadow": {str(w): {"frames": th.frames, "hits": th.hits, "errors": th.errors, "status": th.status,
+                            "det_ms_p50_p95": [round(float(np.percentile(th.det_ms, q)), 2) for q in (50, 95)] if th.det_ms else None}
+                   for w, th in NET_SHADOW.items()},
+    }
+    for _th in NET_SHADOW.values():
+        _th.stop()
 summary["sim_s"], summary["wall_s"] = round(pace["sim_s"], 1), round(pace["wall_s"], 1)
 summary["tof_cone3d"] = os.environ.get("ECPS_TOF_CONE3D") == "1"  # N1b: Gazebo ToF emulation = full cone (else planar fan)
 summary["tof_retina"] = bool(getattr(getattr(pilot, "retina", None), "tof_on", False))  # N1c: S5 active
