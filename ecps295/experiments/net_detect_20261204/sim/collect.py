@@ -4,7 +4,9 @@
     python3 collect.py <matrix.txt> [<matrix.txt> ...] > runs.csv        (standard library only)
 
 Distances: gap = body centre to the nearest net wall (truth); the prop tips are 0.13 m out, the camera about 0.09 m
-ahead of the centre. A run is valid when it flew its simulated time.
+ahead of the centre. A run is valid when it flew its simulated time, or ended early after at least 5 s in the air (a
+crash is a result), and no wall-clock watchdog fired (camera stale, brain stalled: the simulation PC was overloaded).
+floor_s = time below 0.15 m after the first second (the drone lying on the floor).
 """
 import csv
 import json
@@ -14,7 +16,7 @@ import sys
 
 RUNS = os.path.expanduser("~/sim/runs")
 PROP = 0.13
-FIELDS = ["tag", "batch", "world", "mode", "seed", "trigger_m", "valid", "sim_s", "rtf", "strand_mm", "mesh_cm", "backdrop",
+FIELDS = ["tag", "batch", "world", "mode", "seed", "trigger_m", "valid", "sim_s", "flown_s", "floor_s", "rtf", "strand_mm", "mesh_cm", "backdrop",
           "n_reports", "false_reports", "rep_t", "rep_dist_m", "rep_gap_m", "hit_gap_m", "hit320_gap_m", "hit640_gap_m",
           "brain_gap_m", "min_gap_m", "net_clear_m", "net_contact", "net_near", "stop_m", "dwell_s", "net_turn_s",
           "fence_turn_s", "path_m", "coverage", "escapes", "contact_episodes", "min_clearance_m", "det_ms_p50", "det_ms_p95",
@@ -76,11 +78,16 @@ def one(tag: str, batch: str, world: str, seed: str, args: str) -> dict:
     if first is not None and first.get("gap_m") is not None:
         after = [g for t, g in gaps if first["t"] <= t <= first["t"] + 4.0]
         stop = round(first["gap_m"] - min(after), 3) if after else ""
+    # as ~/sim/x5/runq.sh: the flight must have run its simulated time, and no wall-clock watchdog may have fired under load
+    stale = [e[1] for e in j.get("watchdog_events", []) if "stale" in e[1] or "stalled" in e[1]]
+    flown = f(rows[-1]["t"]) if rows else 0.0  # a flight that ends early after flying is a result (crash), not a failed run
+    valid = int((j.get("sim_s", 0) >= 0.95 * want or flown >= 5.0) and not (stale and not j.get("fc_land")))
+    floor = round(sum(1 for r in rows if (f(r["alt"]) or 0.0) < 0.15 and f(r["t"]) > 1.0) / 20.0, 1)  # lying on the floor
     mg = min((g for _, g in gaps), default=None)
     clear = [g - PROP for _, g in gaps]
     row.update(
         trigger_m=(n.get("settings") or {}).get("trigger_m", ""),
-        valid=int(bool(j.get("sim_s", 0) >= 0.95 * want)), sim_s=j.get("sim_s", ""), rtf=rtf,
+        valid=valid, sim_s=j.get("sim_s", ""), flown_s=flown, floor_s=floor, rtf=rtf,
         strand_mm=round(1000 * lay["strand_m"], 2) if "strand_m" in lay else "", mesh_cm=round(100 * lay["mesh_m"], 1) if "mesh_m" in lay else "",
         backdrop=lay.get("backdrop") if lay.get("backdrop") is not None else "",
         n_reports=len(reps), false_reports=sum(1 for r in reps if (r.get("gap_m") or 0) > 1.5),

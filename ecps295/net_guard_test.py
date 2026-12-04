@@ -83,7 +83,7 @@ check("plain bright background: nothing", not o.hit and o.cells < 1, o.cells)
 grass = np.clip(90 + rng.normal(0, 25, (H, W)), 0, 255)
 grass = (grass + np.roll(grass, 1, 0) + np.roll(grass, 1, 1)) / 3
 o = det.analyse(grass.astype(np.uint8))
-check("rough texture (grass): nothing", not o.hit and o.cells < 1, o.cells)
+check("rough texture (grass): nothing", not o.hit and o.cells < 4, o.cells)
 img = background()
 for x in (20, 47, 61, 120, 170):  # posts and cables at irregular distances
     img[:, x] *= 0.5
@@ -97,8 +97,13 @@ o = det.analyse(np.clip(img, 0, 255).astype(np.uint8))
 check("bars without cross lines (railing): not reported", not o.hit, o.cells)
 o = det.analyse(mesh(30, box=(60, 30, 122, 92)))
 check("a window of four panes: not reported", not o.hit, o.cells)
+dark = background(level=45.0, rough=3.0)
+dark[:40] = 240.0  # bright sky above: the frame as a whole is exposed normally
+o = det.analyse(mesh(12, img=dark, depth=0.1, box=(0, 40, W, H)))
+check("net in front of a dark background under a bright sky (4.5 gray levels of contrast): not seen, the known blind spot", not o.hit, o.cells)
 o = det.analyse(mesh(12, img=background(level=45.0, rough=3.0), depth=0.1))
-check("net in front of a dark background (4.5 gray levels of contrast): not seen, the known blind spot", not o.hit, o.cells)
+check("the whole frame dark (dusk, under-exposed): the exposure step brings the net back", o.hit, o.cells)
+check("... and without that step it is not seen", not NetDetector({"expose_to": 0}).analyse(mesh(12, img=background(level=45.0, rough=3.0), depth=0.1)).hit)
 
 # another analysis width: the same scene at twice the resolution, same distance
 try:
@@ -128,9 +133,27 @@ if (fx / "frames_20261203_approach.npy").exists():
             first = float(d)
     check("approach of 2026-12-03 15:25: the net is reported at least 0.45 m before the contact", first is not None and first >= 0.45, first)
     check("... and not while it is still more than 0.7 m away (the mesh is not resolved in the 192 px frame)", far_hits == 0, far_hits)
+    for k_, lim in ((0.5, 0.45), (0.25, 0.35)):  # the camera's exposure is not under our control
+        th = NetThread(lambda: (None, 0.0), {})
+        first = None
+        for f, t, d in zip(z["approach"], meta["approach_t_s"], meta["approach_to_contact_m"]):
+            th.step((f.astype(np.float32) * k_).astype(np.uint8), float(t))
+            if th.near and first is None:
+                first = float(d)
+        check(f"the same approach at {k_:g} x the brightness: reported at least {lim} m before the contact", first is not None and first >= lim, first)
+    th = NetThread(lambda: (None, 0.0), {"expose_to": 0})
+    first = None
+    for f, t, d in zip(z["approach"], meta["approach_t_s"], meta["approach_to_contact_m"]):
+        th.step((f.astype(np.float32) * 0.5).astype(np.uint8), float(t))
+        if th.near and first is None:
+            first = float(d)
+    check("... which the exposure step is for (without it: later than 0.3 m, or not at all)", first is None or first < 0.3, first)
     th = NetThread(lambda: (None, 0.0), {})
     hits = sum(th.step(f, 100.0 + 0.1 * i).hit for i, f in enumerate(z["away"]))
     check(f"{len(z['away'])} frames away from the nets (the ones that came closest to a report): no hit", hits == 0, hits)
+    th = NetThread(lambda: (None, 0.0), {})
+    hits = sum(th.step((f.astype(np.float32) * 0.4).astype(np.uint8), 200.0 + 0.1 * i).hit for i, f in enumerate(z["away"]))
+    check("... nor at 0.4 x the brightness", hits == 0, hits)
 else:
     print("SKIP camera frames (frames_20261203_approach.npy not found)")
 

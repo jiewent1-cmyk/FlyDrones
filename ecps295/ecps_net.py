@@ -8,6 +8,9 @@ Why     The drone flies inside a net cage. On 2026-12-03 it flew into the net at
 What    A net is a lattice of thin dark strands, about one pixel wide, equally spaced in both directions. Little else in
         a scene has that structure, so the detector looks for it directly:
 
+        0  exposure          a dark frame is scaled up until its 95th percentile is expose_to (never down): the
+                             thresholds below are gray levels, and with the frames of 2026-12-03 made 20 % darker the
+                             net was reported 0.24 m before the contact instead of 0.51 m.
         1  thin dark lines   a pixel darker than both pixels two to its left and two to its right (and the same up /
                              down). Edges and wide bars do not respond, only lines up to about 3 px wide.
         2  along the line    that contrast is averaged over line_len pixels along the line (seven slopes, +-24 deg), so
@@ -55,6 +58,8 @@ DEFAULTS = {
     "width": 0,  # analysis width in pixels; 0 = the frame as it is (the 192 px frame the brain gets)
     "hz": 10.0,
     "cpus": "0-5",  # NetThread affinity (Orange Pi: A55 cores, the brain keeps the A76 cores)
+    "expose_to": 230.0,  # a frame whose 95th percentile is below this gray level is scaled up to it; 0 = off
+    "expose_max": 4.0,  # largest such gain
     "line_len": 13,  # pixels along the strand over which the contrast is averaged
     "contrast_min": 8.0,  # mean contrast of a strand against both sides, gray levels of 0..255
     "snr_min": 1.6,  # ... and against the median of its 16 x 16 block
@@ -174,6 +179,8 @@ class NetDetector:
     def __init__(self, cfg: dict | None = None):
         c = {**DEFAULTS, **(cfg or {})}
         self.cfg = c
+        self.expose_to = float(c["expose_to"])
+        self.expose_max = float(c["expose_max"])
         self.line_len = int(c["line_len"]) | 1
         self.contrast_min = float(c["contrast_min"])
         self.snr_min = float(c["snr_min"])
@@ -197,6 +204,10 @@ class NetDetector:
     def lattice(self, gray: np.ndarray) -> tuple[np.ndarray, np.ndarray, np.ndarray]:
         """(lattice mask, cell width, cell height) per pixel"""
         g = np.ascontiguousarray(gray, dtype=np.float32)
+        if self.expose_to > 0:
+            p95 = float(np.percentile(g, 95))
+            if p95 < self.expose_to:
+                g = np.minimum(g * min(self.expose_max, self.expose_to / max(p95, 1.0)), 255.0)
         mv = strand_mask(along_line(thin_dark(g), self.line_len), self.contrast_min, self.snr_min)
         gt = np.ascontiguousarray(g.T)
         mh = strand_mask(along_line(thin_dark(gt), self.line_len), self.contrast_min, self.snr_min)  # transposed
