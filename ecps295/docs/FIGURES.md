@@ -1,6 +1,6 @@
 # Figures and diagrams
 
-One page with every picture in the `ecps295/` documents: 154 data figures and photos, 46 diagrams, from 48 documents. Each entry links to the document that explains it.
+One page with every picture in the `ecps295/` documents: 157 data figures and photos, 46 diagrams, from 49 documents. Each entry links to the document that explains it.
 
 Data figures are made by the `make_figures.py` script next to each `figures/` directory, from the result files in the same directory. Diagrams are Mermaid blocks inside the documents; GitHub draws them.
 
@@ -366,6 +366,16 @@ Document: [`experiments/misc/README.md`](../experiments/misc/README.md)
 | Figure | What it shows |
 |---|---|
 | <a href="../experiments/misc/figures/fig1_planned_groups.png"><img src="../experiments/misc/figures/fig1_planned_groups.png" width="320" alt="Planned runs per tag group for the two job lists"></a> | Figure 1. Planned runs per tag group in the two job lists (the plan, not results). Source: h1_lowbox30_49.txt, h3_rog_lowbox.txt; script: make_figures.py. |
+
+### Cage-net detection from the forward camera (2026-12-04)
+
+Document: [`experiments/net_detect_20261204/report.md`](../experiments/net_detect_20261204/report.md)
+
+| Figure | What it shows |
+|---|---|
+| <a href="../experiments/net_detect_20261204/figures/fig1_approach.png"><img src="../experiments/net_detect_20261204/figures/fig1_approach.png" width="320" alt="Lattice cells per frame along the approach that ended in the net"></a> | Approach of 2026-12-03 15:25, one point per analysed frame (10 Hz). Below about 0.55 m from the contact point the mesh is resolved and the count passes 8; the net is reported at 0.51 m, 2.4 s before the contact. Close to the contact the cells become few and large. |
+| <a href="../experiments/net_detect_20261204/figures/fig2_frames.png"><img src="../experiments/net_detect_20261204/figures/fig2_frames.png" width="320" alt="Four camera frames of the approach with the lattice cells marked"></a> | Camera frames of the same approach. Orange: pixels inside lattice cells. The cells are found where the net stands in front of the bright building, not in front of the dark lawn. |
+| <a href="../experiments/net_detect_20261204/figures/fig3_all_frames.png"><img src="../experiments/net_detect_20261204/figures/fig3_all_frames.png" width="320" alt="Cell counts of all in-flight frames, away from the nets and while a net is reported"></a> | All 7442 frames. Blue: frames outside the five checked moments. Orange: frames while a net is reported (a report holds through gaps, so low counts appear there too). |
 
 ### rl_h2: Gazebo job lists, chain scripts and patch scripts (hover / hold / PIL work)
 

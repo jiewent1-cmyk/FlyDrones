@@ -134,6 +134,14 @@ itself, and the companion's own watchdog hovers and then lands after 3 s. Why ro
 The horizontal fence is enforced by the companion (`EcpsPilot` fence turn-back and `SafetyGovernor` geofence), using
 the flow-EKF position. The brain's own altitude window is 0.4–1.0 m (`min_alt_m` / `max_alt_m`), take-off at 0.6 m.
 
+The fence does not know where the cage nets are: it is a 2.0 m circle around the take-off point, and the cage is
+6.1 m square, so a take-off point less than about 2.2 m from a net leaves the net inside the fence (2026-12-03: take-off
+1.6 m from the net, the drone flew into it; the VL53L7CX does not see the strands). The camera does see the mesh from
+about 0.8 m. `ecps295/ecps_net.py` looks for it (hardware config `net_guard:`); with `act: true` the pilot stops the
+forward motion and turns back while a net is reported. It is a second line behind the fence and has blind spots (a net
+in front of a dark background): keep the take-off point near the middle of the cage. Measured on recordings only, not
+flown: `experiments/net_detect_20261204/report.md`.
+
 ## 6. Failsafes
 
 | Parameter | Course value | Project value | Effect |

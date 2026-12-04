@@ -36,6 +36,10 @@ landmark (2026-10-22, optional `landmark:`, ecps_landmark.LandmarkFix) fixed ArU
         every layer here sees the corrected pose (EKF - offset) and the drone gets the offset (pos_offset) for its
         hover-hold target. Off unless enabled and a marker detector is attached (landmark.source).
 
+net     (2026-12-04, optional `net:`, ecps_net.NetGuard) the cage net is invisible to the ToF sensors; the camera sees its
+        mesh from about 0.8 m. While the detector (ecps_net.NetThread, attached by the companion as net.source) reports
+        a net ahead, the drone does not move forward and yaws back toward the take-off point, right after the fence turn.
+
 Same sequence as flydrones.runtime.Pilot.tick otherwise (upstream left untouched).
 """
 
@@ -67,6 +71,7 @@ class EcpsPilot(Pilot):
         rtl: dict | None = None,
         landmark: dict | None = None,
         gps_anchor: dict | None = None,
+        net: dict | None = None,
         **kw,
     ):
         super().__init__(*args, **kw)
@@ -143,6 +148,9 @@ class EcpsPilot(Pilot):
         from ecps_gps_anchor import GpsAnchor
 
         self.gps_anchor = GpsAnchor(gps_anchor)  # 2026-11-23, off unless gps_anchor.enabled; needs drone.gps_sample()
+        from ecps_net import NetGuard
+
+        self.net = NetGuard(net)  # 2026-12-04 cage net seen by the camera; off unless enabled and a detector is attached
         sg = StructGuard(struct)  # 2026-10-13 blind-side fixes (ecps_struct.py), off unless configured
         self.struct = sg if sg.enabled else None
         if sg.shield is not None and sg.shield.fence_inward:  # x5 (2026-11-27): see RangeShield fence_inward
@@ -396,6 +404,8 @@ class EcpsPilot(Pilot):
             cmd = self._waypoint(cmd, tel, t)
         if self.fence_turn and tel.x_m is not None and tel.y_m is not None and tel.yaw_deg is not None:
             cmd = self._fence_turn(cmd, tel, t)
+        if self.net.enabled:
+            cmd = self.net.filter(cmd, tel, t, self._event)
         if self.struct is not None:
             cmd = self.struct.filter(cmd, tel, self.decoder, self.drone, t)
         # No steering layer may overwrite the governor or a watchdog stop.

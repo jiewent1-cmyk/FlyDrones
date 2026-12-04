@@ -164,3 +164,21 @@ for SITL. Tests: `ecps295/scripts/target_detect_test.py` (range ≤ 2 % within 3
 (own SITL instance -I2, ports 5780 / 14562 / 14552). **Deployed to `/opt/ecps295` on 2026-10-18** (backups `*.pre_trk`);
 SITL closed loop there: arrived 15 s after hand-over, 1.07 m from the marker (target 1.0 m), facing error 0°,
 `docs/results/track/sitl_track_opt_20261018.json`. Not yet flown on the real drone or tested in Gazebo.
+
+## 阻拦网识别 / cage-net detection (2026-12-04)
+
+`ecps295/ecps_net.py`：前视相机识别网笼的阻拦网。ToF 看不到网绳（2026-12-03 以 0.25 m/s 撞网，接近全程前 ToF 没有
+任何有效区），而相机从约 0.8 m 起能分辨网格。检测器（`NetDetector`，只用 numpy）找「细而暗、横竖等间距」的网格：
+沿线积分得到网绳，按每个像素左右、上下最近的网绳量出网格单元，只有近似正方形、并且旁边有同样大小单元的才算；
+单元大小换算成距离（`mesh_m`、`hfov_deg`）。`NetThread` 在 A55 小核上以 10 Hz 运行，3 帧里 2 帧命中才上报，
+最后一次命中 0.6 s 后撤销。`EcpsPilot` 的 `NetGuard` 层排在围栏掉头之后：上报期间禁止前进，并转回起飞点方向
+（大脑在扫视时不抢偏航；控制台手动模式只禁止前进）。配置在 `config/companion.yaml` 的 `net_guard:`；
+`act: false` 时只记录（`ticks.csv` 的 `net*` 列、控制台事件「前方阻拦网」），不改指令。
+
+Measured on the 2026-12-03 console recordings (192 x 144, 12.4 min in the air): the approach that ended in the net is
+reported 0.51 m (2.4 s) before the contact, all 5 moments near a net are reported, no report elsewhere; 4 ms per frame on
+the Mac, not timed on the Pi. Tests: `ecps295/net_guard_test.py` (drawn images, frames of that day, the pilot layer, the
+whole tick; run from the repo root with `PYTHONPATH=src:ecps295`). Study and figures:
+`ecps295/experiments/net_detect_20261204/report.md`. **Not deployed, not flown.** Known blind spots: a net in front of
+a dark background, a diamond mesh, strong motion blur; the top net and nets beside or behind the drone are not covered.
+
