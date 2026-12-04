@@ -39,7 +39,10 @@ WORLDS = {
     "net_ne": dict(base="cage20", shift=(-1.5, -1.5), yaw=45.0),  # into the north-east corner, both nets 1.55 m away
     "net_s10": dict(base="cage10"),  # 3.05 m cage: every net 1.5 m away, the fence turn (1.65 m) never comes first
     "net_n_t30": dict(N, strand=0.003),  # clearer net than the real one
-    "net_n_t10": dict(N, strand=0.001),  # fainter
+    "net_n_t13": dict(N, strand=0.0013),  # fainter ...
+    "net_n_t10": dict(N, strand=0.001),
+    "net_n_t07": dict(N, strand=0.0007),
+    "net_n_t05": dict(N, strand=0.0005),
     "net_n_m50": dict(N, mesh=0.05, strand=0.00117),  # finer net, same strand / mesh ratio: resolved later
     "net_n_m100": dict(N, mesh=0.10, strand=0.00233),  # coarser net: resolved earlier
     "net_n_bright": dict(N, backdrop=0.85),
