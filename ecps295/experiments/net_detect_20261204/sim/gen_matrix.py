@@ -2,6 +2,8 @@
 """Matrix of the Gazebo net-detector study (2026-12-04): one line per flight, format of scripts/trk/run_matrix_trk.sh.
 
     python3 gen_matrix.py > main.txt
+    python3 gen_matrix.py far > far.txt      # detection range by analysis width (run with 2 instances: the 640 px
+                                             # detector threads load the simulation PC)
 
 Arms
   see / blind   the brain as flown, or with its looming reactions off (no brake, no saccade, no giant-fibre escape, no
@@ -12,6 +14,8 @@ Arms
   observe / act the detector only reports, or the pilot's net layer acts.
 Every flight: emulated ToF blind to the net walls (--tof-no-net), s7_w2map, flow navigation, cruise 0.25 m/s.
 """
+import sys
+
 BASE = "--mode patrol --seconds {s} --cruise 0.5 --max-forward 0.5 --fence-turn --ext-height --tof-no-net"
 BLIND = (" --set decoder.brake_terms={} --set decoder.ecps.saccade.enabled=false --set decoder.escape.terms=[]"
          " --set decoder.axes.yaw.terms.DNp03_L=0 --set decoder.axes.yaw.terms.DNp03_R=0")
@@ -51,4 +55,12 @@ for world in ("net_n_t30", "net_n_t13", "net_n_t07", "net_n_t05", "net_n_m50", "
 for seed in (1, 2, 3, 4, 5):
     add("c", "net_c", seed, 120, "see", "observe")
     add("c", "net_c", seed, 120, "see", "act")
+if "far" in sys.argv[1:]:
+    # F  a 3 m straight approach to the net (fence widened to 4 m, no fence turn, looming-blind brain, layer off): at what
+    #    distance does each analysis width first see the mesh
+    lines.clear()
+    far = BASE.replace(" --fence-turn", "").format(s=22) + BLIND + " --set safety.geofence_radius_m=4.0 --net observe" + SHADOW
+    for world in ("net_open", "net_open_t10", "net_open_t07", "net_open_t05"):
+        for seed in (1, 2):
+            lines.append(f"net_f{world.removeprefix('net_open').lstrip('_') or 't17'}_bo_s{seed} {world} s7_w2map {seed} {far}")
 print("\n".join(lines))

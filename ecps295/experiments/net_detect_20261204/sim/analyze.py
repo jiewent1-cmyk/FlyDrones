@@ -121,20 +121,25 @@ fig.savefig(OUT / "fig5_sim_stop.png")
 plt.close(fig)
 
 # ---------------------------------------------------------------- figure 6: first hit by analysis width and strand thickness
-s = d[(d.mesh_cm == 7.5) & d.backdrop.isna() & d.world.str.startswith("net_n") & ~d.world.isin(["net_n30", "net_n55", "net_ne"])]
-s = s[pd.to_numeric(s.hit640_gap_m, errors="coerce").notna() | pd.to_numeric(s.hit320_gap_m, errors="coerce").notna()]
-if len(s):
+fa = d[d.block.str.startswith("ft", na=False)]
+if len(fa):
+    cols = (("hit_gap_m", "192 px (the brain's frame)", BLUE, "o"), ("hit320_gap_m", "320 px", ORANGE, "s"), ("hit640_gap_m", "640 px (full frame)", "#009E73", "^"))
+    print("\n### From how far each analysis width sees the mesh (3 m straight approach)\n")
+    print("| strand, mm | flights | 192 px | 320 px | 640 px |\n|---|---|---|---|---|")
+    for st, r in fa.groupby("strand_mm", sort=False):
+        print(f"| {st} | {len(r)} | " + " | ".join(f"{rng(r[c])} m" if r[c].notna().any() else "not seen" for c, *_ in cols) + " |")
     fig, ax = plt.subplots(figsize=(6.4, 3.6))
-    for col, lab, colr, mk in (("hit_gap_m", "192 px (the brain's frame)", BLUE, "o"), ("hit320_gap_m", "320 px", ORANGE, "s"), ("hit640_gap_m", "640 px (full frame)", "#009E73", "^")):
-        m_ = s.assign(v=pd.to_numeric(s[col], errors="coerce")).groupby("strand_mm").v.median()
-        ax.plot(m_.index, m_.values, "-", color=colr, lw=1.5, marker=mk, ms=6, label=lab)
-        if len(m_.dropna()):
-            ax.text(m_.dropna().index[-1] + 0.05, m_.dropna().values[-1], lab.split(" (")[0], color=INK, fontsize=8, va="center")
+    for col, lab, colr, mk in cols:
+        m_ = fa.groupby("strand_mm")[col].median().dropna().sort_index()
+        ax.plot(fa.strand_mm, fa[col], mk, color=colr, ms=5, alpha=0.5, zorder=2)
+        ax.plot(m_.index, m_.values, "-", color=colr, lw=1.5, marker=mk, ms=7, label=lab, zorder=3)
+        if len(m_):
+            ax.text(m_.index[-1] + 0.04, m_.values[-1], lab.split(" (")[0], color=INK, fontsize=8, va="center")
     ax.set_xlabel("strand thickness in the simulated net, mm (1.75 mm = the real strand contrast)")
     ax.set_ylabel("distance to the net at the first hit, m")
     ax.set_ylim(0, None)
-    ax.set_xlim(0.3, None)
-    ax.legend(frameon=False, fontsize=8)
+    ax.set_xlim(0.3, 2.15)
+    ax.legend(frameon=False, fontsize=8, loc="upper left")
     ax.set_title("Gazebo: a larger analysis frame resolves the mesh from farther away", loc="left")
     fig.savefig(OUT / "fig6_sim_width.png")
     plt.close(fig)

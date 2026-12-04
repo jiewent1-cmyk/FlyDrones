@@ -50,6 +50,11 @@ WORLDS = {
     "net_n_bright": dict(N, backdrop=0.85),
     "net_n_mid": dict(N, backdrop=0.40),
     "net_n_dark": dict(N, backdrop=0.20),  # net (0.16) on a wall nearly as dark
+    # cage centred north-south: 3.05 m of approach to the north net (flown with a 4 m fence): from how far is it seen
+    "net_open": dict(base="cage20", shift=(0.75, 0.0)),
+    "net_open_t10": dict(base="cage20", shift=(0.75, 0.0), strand=0.001),
+    "net_open_t07": dict(base="cage20", shift=(0.75, 0.0), strand=0.0007),
+    "net_open_t05": dict(base="cage20", shift=(0.75, 0.0), strand=0.0005),
 }
 
 MODEL = re.compile(r'\n    <model name="([^"]+)">.*?</model>', re.S)
