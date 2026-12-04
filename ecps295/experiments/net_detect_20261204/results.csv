@@ -1,6 +1,6 @@
 recording,from,to,frames,peak_cells,dist_m,side,in_control,r_m,kind,what,to_contact_m
-20261203_152505,15:25:46.6,15:25:49.3,29,15.8,0.53,0.48,1,1.09,net,flew into the net (AI in control),0.51
-20261203_152748,15:30:29.5,15:30:30.0,6,13.1,0.77,0.27,0,3.63,net,"pilot, about 0.8 m from the net, sky behind it",
-20261203_153427,15:35:37.7,15:35:40.2,25,33.1,0.55,-0.02,0,2.58,net,"pilot, close to the net",
-20261203_154358,15:44:33.7,15:44:36.0,25,24.2,0.7,0.36,1,1.58,net,"AI flying toward a net; fence turn at 15:44:34.0, the pilot took over at 15:44:34.3",
-20261203_154358,15:45:37.0,15:45:38.8,20,15.5,0.6,0.61,1,1.48,net,"AI flying toward a net; fence turn at 15:45:38.6, the pilot took over at 15:45:38.9",
+20261203_152505,15:25:46.6,15:25:49.7,32,15.8,0.53,0.48,1,1.09,net,flew into the net (AI in control),0.51
+20261203_152748,15:30:29.5,15:30:30.4,10,13.1,0.77,0.27,0,3.63,net,"pilot, about 0.8 m from the net, sky behind it",
+20261203_153427,15:35:37.7,15:35:40.7,28,33.1,0.55,-0.02,0,2.58,net,"pilot, close to the net",
+20261203_154358,15:44:33.7,15:44:36.5,29,24.2,0.7,0.36,1,1.58,net,"AI flying toward a net; fence turn at 15:44:34.0, the pilot took over at 15:44:34.3",
+20261203_154358,15:45:37.0,15:45:39.2,24,15.5,0.6,0.61,1,1.48,net,"AI flying toward a net; fence turn at 15:45:38.6, the pilot took over at 15:45:38.9",

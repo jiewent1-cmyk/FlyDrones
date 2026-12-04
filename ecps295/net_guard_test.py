@@ -167,11 +167,20 @@ def obs(stamp, hit, dist=0.6, side=0.0, cells=9.0):
 w = NetWatch()
 check("watch: one hit alone is not a report", w.update(obs(0.0, True)) is False and w.update(obs(0.1, False)) is False and w.update(obs(0.2, False)) is False)
 r = [w.update(obs(1.0, True)), w.update(obs(1.1, False)), w.update(obs(1.2, True))]
-check("watch: 2 hits in 3 frames report the net", r == [False, False, True] and w.reports == 1, r)
-check("watch: the report holds through a short gap", w.update(obs(1.5, False)) is True)
-check("watch: it ends 0.6 s after the last hit", w.update(obs(1.9, False)) is False)
-check("watch: and needs two new hits to come back", w.update(obs(2.0, True)) is False and w.update(obs(2.1, True)) is True and w.reports == 2)
-w.update(obs(2.2, True, dist=0.45, side=0.5))
+check("watch: 2 hits within 0.5 s report the net", r == [False, False, True] and w.reports == 1, r)
+check("watch: the report holds through a gap of 0.9 s", w.update(obs(1.5, False)) is True and w.update(obs(2.1, False)) is True)
+check("watch: it ends 1.0 s after the last hit", w.update(obs(2.3, False)) is False)
+check("watch: and needs two new hits to come back", w.update(obs(2.4, True)) is False and w.update(obs(2.5, True)) is True and w.reports == 2)
+w.update(obs(2.6, True, dist=0.45, side=0.5))
+w2 = NetWatch()
+r = [w2.update(obs(0.1 * i, i in (0, 6))) for i in range(8)]
+check("watch: two hits 0.6 s apart are not a report", not any(r), r)
+w2 = NetWatch()
+r = [w2.update(obs(0.1 * i, i in (0, 5))) for i in range(6)]
+check("watch: two hits 0.5 s apart are", r[-1] is True and not any(r[:-1]), r)
+w2 = NetWatch()
+r = [w2.update(obs(0.17 * i, i in (0, 2))) for i in range(4)]  # a detector that only manages 6 frames a second
+check("watch: the window is time, not frames: hits 0.34 s apart at 6 Hz report the net", r == [False, False, True, True], r)
 check("watch: keeps the smallest distance of the report and the last side", w.dist_m == 0.45 and w.side == 0.5, (w.dist_m, w.side))
 
 

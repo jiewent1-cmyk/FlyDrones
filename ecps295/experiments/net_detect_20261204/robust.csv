@@ -1,0 +1,18 @@
+condition,near_net_moments_reported,false_reports,approach_reported_before_contact_m,largest_count_away_from_nets,hits_away_from_nets
+as recorded,5 of 5,0,0.51,6.3,0
+0.4 x brightness,5 of 5,0,0.51,6.3,0
+0.6 x brightness,5 of 5,0,0.51,6.2,0
+0.8 x brightness,5 of 5,0,0.51,6.2,0
+1.25 x brightness (clipped at white),4 of 5,0,0.51,7.0,0
+1.5 x brightness (clipped at white),4 of 5,0,0.51,6.7,0
+gamma 0.7,5 of 5,0,0.51,7.0,0
+gamma 1.4,5 of 5,0,0.43,6.7,0
+blur 0.5 px,5 of 5,0,0.41,6.4,0
+blur 0.8 px,3 of 5,0,0.22,6.4,0
+blur 1.2 px,0 of 5,0,,3.2,0
+noise 3 gray levels,5 of 5,0,0.51,6.6,0
+noise 6,5 of 5,0,0.51,7.1,0
+noise 10,5 of 5,0,0.54,7.7,0
+JPEG quality 50,5 of 5,0,0.51,7.0,0
+JPEG quality 25,3 of 5,0,0.21,7.7,0
+half resolution,1 of 5,0,,5.4,0

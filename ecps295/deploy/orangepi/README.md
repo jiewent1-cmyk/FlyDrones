@@ -170,8 +170,8 @@ SITL closed loop there: arrived 15 s after hand-over, 1.07 m from the marker (ta
 `ecps295/ecps_net.py`：前视相机识别网笼的阻拦网。ToF 看不到网绳（2026-12-03 以 0.25 m/s 撞网，接近全程前 ToF 没有
 任何有效区），而相机从约 0.8 m 起能分辨网格。检测器（`NetDetector`，只用 numpy）找「细而暗、横竖等间距」的网格：
 沿线积分得到网绳，按每个像素左右、上下最近的网绳量出网格单元，只有近似正方形、并且旁边有同样大小单元的才算；
-单元大小换算成距离（`mesh_m`、`hfov_deg`）。`NetThread` 在 A55 小核上以 10 Hz 运行，3 帧里 2 帧命中才上报，
-最后一次命中 0.6 s 后撤销。`EcpsPilot` 的 `NetGuard` 层排在围栏掉头之后：上报期间禁止前进，并转回起飞点方向
+单元大小换算成距离（`mesh_m`、`hfov_deg`）。`NetThread` 在 A55 小核上以 10 Hz 运行，0.5 s 内 2 帧命中才上报，
+最后一次命中 1.0 s 后撤销。`EcpsPilot` 的 `NetGuard` 层排在围栏掉头之后：上报期间禁止前进，并转回起飞点方向
 （大脑在扫视时不抢偏航；控制台手动模式只禁止前进）。配置在 `config/companion.yaml` 的 `net_guard:`；
 `act: false` 时只记录（`ticks.csv` 的 `net*` 列、控制台事件「前方阻拦网」），不改指令。
 

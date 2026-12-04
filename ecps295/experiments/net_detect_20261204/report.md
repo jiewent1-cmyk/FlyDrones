@@ -15,6 +15,8 @@ The forward camera does see the net. This study checks how early, and how often 
 
 `ecps295/ecps_net.py` (numpy only). A net is a lattice of thin dark strands, equally spaced in both directions.
 
+0. Exposure: a dark frame is scaled up until its 95th percentile is 230 (never down), because the thresholds below
+   are gray levels.
 1. Thin dark lines: a pixel darker than both pixels two to its left and right (and the same up / down).
 2. That contrast is averaged over 13 pixels along the line (seven slopes, up to 24 degrees), so texture falls away.
 3. A strand is where this is at least 8 gray levels, at least 1.6 times the median of its 16 px block, and a local
@@ -26,7 +28,7 @@ The forward camera does see the net. This study checks how early, and how often 
    period / image width = 0.0357 m / distance (5 cm mesh, 70 degree field of view; fits the approach below).
 
 A frame is a hit with 8 or more cells of at least 8 px (a mesh nearer than 0.86 m in the 192 px frame). Two hits in
-three frames (10 Hz) report the net; the report ends 0.6 s after the last hit.
+0.5 s (10 Hz) report the net; the report ends 1.0 s after the last hit.
 
 ## Data
 
@@ -73,7 +75,7 @@ through gaps, so low counts appear there too).*
 ### Why these thresholds
 
 First report in the 15:25 approach, and the largest count away from the nets, for other settings (cells of 8 px or
-more, two hits in three frames, no false report in any row):
+more, two hits in three frames as the rule was then, no false report in any row):
 
 | contrast_min | snr_min | cells_min | First report before the contact | Largest count away from the nets |
 |---|---|---|---|---|
@@ -88,6 +90,38 @@ more, two hits in three frames, no false report in any row):
 A stricter texture test (2.0) throws away strands of a dense mesh and reports 0.2 m later. Looser settings do not
 report earlier and only raise the background. The values were chosen on these recordings, so the 0.51 m is not an
 independent test.
+
+### The same frames, changed
+
+What a camera or a link can do to the image, applied to all 7442 frames (`eval_recordings.py --robust`, `robust.csv`).
+A hit needs 8 cells.
+
+| Frames changed to | Near-net moments reported | False reports | The 15:25 approach reported before the contact | Largest count away from the nets |
+|---|---|---|---|---|
+| as recorded | 5 of 5 | 0 | 0.51 m | 6.3 |
+| 0.4 x brightness | 5 of 5 | 0 | 0.51 m | 6.3 |
+| 0.6 x brightness | 5 of 5 | 0 | 0.51 m | 6.2 |
+| 0.8 x brightness | 5 of 5 | 0 | 0.51 m | 6.2 |
+| 1.25 x brightness (clipped at white) | 4 of 5 | 0 | 0.51 m | 7.0 |
+| 1.5 x brightness (clipped at white) | 4 of 5 | 0 | 0.51 m | 6.7 |
+| gamma 0.7 | 5 of 5 | 0 | 0.51 m | 7.0 |
+| gamma 1.4 | 5 of 5 | 0 | 0.43 m | 6.7 |
+| blur 0.5 px | 5 of 5 | 0 | 0.41 m | 6.4 |
+| blur 0.8 px | 3 of 5 | 0 | 0.22 m | 6.4 |
+| blur 1.2 px | 0 of 5 | 0 | not reported | 3.2 |
+| noise 3 gray levels | 5 of 5 | 0 | 0.51 m | 6.6 |
+| noise 6 | 5 of 5 | 0 | 0.51 m | 7.1 |
+| noise 10 | 5 of 5 | 0 | 0.54 m | 7.7 |
+| JPEG quality 50 | 5 of 5 | 0 | 0.51 m | 7.0 |
+| JPEG quality 25 | 3 of 5 | 0 | 0.21 m | 7.7 |
+| half resolution | 1 of 5 | 0 | not reported | 5.4 |
+
+- No false report under any change; the largest count away from the nets stays below 8.
+- Exposure does not matter any more. Before the exposure step, frames 20 % darker were reported 0.24 m before the
+  contact instead of 0.51 m, and at 0.6 x the brightness only 3 of the 5 moments were reported.
+- Sharpness matters most. A blur of 0.8 px, JPEG quality 25 or half the resolution lose most of the range: the strands
+  are about one pixel wide in the 192 px frame. A camera out of focus, a dirty lens or motion blur will do the same.
+- A frame brighter than recorded loses the moment where the net stood against the sky (the sky clips to white).
 
 ## The pilot layer
 
@@ -106,7 +140,7 @@ hardware config).
 
 ## Tests
 
-- `ecps295/net_guard_test.py`, 58 checks: drawn images (meshes of 10 to 30 px, tilted, seen at an angle; texture, posts
+- `ecps295/net_guard_test.py`, 64 checks: drawn images (meshes of 10 to 30 px, tilted, seen at an angle; texture, posts
   and cables, bars without cross lines, a window, a mesh too fine, a net on a dark background), the frames in
   `frames_20261203_*.npy` (the approach from 0.87 m, and 9 frames away from the nets with the highest counts; chosen
   without people in view), the report logic, the layer, and the whole `EcpsPilot.tick` with the python sim drone: the

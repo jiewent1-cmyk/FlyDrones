@@ -25,8 +25,8 @@ What    A net is a lattice of thin dark strands, about one pixel wide, equally s
         6  count             the pixels of a cell together weigh 1, so the sum is the number of lattice cells. Cell size
                              gives the distance: period_px = k * width / distance, k = mesh_m * focal length / width.
 
-        NetWatch then asks for confirm[0] hits in the last confirm[1] frames before it reports the net as near, and
-        holds that for clear_s after the last hit.
+        NetWatch then asks for confirm_hits hits within confirm_s before it reports the net as near, and holds that for
+        clear_s after the last hit.
 
 Limits  Measured on the console recordings of 2026-12-03 (192 x 144 JPEG, 20 fps, about 12 minutes in the air): the
         approach that ended in the net was reported 0.51 m (2.4 s) before the contact, the four other times the drone
@@ -72,8 +72,12 @@ DEFAULTS = {
     "hfov_deg": 70.0,  # horizontal field of view of the frame; mesh_m * focal / width = 0.0357 m fits the 12-03 approach
     "trigger_m": 0.86,  # report a net whose cells are at least as large as a mesh at this camera distance (8 px at 192)
     "cells_min": 8.0,  # lattice cells of that size needed in one frame (2026-12-03 flights away from the nets: at most 6.3)
-    "confirm": (2, 3),  # hits needed, in this many frames
-    "clear_s": 0.6,  # the report ends this long after the last hit
+    "confirm_hits": 2,  # hits needed ...
+    "confirm_s": 0.5,  # ... within this time (6 frames at 10 Hz)
+    "clear_s": 1.0,  # the report ends this long after the last hit
+    # 2 hits in 0.3 s and a hold of 0.6 s were the first choice; with a net seen in only 40 % of the frames that let the drone
+    # into the net 7 times as often (sim/logic_mc.py). Away from the nets the 2026-12-03 frames have no single-frame hit at
+    # all, so the wider window costs no false report there.
     "stale_s": 0.5,  # pilot: an observation older than this is not acted on
     "turn": True,  # pilot: yaw back toward the take-off point (False: only stop the forward motion)
     "min_home_m": 0.3,  # closer to the take-off point than this the bearing home means nothing: turn away from the net side
@@ -248,13 +252,14 @@ class NetDetector:
 
 
 class NetWatch:
-    """confirm[0] hits in the last confirm[1] frames report the net; the report ends clear_s after the last hit"""
+    """confirm_hits hits within confirm_s report the net; the report ends clear_s after the last hit"""
 
     def __init__(self, cfg: dict | None = None):
         c = {**DEFAULTS, **(cfg or {})}
-        self.need, n = int(c["confirm"][0]), int(c["confirm"][1])
+        self.need = int(c["confirm_hits"])
+        self.confirm_s = float(c["confirm_s"])
         self.clear_s = float(c["clear_s"])
-        self._hits: deque = deque(maxlen=max(1, n))
+        self._hits: deque = deque(maxlen=64)  # stamps of the recent hits
         self.near = False
         self.since = 0.0  # stamp at which the current report began
         self.last_hit = -1e9
@@ -263,10 +268,12 @@ class NetWatch:
         self.reports = 0
 
     def update(self, o: NetObs) -> bool:
-        self._hits.append(o.hit)
         if o.hit:
+            self._hits.append(o.stamp)
             self.last_hit = o.stamp
-        if not self.near and sum(self._hits) >= self.need:
+        while self._hits and o.stamp - self._hits[0] > self.confirm_s + 1e-6:  # inclusive: 6 frames at 10 Hz for 0.5 s
+            self._hits.popleft()
+        if not self.near and len(self._hits) >= self.need:
             self.near, self.since, self.dist_m, self.reports = True, o.stamp, None, self.reports + 1
         elif self.near and o.stamp - self.last_hit > self.clear_s:
             self.near = False
