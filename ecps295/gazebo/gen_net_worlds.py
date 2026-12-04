@@ -30,7 +30,9 @@ HERE = pathlib.Path(__file__).parent / "worlds"
 NET_RGB = (0.16, 0.16, 0.16)  # make_quad.NET
 
 # name: base world, cage shift (east, north) m, spawn yaw deg ENU, and optional mesh / strand m, net gray, boxes, backdrop
-N = dict(base="cage20", shift=(0.0, -1.5))  # north net 1.55 m ahead of the take-off point
+# north net 1.55 m ahead of the take-off point. East shift: the cage frame has a 5 cm post in the middle of each wall; without
+# it the drone flies at that post and the brain turns away from the post, not from the net (first calibration batch)
+N = dict(base="cage20", shift=(0.75, -1.5))
 WORLDS = {
     "net_c": dict(base="cage20", boxes=True),  # the usual cage20 flight with this net: is anything reported in a normal patrol?
     "net_n": dict(N),  # met head-on
