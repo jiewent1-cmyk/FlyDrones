@@ -176,9 +176,12 @@ SITL closed loop there: arrived 15 s after hand-over, 1.07 m from the marker (ta
 `act: false` 时只记录（`ticks.csv` 的 `net*` 列、控制台事件「前方阻拦网」），不改指令。
 
 Measured on the 2026-12-03 console recordings (192 x 144, 12.4 min in the air): the approach that ended in the net is
-reported 0.51 m (2.4 s) before the contact, all 5 moments near a net are reported, no report elsewhere; 4 ms per frame on
-the Mac, not timed on the Pi. Tests: `ecps295/net_guard_test.py` (drawn images, frames of that day, the pilot layer, the
-whole tick; run from the repo root with `PYTHONPATH=src:ecps295`). Study and figures:
+reported 0.51 m (2.4 s) before the contact, all 5 moments near a net are reported, no report elsewhere, also with the
+frames made darker, noisier or more compressed; 4 ms per frame on the Mac, not timed on the Pi. Tests: `ecps295/net_guard_test.py` (drawn images, frames of that day, the pilot layer, the
+whole tick; run from the repo root with `PYTHONPATH=src:ecps295`). In Gazebo with ArduPilot SITL (113 flights, net
+1.55 m from the take-off point, the brain's looming reactions off as on the real drone that day): hit the net in 15 of
+16 flights without the layer, in 0 of 24 with it; the drone travels 0.10 to 0.17 m after the report. Study and figures:
 `ecps295/experiments/net_detect_20261204/report.md`. **Not deployed, not flown.** Known blind spots: a net in front of
-a dark background, a diamond mesh, strong motion blur; the top net and nets beside or behind the drone are not covered.
+a dark background, a diamond mesh, a blurred image (0.8 px or more); the top net and nets beside or behind the drone
+are not covered.
 

@@ -31,9 +31,14 @@ What    A net is a lattice of thin dark strands, about one pixel wide, equally s
 Limits  Measured on the console recordings of 2026-12-03 (192 x 144 JPEG, 20 fps, about 12 minutes in the air): the
         approach that ended in the net was reported 0.51 m (2.4 s) before the contact, the four other times the drone
         came close to a net were all reported, and there was no report at any other time. That is one site, one
-        afternoon, one kind of light (even, no hard shadows). Known blind spots: a net in front of a dark background (trees, shade), strands brighter than
-        the background, a diamond mesh (strands at 45 deg), strong motion blur. So this is a second line behind the
-        geofence, not a replacement. A lattice that is not a net (tiled floor, window grid) would be reported too.
+        afternoon, one kind of light (even, no hard shadows). In Gazebo (113 flights) a drone flying at a net 1.55 m
+        from its take-off point stopped 0.10 to 0.17 m after the report, every time. Known blind spots: a net in front
+        of a dark background (trees, shade), strands brighter than the background, a diamond mesh (strands at 45 deg),
+        an image blurred by 0.8 px or more (focus, dirt, motion), a net beside or behind the drone. So this is a second
+        line behind the geofence, not a replacement. A lattice that is not a net (tiled floor, window grid) would be
+        reported too. Study: experiments/net_detect_20261204/report.md.
+
+
 
 The detector needs numpy only. NetThread (camera frames on their own thread, as ecps_target.MarkerThread) uses OpenCV
 for resizing when `width` differs from the frame it is given.
@@ -75,9 +80,9 @@ DEFAULTS = {
     "confirm_hits": 2,  # hits needed ...
     "confirm_s": 0.5,  # ... within this time (6 frames at 10 Hz)
     "clear_s": 1.0,  # the report ends this long after the last hit
-    # 2 hits in 0.3 s and a hold of 0.6 s were the first choice; with a net seen in only 40 % of the frames that let the drone
-    # into the net 7 times as often (sim/logic_mc.py). Away from the nets the 2026-12-03 frames have no single-frame hit at
-    # all, so the wider window costs no false report there.
+    # 2 hits in 3 frames and a hold of 0.6 s were the first choice; with a net seen in only 40 % of the frames that let the
+    # drone reach the net 29 times in 3000 episodes, this rule 3 times (experiments/net_detect_20261204/sim/logic_mc.py).
+    # Away from the nets the 2026-12-03 frames have no single-frame hit at all, so the wider window costs no false report.
     "stale_s": 0.5,  # pilot: an observation older than this is not acted on
     "turn": True,  # pilot: yaw back toward the take-off point (False: only stop the forward motion)
     "min_home_m": 0.3,  # closer to the take-off point than this the bearing home means nothing: turn away from the net side

@@ -131,9 +131,9 @@ if __name__ == "__main__":
     if "rules" in sys.argv[1:]:  # how many hits to ask for, and how long to hold the report: the hard cases
         print("| arm | episodes | flight hours | contacts: take-off under 1.5 m from a net | 1.5 to 2.2 m | over 2.2 m | contacts per flight hour "
               "| time within 0.8 m of a net | time in the net turn | least distance to a net, m |\n|---|---|---|---|---|---|---|---|---|---|")
-        rules = (("2 hits in 0.3 s, held 0.6 s", {"confirm_s": 0.3, "clear_s": 0.6}), ("2 in 0.3 s, held 1.0 s", {"confirm_s": 0.3, "clear_s": 1.0}),
-                 ("2 in 0.5 s, held 0.6 s", {"confirm_s": 0.5, "clear_s": 0.6}), ("2 in 0.5 s, held 1.0 s (the default)", {"confirm_s": 0.5, "clear_s": 1.0}),
-                 ("2 in 0.5 s, held 1.5 s", {"confirm_s": 0.5, "clear_s": 1.5}))
+        rules = (("2 hits in 3 frames (0.2 s), held 0.6 s (the first rule)", {"confirm_s": 0.2, "clear_s": 0.6}),
+                 ("2 in 3 frames, held 1.0 s", {"confirm_s": 0.2, "clear_s": 1.0}), ("2 in 6 frames (0.5 s), held 0.6 s", {"confirm_s": 0.5, "clear_s": 0.6}),
+                 ("2 in 6 frames, held 1.0 s (the default)", {"confirm_s": 0.5, "clear_s": 1.0}), ("2 in 6 frames, held 1.5 s", {"confirm_s": 0.5, "clear_s": 1.5}))
         with Pool() as pool:
             for name, wc in rules:
                 run("seen from 0.75 m in 40 % of the frames: " + name, N, True, 0.75, 0.4, pool=pool, wcfg=wc)
