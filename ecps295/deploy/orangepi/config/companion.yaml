@@ -111,8 +111,8 @@ net_guard:                    # 2026-12-04 the cage net seen by the forward came
                               # with false has shown reports at the nets and none elsewhere
   trigger_m: 0.86             # report a net nearer than this to the camera. On the 2026-12-03 recordings: reported 0.5 m
                               # (2.4 s) before the contact, 5 of 5 times near a net, no report in the other 12 minutes
-  mesh_m: 0.05                # BENCH: mesh size of the net, strand to strand (0.05 fits the 12-03 approach with hfov 70)
-  hfov_deg: 70.0              # as marker.hfov_deg
+  scale_m: 0.0357             # mesh size x focal length / image width, fitted on the 12-03 approach (mesh and lens were
+                              # not measured). Another net or camera: fit it again on a recorded approach
   hz: 10
   cpus: "0-5"                 # A55; the brain keeps the A76 cores
   # width: 320                # analyse the full camera frame, resized to this width, instead of the brain's 192 px frame.

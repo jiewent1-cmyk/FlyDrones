@@ -869,7 +869,7 @@ if NET is not None:  # 2026-12-04 cage-net detector: what it reported, checked a
                       "clearance_m": _r["clearance"], "north": _r["north"], "east": _r["east"]})
     summary["net"] = {
         "mode": a.net,
-        "settings": {k: NET.detector.cfg[k] for k in ("trigger_m", "cells_min", "contrast_min", "snr_min", "mesh_m", "hfov_deg")},
+        "settings": {k: NET.detector.cfg[k] for k in ("trigger_m", "cells_min", "contrast_min", "snr_min", "scale_m")},
         "tof_no_net": a.tof_no_net,
         "frames": NET.frames,
         "hits": NET.hits,

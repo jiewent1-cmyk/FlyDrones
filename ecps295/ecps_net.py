@@ -23,7 +23,7 @@ What    A net is a lattice of thin dark strands, about one pixel wide, equally s
                              row on one axis and two on the other. Beams, cables, window frames and seams also make
                              "cells", but not three equal ones side by side.
         6  count             the pixels of a cell together weigh 1, so the sum is the number of lattice cells. Cell size
-                             gives the distance: period_px = k * width / distance, k = mesh_m * focal length / width.
+                             gives the distance: period_px = scale_m * width / distance.
 
         NetWatch then asks for confirm_hits hits within confirm_s before it reports the net as near, and holds that for
         clear_s after the last hit.
@@ -73,8 +73,10 @@ DEFAULTS = {
     "period_max_frac": 0.25,  # largest cell as a fraction of the image width
     "square": 1.6,  # largest w / h (and h / w) of a cell
     "similar": 1.4,  # neighbouring cells count as equal up to this size ratio
-    "mesh_m": 0.05,  # mesh size of the net (strand to strand)
-    "hfov_deg": 70.0,  # horizontal field of view of the frame; mesh_m * focal / width = 0.0357 m fits the 12-03 approach
+    # mesh period / image width x camera distance, i.e. mesh size x focal length / image width. Fitted on the approach of
+    # 2026-12-03, where neither the mesh nor the lens was measured: 0.0357 m is a 5 cm mesh through a 70 deg lens, or a
+    # 7.5 cm mesh through the 120 deg equidistant lens of the Gazebo camera model. Another net or camera: fit it again.
+    "scale_m": 0.0357,
     "trigger_m": 0.86,  # report a net whose cells are at least as large as a mesh at this camera distance (8 px at 192)
     "cells_min": 8.0,  # lattice cells of that size needed in one frame (2026-12-03 flights away from the nets: at most 6.3)
     "confirm_hits": 2,  # hits needed ...
@@ -198,7 +200,7 @@ class NetDetector:
         self.pmax_frac = float(c["period_max_frac"])
         self.square = float(c["square"])
         self.similar = float(c["similar"])
-        self.k = float(c["mesh_m"]) * 0.5 / math.tan(math.radians(float(c["hfov_deg"])) / 2)  # period / width * distance
+        self.k = float(c["scale_m"])  # period / width * distance
         self.trigger_m = float(c["trigger_m"])
         self.cells_min = float(c["cells_min"])
         self.last_masks: tuple | None = None  # (lattice, vertical strands, horizontal strands) of the last frame, for plots

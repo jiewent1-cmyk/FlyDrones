@@ -62,7 +62,7 @@ def mesh(period, tilt_deg=0.0, depth=0.45, grow=0.0, img=None, box=None):
 
 det = NetDetector()
 trig = det.trigger_px(W)
-check("trigger: a 5 cm mesh at 0.86 m is 8 px in the 192 px frame", 7.9 < trig <= 8.0, trig)
+check("trigger: the net of 2026-12-03 at 0.86 m is 8 px in the 192 px frame", 7.9 < trig <= 8.0, trig)
 for p in (10, 14, 20, 30):
     o = det.analyse(mesh(p))
     want = det.k * W / p

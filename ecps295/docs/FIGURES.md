@@ -1,6 +1,6 @@
 # Figures and diagrams
 
-One page with every picture in the `ecps295/` documents: 157 data figures and photos, 46 diagrams, from 49 documents. Each entry links to the document that explains it.
+One page with every picture in the `ecps295/` documents: 160 data figures and photos, 46 diagrams, from 49 documents. Each entry links to the document that explains it.
 
 Data figures are made by the `make_figures.py` script next to each `figures/` directory, from the result files in the same directory. Diagrams are Mermaid blocks inside the documents; GitHub draws them.
 
@@ -376,6 +376,9 @@ Document: [`experiments/net_detect_20261204/report.md`](../experiments/net_detec
 | <a href="../experiments/net_detect_20261204/figures/fig1_approach.png"><img src="../experiments/net_detect_20261204/figures/fig1_approach.png" width="320" alt="Lattice cells per frame along the approach that ended in the net"></a> | Approach of 2026-12-03 15:25, one point per analysed frame (10 Hz). Below about 0.55 m from the contact point the mesh is resolved and the count passes 8; the net is reported at 0.51 m, 2.4 s before the contact. Close to the contact the cells become few and large. |
 | <a href="../experiments/net_detect_20261204/figures/fig2_frames.png"><img src="../experiments/net_detect_20261204/figures/fig2_frames.png" width="320" alt="Four camera frames of the approach with the lattice cells marked"></a> | Camera frames of the same approach. Orange: pixels inside lattice cells. The cells are found where the net stands in front of the bright building, not in front of the dark lawn. |
 | <a href="../experiments/net_detect_20261204/figures/fig3_all_frames.png"><img src="../experiments/net_detect_20261204/figures/fig3_all_frames.png" width="320" alt="Cell counts of all in-flight frames, away from the nets and while a net is reported"></a> | All 7442 frames. Blue: frames outside the five checked moments. Orange: frames while a net is reported (a report holds through gaps, so low counts appear there too). |
+| <a href="../experiments/net_detect_20261204/figures/fig4_sim_headon.png"><img src="../experiments/net_detect_20261204/figures/fig4_sim_headon.png" width="320" alt="Least distance to the net per flight, by brain and net layer, for two strand thicknesses"></a> | Gazebo, one dot per flight. With the looming-blind brain and the layer off the drone flies into the net every time, as on 2026-12-03. With the layer on it stops 0.3 to 0.65 m from the net. |
+| <a href="../experiments/net_detect_20261204/figures/fig5_sim_stop.png"><img src="../experiments/net_detect_20261204/figures/fig5_sim_stop.png" width="320" alt="Distance to the net at the first report against the least distance in the next 4 s"></a> | The drone travels 0.10 to 0.17 m after the first report at 0.25 m/s. A report 0.4 m from the net (body centre) still leaves the prop tips 0.1 m clear; below 0.3 m there is nothing left. |
+| <a href="../experiments/net_detect_20261204/figures/fig6_sim_width.png"><img src="../experiments/net_detect_20261204/figures/fig6_sim_width.png" width="320" alt="Distance to the net at the first hit, by analysis width and strand thickness"></a> | Gazebo. At 320 px the mesh is resolved from almost twice as far as in the brain's 192 px frame, and nets too faint for 192 px are seen. The rendered frame is perfectly sharp; whether the real camera gains as much is not known. |
 
 ### rl_h2: Gazebo job lists, chain scripts and patch scripts (hover / hold / PIL work)
 

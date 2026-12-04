@@ -149,7 +149,7 @@ if len(fa):
     ax.set_ylabel("distance to the net at the first hit, m")
     ax.set_ylim(0, None)
     ax.set_xlim(0.3, 2.15)
-    ax.legend(frameon=False, fontsize=8, loc="upper left")
+    ax.legend(frameon=False, fontsize=8, loc="lower right")
     ax.set_title("Gazebo: a larger analysis frame resolves the mesh from farther away", loc="left")
     fig.savefig(OUT / "fig6_sim_width.png")
     plt.close(fig)

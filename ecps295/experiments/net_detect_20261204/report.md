@@ -26,7 +26,8 @@ The forward camera does see the net. This study checks how early, and how often 
 5. A lattice cell is roughly square (w / h up to 1.6) and has equal neighbours: three in a row on one axis, two on the
    other. Beams, cables and window frames make "cells" too, but not three equal ones side by side.
 6. The pixels of one cell weigh 1 together, so the sum is a cell count. Cell size gives the camera distance:
-   period / image width = 0.0357 m / distance (5 cm mesh, 70 degree field of view; fits the approach below).
+   period / image width = 0.0357 m / distance. The 0.0357 m (mesh size x focal length / image width) is fitted on the
+   approach below; the mesh and the lens themselves were not measured.
 
 A frame is a hit with 8 or more cells of at least 8 px (a mesh nearer than 0.86 m in the 192 px frame). Two hits in
 0.5 s (10 Hz) report the net; the report ends 1.0 s after the last hit.
@@ -212,7 +213,20 @@ Visibility (looming-blind, layer on, 2 flights each):
 | wall behind the net: gray 0.40 | 2 of 2 | 0 | 0.46 | 0.62 |
 | wall behind the net: gray 0.20 (net 0.16) | 2 of 2 | 0 | 0.33 to 0.40 | 0.57 |
 
-FAR_TABLE
+From how far each analysis width first sees the mesh (a straight 3 m approach, looming-blind, layer off, 2 flights
+each; `width` 192 is the brain's frame, the others are the full camera frame resized):
+
+| Strand | 192 px | 320 px | 640 px |
+|---|---|---|---|
+| 1.75 mm | 0.75 to 0.77 m | 1.38 to 1.42 m | 2.28 m |
+| 1.0 mm | 0.52 to 0.59 m | 1.07 to 1.09 m | 2.26 to 2.28 m |
+| 0.7 mm | not seen | 0.68 to 0.74 m | 1.83 to 1.97 m |
+| 0.5 mm | not seen | 0.47 to 0.50 m | 1.15 to 1.24 m |
+
+![Distance to the net at the first hit, by analysis width and strand thickness](figures/fig6_sim_width.png)
+
+*Gazebo. At 320 px the mesh is resolved from almost twice as far as in the brain's 192 px frame, and nets too faint for
+192 px are seen. The rendered frame is perfectly sharp; whether the real camera gains as much is not known.*
 
 The usual cage20 patrol (boxes, take-off in the middle, nets 3.05 m away, 120 s, 5 flights with the layer off and 5
 with it on): no net report in any of the 10 flights, no net turn, the same path length (22.8 m), no contact.
