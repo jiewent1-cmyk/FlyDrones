@@ -96,7 +96,9 @@ independent test.
 ### The same frames, changed
 
 What a camera or a link can do to the image, applied to all 7442 frames (`eval_recordings.py --robust`, `robust.csv`).
-A hit needs 8 cells.
+A hit needs 8 cells. The table was computed with the first report rule (2 hits in 3 frames); with the present one a
+report can only come at the same frame or earlier, and with no hit away from the nets in any row there is still no
+false report.
 
 | Frames changed to | Near-net moments reported | False reports | The 15:25 approach reported before the contact | Largest count away from the nets |
 |---|---|---|---|---|
