@@ -71,7 +71,7 @@ Companion-side parameter keys (`:116-125`): `enabled` (false by default), `stale
 | Stage | Location | Contents |
 |-|-|-|
 | Read | `ecps295/mavlink_twin.py:134` | Parses `GPS_RAW_INT` |
-| Accuracy | `ecps295/mavlink_twin.py:137` | `hacc = getattr(g, "h_acc", 0) / 1000.0` (MAVLink `h_acc` is in mm) — **the same quantity as the `hacc` column in the bench-test CSV** (the bench script `项目文档/09_台架测试/sensor_log.py:73-74` also uses `h_acc/1000`) |
+| Accuracy | `ecps295/mavlink_twin.py:137` | `hacc = getattr(g, "h_acc", 0) / 1000.0` (MAVLink `h_acc` is in mm) — **the same quantity as the `hacc` column in the bench-test CSV** (the bench script `项目文档/09_台架测试/05_现场工具/sensor_log.py:73-74` also uses `h_acc/1000`) |
 | Fallback | `ecps295/mavlink_twin.py:138-139` | If `h_acc == 0`, use `eph/100 × 5` (the code comment says "HDOP×5 m," but it actually uses EKF `eph`×5, not satellite-geometry HDOP); if `eph == 65535`, use 99.0 m |
 | Clamp | `ecps295/ecps_gps_anchor.py:121,174` | `max(hacc_floor, hacc)`, with a floor of 0.5 m |
 | Fix type / satellites | `ecps295/mavlink_twin.py:140-141` | `fix_type`, `satellites_visible` (**visible satellites, not satellites used in the fix**; `GPS_STATUS` is not parsed anywhere in the repository) |

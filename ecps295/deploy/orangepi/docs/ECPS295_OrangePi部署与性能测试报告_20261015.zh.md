@@ -1,9 +1,10 @@
 # ECPS295 Orange Pi Zero 3W 机载部署与性能测试报告
 
+> 后续更新（2026-12-04）：传感器已装机，12-03 首次实飞；下视换 MTF-01，实机 POSZ 2 / VISO_TYPE 0（不用路线 B）；11-30 换备用 Pi，并加第二根地线（Pi 14 脚）。现行说明见 [deploy/orangepi/README.md](../README.md) 与 [flight_tests](../../../flight_tests/)。
 > 2026-10-15 · 对象：Orange Pi Zero 3W（Allwinner A733：2 × Cortex-A76 @ 2.0 GHz + 6 × Cortex-A55 @ 1.8 GHz，6 GB）·
 > Armbian 26.8.3 / Ubuntu 26.04，内核 6.6.98，Python 3.14.4 · Pi 地址 `root@<pi-ip>`
 > 英文版：[ECPS295_OrangePi部署与性能测试报告_20261015.en.md](ECPS295_OrangePi部署与性能测试报告_20261015.en.md) ·
-> 部署包：`course_files_export/deploy/orangepi/` · 原始数据：本目录 `data/`，图：`figures/`
+> 部署包：`deploy/orangepi/` · 原始数据：`results/`，图：`figures/`
 
 ## 0. 结论
 
@@ -334,7 +335,7 @@ taskset -c 6 $PY $R/scripts/brain_bench.py --profile               # 大脑微�
 cd $R/twin/ecps295 && PYTHONPATH=../src:. taskset -c 6,7 $PY sil_equiv.py ../ref_s7w2map.jsonl /tmp/sil.jsonl --procs 2
 $PY $R/scripts/sitl_hil_test.py                                     # SITL 链路（约 2.5 min）；GCS_ALIVE=1 复现 T6′；FLIGHT_GCS=1 验证 T6″；RNG_HZ=10 为延迟对照；SCENARIO=tof_boot / tof_flight / time_hold 验证守护层
 # Mac 上：表格与图
-python3 deploy/orangepi/scripts/analyze_profile.py 项目文档/07_机载部署/data 项目文档/07_机载部署/figures
+python3 deploy/orangepi/scripts/analyze_profile.py deploy/orangepi/docs/results deploy/orangepi/docs/figures
 ```
 
 数据：`data/*_bench_P*`（每次运行的 `ticks.csv` / `system.csv` / `run.json`）、`data/sitl/`（`sitl_hil_pass.json`、

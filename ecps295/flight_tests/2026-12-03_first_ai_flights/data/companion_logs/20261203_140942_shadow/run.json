@@ -1,0 +1,651 @@
+{
+ "args": {
+  "mode": "shadow",
+  "hw": "/opt/ecps295/config/companion.yaml",
+  "config": "",
+  "url": "",
+  "camera": "",
+  "tof": "",
+  "seconds": 0,
+  "cruise": 0.5,
+  "max_forward": 0.5,
+  "seed": 0,
+  "no_fence_turn": false,
+  "affinity": "",
+  "log_dir": "/opt/ecps295/logs",
+  "tag": "",
+  "quiet": true,
+  "pil": 0,
+  "set": [],
+  "track": false,
+  "sitl": false,
+  "rtl_after": 0.0,
+  "console": -1
+ },
+ "hw": {
+  "model": "s7_w2map.yaml",
+  "mavlink": {
+   "url": "udpin:127.0.0.1:14560",
+   "fc_sysid": 1,
+   "stream_hz": 20,
+   "rangefinder_hz": 20,
+   "handover_alt_m": 0.6,
+   "home_frame": true,
+   "ekf_origin": [
+    33.643,
+    -117.842,
+    20.0
+   ],
+   "ext_height": true
+  },
+  "guard": {
+   "tof_stale_s": 0.3,
+   "tof_land_s": 2.0,
+   "camera_ready_s": 0.3,
+   "tof_min_valid_zones": 0,
+   "required_tof_bearings": [
+    0,
+    180
+   ],
+   "height_monitor": {
+    "enabled": false,
+    "fc_hz": 0.5,
+    "tau_s": 10,
+    "e_m": 0.7,
+    "t_s": 0.2,
+    "rate_m": 99,
+    "source_set": 3,
+    "land_delay_s": 0.5,
+    "oor_s": 0.3,
+    "skip_invalid": true,
+    "b_rate_m": 0.3,
+    "b_window_s": 10,
+    "synth": false,
+    "rng1_min": null
+   }
+  },
+  "camera": {
+   "source": "uvc",
+   "device": "/dev/video0",
+   "width": 640,
+   "height": 480,
+   "fourcc": "MJPG",
+   "rotate": 180,
+   "fps": 30,
+   "out_w": 192,
+   "out_h": 144
+  },
+  "tof": {
+   "source": "real",
+   "sensors": {
+    "front": {
+     "bearing": 0,
+     "bus": 0,
+     "addr": 41,
+     "hz": 15,
+     "n": 8,
+     "hfov": 60.0,
+     "vfov": 60.0,
+     "max_m": 3.5,
+     "flip_lr": true,
+     "flip_ud": false,
+     "transpose": true,
+     "range_kind": "radial",
+     "valid_status": [
+      5,
+      9
+     ]
+    },
+    "rear": {
+     "bearing": 180,
+     "bus": 1,
+     "addr": 41,
+     "hz": 15,
+     "n": 8,
+     "hfov": 60.0,
+     "vfov": 60.0,
+     "max_m": 3.5,
+     "flip_lr": false,
+     "flip_ud": true,
+     "transpose": true,
+     "range_kind": "radial",
+     "valid_status": [
+      5,
+      9
+     ]
+    }
+   }
+  },
+  "console": {
+   "port": 14700,
+   "handover": "hold",
+   "key_file": "/opt/ecps295/config/console.key",
+   "link_timeout_s": 1.5,
+   "lost_land_s": 20,
+   "goto_timeout_s": 90,
+   "goto_fence_margin_m": 0.4
+  },
+  "marker": {
+   "enabled": true,
+   "dictionary": "4x4_50",
+   "marker_id": 7,
+   "size_m": 0.15,
+   "hfov_deg": 70.0,
+   "pitch_deg": 12.0,
+   "hz": 10,
+   "cpus": "0-5"
+  },
+  "landmark": {
+   "enabled": false,
+   "ids": "all",
+   "positions": {},
+   "auto_register": true,
+   "max_range_m": 3.0,
+   "max_bearing_deg": 30
+  },
+  "gps_anchor": {
+   "enabled": false,
+   "tau_s": 60,
+   "dead_k": 1.0,
+   "jump_m": 1.5,
+   "hacc_max_m": 2.5,
+   "sats_min": 7,
+   "rate_max_mps": 0.1,
+   "max_m": 3.0,
+   "min_alt_m": 0.5,
+   "stream_hz": 5
+  }
+ },
+ "summary": {
+  "mode": "shadow",
+  "model": "/opt/ecps295/ecps295/minifly/s7_w2map.yaml",
+  "camera": "uvc",
+  "tof": {
+   "front": {
+    "frames": 11826,
+    "errors": 0,
+    "status": "ranging",
+    "read_ms": {
+     "p50": 44.443,
+     "p95": 47.752,
+     "p99": 49.135,
+     "p100": 71.931,
+     "mean": 44.583
+    },
+    "init_s": 3.2500945429999994
+   },
+   "rear": {
+    "frames": 11829,
+    "errors": 0,
+    "status": "ranging",
+    "read_ms": {
+     "p50": 48.963,
+     "p95": 50.487,
+     "p99": 51.805,
+     "p100": 83.025,
+     "mean": 49.101
+    },
+    "init_s": 3.528653502000001
+   }
+  },
+  "hz": 20.0,
+  "affinity": [
+   6,
+   7
+  ],
+  "ticks": 15760,
+  "wall_s": 788.34,
+  "deadline_miss": 0,
+  "compute_ms": {
+   "p50": 25.809,
+   "p95": 27.635,
+   "p99": 28.925,
+   "p100": 41.827,
+   "mean": 25.139
+  },
+  "period_ms": {
+   "p50": 50.0,
+   "p95": 50.08,
+   "p99": 50.23,
+   "p100": 53.252,
+   "mean": 50.0
+  },
+  "stage_ms": {
+   "frame": {
+    "p50": 0.012,
+    "p95": 0.017,
+    "p99": 0.026,
+    "p100": 0.045,
+    "mean": 0.012
+   },
+   "retina": {
+    "p50": 3.828,
+    "p95": 4.729,
+    "p99": 5.241,
+    "p100": 9.996,
+    "mean": 3.927
+   },
+   "telemetry": {
+    "p50": 0.524,
+    "p95": 0.922,
+    "p99": 1.222,
+    "p100": 5.534,
+    "mean": 0.572
+   },
+   "encoder": {
+    "p50": 0.311,
+    "p95": 0.369,
+    "p99": 0.425,
+    "p100": 1.613,
+    "mean": 0.318
+   },
+   "brain": {
+    "p50": 15.187,
+    "p95": 16.486,
+    "p99": 17.662,
+    "p100": 29.439,
+    "mean": 15.286
+   },
+   "decoder": {
+    "p50": 0.096,
+    "p95": 0.107,
+    "p99": 0.116,
+    "p100": 0.946,
+    "mean": 0.096
+   },
+   "governor": {
+    "p50": 0.047,
+    "p95": 0.054,
+    "p99": 0.078,
+    "p100": 0.145,
+    "mean": 0.048
+   },
+   "struct": {
+    "p50": 5.11,
+    "p95": 6.192,
+    "p99": 6.826,
+    "p100": 11.222,
+    "mean": 4.269
+   },
+   "map": {
+    "p50": 5.055,
+    "p95": 6.133,
+    "p99": 6.767,
+    "p100": 11.168,
+    "mean": 4.213
+   },
+   "send": {
+    "p50": 0.032,
+    "p95": 0.289,
+    "p99": 0.371,
+    "p100": 0.81,
+    "mean": 0.097
+   }
+  },
+  "camera_frames": 23891,
+  "camera_decode_ms": {
+   "p50": 4.373,
+   "p95": 5.458,
+   "p99": 6.006,
+   "p100": 255.535,
+   "mean": 4.522
+  },
+  "frames_new": 15764,
+  "frames_repeated": 3,
+  "cmd_sent": 0,
+  "cmd_blocked": 15761,
+  "land_sent": 0,
+  "control_s": 0.0,
+  "events": [],
+  "watchdog_events": [
+   [
+    0.0,
+    "height source stale -> hover"
+   ],
+   [
+    0.0,
+    "height source stale -> land"
+   ]
+  ],
+  "guard_events": [
+   [
+    67.27,
+    "home frame: take-off point = EKF (+0.00, +0.00) m"
+   ]
+  ],
+  "guard_ticks": {
+   "tof_hover": 0,
+   "tof_land": 0,
+   "time_hold": 0,
+   "handover_refused": 0
+  },
+  "dt_clamped_ticks": 0,
+  "safety_events": [],
+  "struct": {
+   "struct_vetoes": 0,
+   "struct_rear_vetoes": 0,
+   "struct_pushes": 0,
+   "shield_clamp_ticks": 0,
+   "shield_retreat_ticks": 0,
+   "shield_unstick_ticks": 0,
+   "shield_map_ticks": 0,
+   "shield_map_frames": 23652
+  },
+  "pil": null,
+  "console": {
+   "port": 14700,
+   "rx": 1839,
+   "tx_kB": 28215,
+   "tx_err": 0,
+   "events": [
+    [
+     41.76,
+     "console",
+     "ECPS Console (Mac) connected from <netbird-ip>"
+    ],
+    [
+     41.79,
+     "watchdog",
+     "height source stale -> hover"
+    ],
+    [
+     41.79,
+     "watchdog",
+     "height source stale -> land"
+    ],
+    [
+     47.79,
+     "console",
+     "link lost"
+    ],
+    [
+     47.9,
+     "console",
+     "ECPS Console (Mac) connected from <netbird-ip>"
+    ],
+    [
+     47.94,
+     "console",
+     "link restored"
+    ],
+    [
+     49.49,
+     "console",
+     "link lost"
+    ],
+    [
+     50.19,
+     "console",
+     "link restored"
+    ],
+    [
+     51.74,
+     "console",
+     "link lost"
+    ],
+    [
+     52.08,
+     "console",
+     "ECPS Console (Mac) connected from <netbird-ip>"
+    ],
+    [
+     52.09,
+     "console",
+     "link restored"
+    ],
+    [
+     56.04,
+     "console",
+     "link lost"
+    ],
+    [
+     56.37,
+     "console",
+     "ECPS Console (Mac) connected from <netbird-ip>"
+    ],
+    [
+     56.39,
+     "console",
+     "link restored"
+    ],
+    [
+     57.94,
+     "console",
+     "link lost"
+    ],
+    [
+     58.59,
+     "console",
+     "link restored"
+    ],
+    [
+     63.19,
+     "console",
+     "link lost"
+    ],
+    [
+     145.39,
+     "console",
+     "link restored"
+    ],
+    [
+     145.39,
+     "guard",
+     "home frame: take-off point = EKF (+0.00, +0.00) m"
+    ],
+    [
+     146.94,
+     "console",
+     "link lost"
+    ],
+    [
+     150.16,
+     "console",
+     "ECPS Console (Mac) connected from <netbird-ip>"
+    ],
+    [
+     150.19,
+     "console",
+     "link restored"
+    ],
+    [
+     151.74,
+     "console",
+     "link lost"
+    ],
+    [
+     152.09,
+     "console",
+     "link restored"
+    ],
+    [
+     153.64,
+     "console",
+     "link lost"
+    ],
+    [
+     156.68,
+     "console",
+     "ECPS Console (Mac) connected from <netbird-ip>"
+    ],
+    [
+     156.69,
+     "console",
+     "link restored"
+    ],
+    [
+     158.24,
+     "console",
+     "link lost"
+    ],
+    [
+     158.94,
+     "console",
+     "link restored"
+    ],
+    [
+     160.44,
+     "console",
+     "link lost"
+    ],
+    [
+     430.55,
+     "console",
+     "link restored"
+    ],
+    [
+     432.09,
+     "console",
+     "link lost"
+    ],
+    [
+     434.97,
+     "console",
+     "ECPS Console (Mac) connected from <netbird-ip>"
+    ],
+    [
+     434.99,
+     "console",
+     "link restored"
+    ],
+    [
+     437.14,
+     "console",
+     "link lost"
+    ],
+    [
+     554.39,
+     "console",
+     "ECPS Console (Mac) connected from <netbird-ip>"
+    ],
+    [
+     554.44,
+     "console",
+     "link restored"
+    ],
+    [
+     557.49,
+     "console",
+     "link lost"
+    ],
+    [
+     562.11,
+     "console",
+     "ECPS Console (Mac) connected from <netbird-ip>"
+    ],
+    [
+     562.14,
+     "console",
+     "link restored"
+    ],
+    [
+     565.19,
+     "console",
+     "link lost"
+    ],
+    [
+     566.24,
+     "console",
+     "link restored"
+    ],
+    [
+     570.99,
+     "console",
+     "link lost"
+    ],
+    [
+     572.49,
+     "console",
+     "link restored"
+    ],
+    [
+     575.59,
+     "console",
+     "link lost"
+    ],
+    [
+     578.84,
+     "console",
+     "link restored"
+    ],
+    [
+     580.64,
+     "console",
+     "link lost"
+    ],
+    [
+     581.96,
+     "console",
+     "ECPS Console (Mac) connected from <netbird-ip>"
+    ],
+    [
+     581.99,
+     "console",
+     "link restored"
+    ],
+    [
+     583.49,
+     "console",
+     "link lost"
+    ],
+    [
+     584.29,
+     "console",
+     "link restored"
+    ],
+    [
+     587.24,
+     "console",
+     "link lost"
+    ],
+    [
+     588.73,
+     "console",
+     "ECPS Console (Mac) connected from <netbird-ip>"
+    ],
+    [
+     588.74,
+     "console",
+     "link restored"
+    ],
+    [
+     590.64,
+     "console",
+     "link lost"
+    ],
+    [
+     617.57,
+     "console",
+     "ECPS Console (Mac) connected from <netbird-ip>"
+    ],
+    [
+     617.6,
+     "console",
+     "link restored"
+    ]
+   ],
+   "estop": 0,
+   "op_changes": 0
+  },
+  "marker": {
+   "frames": 7883,
+   "hits": 0,
+   "errors": 0,
+   "status": "running",
+   "det_ms": {
+    "p50": 50.067,
+    "p95": 61.636,
+    "p99": 65.183,
+    "p100": 206.905,
+    "mean": 49.863
+   },
+   "fixes": 0,
+   "state": "OFF",
+   "est": null,
+   "log": []
+  },
+  "landmark": null,
+  "gps_anchor": null,
+  "rtl": []
+ }
+}

@@ -1,6 +1,11 @@
 # Real-drone test plan
 
-> State of 2026-10-15 · ⬜ nothing below has flown yet · hardware: [HARDWARE.md](HARDWARE.md) · FC set-up:
+> **Later update (2026-12-04):** superseded; this is the plan of 10-15. What was flown: [flight_tests](../flight_tests/README.md)
+> (first flights 11-25, cage LOITER 12-02, first MiniFly flights 12-03). Course waypoint missions were cancelled on 12-02
+> (replaced by MiniFly AI flights B1–B4). Hardware changed: MTF-01 instead of the 3901-L0X, no route B on the real drone.
+> The G1–G4 dates are the 10-15 plan; the revised G3 / G4 milestones are to be confirmed.
+
+> State of 2026-10-15 · hardware: [HARDWARE.md](HARDWARE.md) · FC set-up:
 > [FLIGHT_CONTROLLER.md](FLIGHT_CONTROLLER.md) · paper target ICUAS 2027 (full paper due 2027-02-05)
 
 The plan moves from bench to processor-in-the-loop to cage flights. **Each stage must pass completely before the next
@@ -25,7 +30,8 @@ flowchart LR
 
 - Two people: a pilot holding the RC, ready to switch to Stabilize and take over at any time; a second person logging.
 - Propeller guards; take off only with the battery above 7.4 V.
-- Soft ceiling 1.0 m, hard fence 1.3 m (`FENCE_*`, [FLIGHT_CONTROLLER.md](FLIGHT_CONTROLLER.md) §5).
+- Companion ceiling 1.0 m, fence radius 2.0 m (only while the companion is in control); the FC fence is disabled
+  ([FLIGHT_CONTROLLER.md](FLIGHT_CONTROLLER.md) §5).
 - Autonomous flight only after the companion watchdogs and `FS_GCS_ENABLE 5` have passed the ground test.
 - Run the course ARC checklist before every take-off.
 - RC failsafe test (props off, armed, transmitter off → "RADIO FAILSAFE") as required by the course checklist.
@@ -110,6 +116,6 @@ paper); if cage time is short, R5 becomes a demonstration and the main table use
 | Risk | Mitigation |
 |---|---|
 | Crash or hardware delay at first flight | spare props, motors, one ESC; laptop-brain fallback |
-| 3901-L0X unstable on the real mat (light, texture) | extra lighting; random tape on the mat (already modelled); MTF-01 fallback |
+| 3901-L0X unstable on the real mat (light, texture) | extra lighting; random tape on the mat (already modelled); 3901-L0X replaced by the MTF-01 (done 11-24) |
 | VL53L7CX misses the net or black boxes, or edge zones see the props | bench first; mask occluded zones; the map keeps earlier hits and the fence is a backstop; cardboard obstacles or reflective strips if needed |
 | Flow-EKF drift moves the map | drift is the main residual risk in Gazebo (closest approach 0.5 cm at 0.82 m drift); a range-rate-based shield would not depend on the EKF |

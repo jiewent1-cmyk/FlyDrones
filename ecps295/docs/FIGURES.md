@@ -17,7 +17,7 @@ Where a report exists in English and Chinese, this page lists the English one. T
 
 ## System and architecture diagrams
 
-### ecps295: digital twin of the ECPS 295 course drone
+### ecps295: the ECPS 295 drone, from digital twin to real flights · 从数字孪生到真机飞行
 
 Document: [`README.md`](../README.md)
 
@@ -64,7 +64,7 @@ Document: [`docs/FLIGHT_CONTROLLER.md`](../docs/FLIGHT_CONTROLLER.md)
 |---|---|---|
 | — | flowchart | [Flight-controller configuration (ArduCopter 4.7 on Matek F405-WMO)](../docs/FLIGHT_CONTROLLER.md#flight-controller-configuration-arducopter-47-on-matek-f405-wmo) |
 | Mode switch and hand-over gate. The SITL bench parameter files put GUIDED on switch position 1 (`FLTMODE1 4`) and LOITER on position 4 (`FLTMODE4 5`), the other positions are `FLTMODE2 3 5 6 = 0` = STABILIZE; `../sitl/course_base.parm` has `FLTMODE1 6` = RTL instead | flowchart | [2.1 RC mode switch](../docs/FLIGHT_CONTROLLER.md#21-rc-mode-switch) |
-| Where the GPS-free estimate comes from. `EK3_SRC1_POSXY 0` means there is no position source at all: the horizontal position is the integral of the flow-derived velocity, the height is route B (the companion's z) with the barometer as fallback, and the yaw comes from the compass | flowchart | [3. Sensors and EKF3 without GPS](../docs/FLIGHT_CONTROLLER.md#3-sensors-and-ekf3-without-gps) |
+| Where the GPS-free estimate comes from on the real drone. `EK3_SRC1_POSXY 0` means there is no position source at all: the horizontal position is the integral of the flow-derived velocity, the height comes from the MTF-01 rangefinder, and the yaw is integrated from the gyro only (`EK3_SRC1_YAW 0`, n | flowchart | [3. Sensors and EKF3 without GPS](../docs/FLIGHT_CONTROLLER.md#3-sensors-and-ekf3-without-gps) |
 
 ### Real-drone test plan
 
@@ -146,7 +146,7 @@ Document: [`deploy/orangepi/README.md`](../deploy/orangepi/README.md)
 | Diagram | Type | Section |
 |---|---|---|
 | 机载服务、传感器线程和控制台链路。The onboard services, the sensor threads and the console link | flowchart | [服务与进程 / Services and processes](../deploy/orangepi/README.md#服务与进程--services-and-processes) |
-| 开机顺序：`ecps-security.service` 和 `mavlink-router.service` 开机自启，`ecps-companion.service` 已安装但不开机自启， 地面测试通过后手动 `systemctl start`。Boot order: `ecps-security.service` and `mavlink-router.service` start at boot, `ecps-companion.service` is installed but not enabled — it is started by hand after the ground  | flowchart | [开机流程 / Boot sequence](../deploy/orangepi/README.md#开机流程--boot-sequence) |
+| 开机顺序：`ecps-security.service`、`mavlink-router.service` 和 `ecps-companion.service` 均开机自启（ecps-companion 自 11-25 起；默认 shadow，B3 用 drop-in 设 guided）。 地面测试通过后手动 `systemctl start`。Boot order: `ecps-security.service` and `mavlink-router.service` start at boot, `ecps-companion.service` starts at boot since  | flowchart | [开机流程 / Boot sequence](../deploy/orangepi/README.md#开机流程--boot-sequence) |
 
 ### ECPS295 Orange Pi Zero 3W: onboard deployment and performance test report
 

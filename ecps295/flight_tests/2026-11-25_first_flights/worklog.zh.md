@@ -81,7 +81,7 @@
 | `FENCE_ENABLE` | 1 → 0 | 用户决定关闭围栏（第一次摔机后） |
 | 罗盘校准 | `COMPASS_OFS/DIA/SCALE`，`COMPASS_ORIENT` 6 → 2 | 机载校准自动写入 |
 
-当日参数推算文件（未从飞控读取，按备份加今天的写入推算）：`09_台架测试/fc_params_20261125_推算_当日结束.parm`。
+当日参数推算文件（未从飞控读取，按备份加今天的写入推算）：`09_台架测试/04_飞控参数备份/fc_params_20261125_推算_当日结束.parm`。
 
 ### 3.2 Pi
 
@@ -91,7 +91,7 @@
 ### 3.3 固件：近地光流置零（**已编译，未刷，未在真机验证**）
 
 - 向下测距低于 0.10 m 时，光流按"没有平移"上报（光流 = 机体转动率），EKF 在地上始终收到"静止"数据。
-- ROG `~/sim/ap-fw470` 分支 `ecps295-flowgate`（`5a80510`）；固件 `01_硬件与飞控配置/固件_定制_20261125_flowgate/`（sha256 `88ae3d95…`），闪存剩 85.9 KB。
+- ROG `~/sim/ap-fw470` 分支 `ecps295-flowgate`（`5a80510`）；固件 `01_硬件与飞控配置/固件/固件_定制_20261125_flowgate/`（sha256 `88ae3d95…`），闪存剩 85.9 KB。
 - SITL 回归 3 + 3 次 LOITER 起飞悬停：与原版无差别（漂移 0.03–0.06 m）。SITL 复现不了原问题（仿真地面光流干净）。
 - 限制：飞行中测距误读到 0.10 m 以下时，光流也会被置零。根治仍是加高起落架（镜头离地 8–10 cm）。
 
@@ -111,8 +111,8 @@
 
 | 任务 | 执行 | 内容 |
 |-|-|-|
-| SITL 接管测试 | ROG worker（Claude Opus 5.5）。**完成，T1–T10 三次全部通过**（报告 `09_台架测试/sitl_hil_rog_20261125/`，脚本已并入 `feat/handover-frame` 的 `2d6f466`） | 接管高度 0.60–0.64 m；拨 LOITER 后 10–30 ms 交还；机载程序被杀 2.1 s 后 LAND；前进 / 偏航指令方向 0 处不一致；解锁点坐标系：飞机在 +4.6 m 处解锁，接管时 MiniFly 位置 (0.01, −0.01) m、无误转向（关掉该功能时接管前 48 s 就已判定越界）；ToF 失效 0.3 s 悬停、2.3 s 降落；缺 ToF 或相机拒绝接管 |
-| 航点任务工具 | ROG worker（实际由 MiniMax M3 执行，非 Claude）。**完成，审核后修改并复跑通过**：`feat/course-mission` 的 `0a5695f`，结果 `09_台架测试/course_mission_sitl_20261125/` | `course_mission.py`：plan / params / upload / preflight / start / monitor。SITL：1.5 m、2.0 m 方形 2 m 高，RTL 或 LAND 结尾各 5/5 完成；机载程序失效 → 地面站失联保护 LAND；遥控失联 → LAND；`FLOW_FYSCALER 220` 比 0 跟踪误差大约 50 %（是稳定的滞后，不是振荡）。审核修改：电池阈值保持 6.6 / 6.4 V（初稿要写 6.1 / 5.8 V）；航点以 EKF 原点为锚点，飞机离原点超过 0.5 m 时 preflight 报错、start 拒绝；写明起飞顺序 |
+| SITL 接管测试 | ROG worker（Claude Opus 5.5）。**完成，T1–T10 三次全部通过**（报告 `09_台架测试/03_SITL仿真研究/sitl_hil_rog_20261125/`，脚本已并入 `feat/handover-frame` 的 `2d6f466`） | 接管高度 0.60–0.64 m；拨 LOITER 后 10–30 ms 交还；机载程序被杀 2.1 s 后 LAND；前进 / 偏航指令方向 0 处不一致；解锁点坐标系：飞机在 +4.6 m 处解锁，接管时 MiniFly 位置 (0.01, −0.01) m、无误转向（关掉该功能时接管前 48 s 就已判定越界）；ToF 失效 0.3 s 悬停、2.3 s 降落；缺 ToF 或相机拒绝接管 |
+| 航点任务工具 | ROG worker（实际由 MiniMax M3 执行，非 Claude）。**完成，审核后修改并复跑通过**：`feat/course-mission` 的 `0a5695f`，结果 `09_台架测试/_archive/course_mission_sitl_20261125/` | `course_mission.py`：plan / params / upload / preflight / start / monitor。SITL：1.5 m、2.0 m 方形 2 m 高，RTL 或 LAND 结尾各 5/5 完成；机载程序失效 → 地面站失联保护 LAND；遥控失联 → LAND；`FLOW_FYSCALER 220` 比 0 跟踪误差大约 50 %（是稳定的滞后，不是振荡）。审核修改：电池阈值保持 6.6 / 6.4 V（初稿要写 6.1 / 5.8 V）；航点以 EKF 原点为锚点，飞机离原点超过 0.5 m 时 preflight 报错、start 拒绝；写明起飞顺序 |
 | 控制台 GPS 地图页 | Mac worker（Claude Opus 5.5）。**完成并已安装**到 `/Applications`（`feat/console-gps` 的 `8b209d9`，审核时修了任务确认消息发错对象的 bug；旧版备份在 `~/Library/Caches/ECPSConsole/backup_20261125/`）。真飞控上未验证 | Leaflet 地图（OSM / 卫星，断网时显示米制网格）；GPS 位置与精度圈、飞控光流位置、家点、轨迹、飞控里的任务（只读）；回放工具 `gps_replay.py` |
 
 ## 4. 飞机现在的状态
@@ -188,8 +188,8 @@
 |-|-|
 | [preflight_checklist.zh.md](preflight_checklist.zh.md) | 清单与 11-24、11-25 全部结果 |
 | `../2026-11-25_first_flights/data/` | 今天的原始数据（举高、GPS、罗盘、光流比例、两次飞行） |
-| `09_台架测试/fc_params_20261125_推算_当日结束.parm` | 当日结束时的参数（推算） |
-| `09_台架测试/flight_watch.py`、`flow_scale.py`、`sensor_log.py` 等 | 现场脚本 |
-| `01_硬件与飞控配置/固件_定制_20261125_flowgate/` | 近地光流置零固件与补丁 |
-| `09_台架测试/course_mission_logs_20261126/` | 日志功能与离原点拒绝的 SITL 报告、标准格式任务文件 |
+| `09_台架测试/04_飞控参数备份/fc_params_20261125_推算_当日结束.parm` | 当日结束时的参数（推算） |
+| `09_台架测试/05_现场工具/flight_watch.py`、`flow_scale.py`、`sensor_log.py` 等 | 现场脚本 |
+| `01_硬件与飞控配置/固件/固件_定制_20261125_flowgate/` | 近地光流置零固件与补丁 |
+| `09_台架测试/_archive/course_mission_logs_20261126/` | 日志功能与离原点拒绝的 SITL 报告、标准格式任务文件 |
 | `../2026-11-26_gps_static/` | GPS 锚假设核对 |

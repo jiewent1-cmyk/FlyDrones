@@ -1,3 +1,5 @@
+> 中文原文 · [English version](README.en.md)
+
 # ECPS 控制台（Mac 地面站）/ ECPS Console
 
 2026-10-17。MiniFly v4 无人机的 Mac 地面控制台：实时看大脑（FlyDrones Live 风格的脑区面板、脉冲栅格、下行神经元与指令）、
@@ -5,7 +7,7 @@
 速度、电池、EKF、光流、振动、链路健康），指引飞行（悬停 / 大脑巡逻 / 地图点选目标 / 返回起点 / 跟踪 ArUco 标记 /
 键盘手动 / 降落），以及两级急停（**紧急降落**：大红按钮或 Esc；**停桨**：按住 1.5 s）。
 
-设计与测试报告：`项目文档/08_地面控制台/ECPS295_地面控制台设计与测试报告_20261017.md`（GitHub 仓库里在本目录的
+设计与测试报告：[`docs/ECPS295_地面控制台设计与测试报告_20261017.md`](docs/ECPS295_地面控制台设计与测试报告_20261017.md)（
 `docs/`，原始结果在 `docs/results/`）。
 
 ## 组成
@@ -148,12 +150,12 @@ python3 tools/gps_replay.py --host 127.0.0.1 --port 14552 --push-port 14550 --si
 
 `console.port: 14700` 打开后，没有控制台连接时，机载程序的控制路径完全不变，只多一个空闲的接收线程。
 
-`ecps-companion.service` 保持原样：停用，`ECPS_MODE=shadow`。影子模式下控制台能看全部数据，也能急停，但机载程序从不接管，
+`ecps-companion.service` 自 11-25 起开机自启，默认 `ECPS_MODE=shadow`；B3 飞行时用 drop-in 设为 `guided`。影子模式下控制台能看全部数据，也能急停，但机载程序从不接管，
 所以指引按钮不可用。地面测试通过后，用 `systemctl edit ecps-companion` 设 `Environment=ECPS_MODE=guided`，指引才生效。
 
 ## 使用流程（真机）
 
-1. Pi 与 Mac 接入专用 AP；为 Mac 固定 IP，并在 Pi 部署时设置 `ECPS_GCS_IP`。安全复制 `/opt/ecps295/config/console.key` 到 Mac，在设置里粘贴其 `base64 -i console.key` 输出（仅首次需要，保存在钥匙串）。之后连接 Pi 的 LAN IP，端口 14700 / 14550；控制流不走 NetBird。
+1. 现场 Mac 和 Pi 都连手机热点（Pi 上 `ecps-wifi-prefer` 服务让热点优先）；远程管理走 NetBird。按 Mac 当时的地址设置 `ECPS_GCS_IP`。安全复制 `/opt/ecps295/config/console.key` 到 Mac，在设置里粘贴其 `base64 -i console.key` 输出（仅首次需要，保存在钥匙串）。之后连接 Pi 的 LAN IP，端口 14700 / 14550；控制流不走 NetBird。
 2. 起飞前：顶栏「机载遥测」「飞控」「机载心跳」为绿；「交接后」选「悬停」（默认）。
 3. 飞手用遥控器起飞，拨到 GUIDED：机载程序接管，进入所选模式（悬停）。
 4. 指引：`P` 大脑巡逻 · `G` 在地图上点选目标（大脑带着避障/扫视飞过去，经航点层）· `B` 返回起点 · `T` 跟踪 ArUco 标记
@@ -163,7 +165,7 @@ python3 tools/gps_replay.py --host 127.0.0.1 --port 14552 --push-port 14550 --si
 5. 急停：**Esc** 或大红按钮 = 紧急降落（飞控直连 + 机载程序两条路，重发直到飞控确认）；**停桨**按住 1.5 s = 强制上锁。
    急停后机载程序锁定、不再接管，直到飞控状态新鲜且操作员解除急停。若停止重发，界面会持续标明飞控尚未确认。
 
-**遥控器是第一道急停**。控制台急停走 Wi-Fi：家里的 Wi-Fi 下实测按下到飞控确认 0.04–0.8 s。控制台按往返延迟自动调节
+**遥控器是第一道急停**。控制台急停走 Wi-Fi：手机热点下实测（热点下的延迟另见 `../../flight_tests/`）按下到飞控确认 0.04–0.8 s。控制台按往返延迟自动调节
 遥测带宽（顶栏「带宽自动·高/中/低/极低」）。之前 Pi Zero 3W 的 Wi-Fi（AIC8800）在应用升到最高档后会卡顿数秒，10-18 查明是驱动的
 802.11ax 模式和家里的路由器配合不好，已在 Pi 上改回 11ac（`/etc/modprobe.d/aic8800-ecps.conf`：`he_on=0 ps_on=0`，重刷系统后要重新放），
 详见报告第 5.4 节。修复后的控制台测试里，应用升到最高档后没有再自动降档（报告第 9.5 节）。

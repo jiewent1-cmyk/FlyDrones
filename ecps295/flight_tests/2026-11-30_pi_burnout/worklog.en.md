@@ -19,7 +19,7 @@
 | GPS | Detected normally; indoors fix 1, 0 satellites |
 | MTF-01 optical flow / rangefinder | Healthy, range 0.05 m, optical flow quality 50 |
 | SD card | Readable, 9 logs (the 11-25 crash logs should still be there) |
-| Parameters | All 1145 items read out; compared with `09_台架测试/fc_params_20261125_推算_当日结束.parm` the key configuration is unchanged; the only differences are the pressure reference, the compass / gyro calibration values and counter statistics. Archived to `09_台架测试/fc_params_20261130_Pi烧毁后_USB读取.csv` |
+| Parameters | All 1145 items read out; compared with `09_台架测试/04_飞控参数备份/fc_params_20261125_推算_当日结束.parm` the key configuration is unchanged; the only differences are the pressure reference, the compass / gyro calibration values and counter statistics. Archived to `09_台架测试/04_飞控参数备份/fc_params_20261130_Pi烧毁后_USB读取.csv` |
 | PreArm | `VisOdom: not healthy` (the Pi is gone, there is no height feed-back, so the aircraft cannot be armed until the Pi is replaced); `Battery below minimum` (no battery connected, normal); `RC not found` (the receiver may not power up when the FC is powered over USB, judge again after connecting the battery) |
 
 Conclusion: no damage to the flight controller itself is visible.
@@ -102,7 +102,7 @@ Assessment (by likelihood):
 
 ## 11. Companion Program Deployed to the Pi (Approved by the User, 11-30)
 
-- Backup: on the Pi `/root/opt_ecps295_20261130.tgz`, on the Mac `09_台架测试/pi_backup_20261130/opt_ecps295_20261130.tgz` (667 MB, without logs and venv); also saved `config/companion.yaml.bak_20261130_pre_deploy`.
+- Backup: on the Pi `/root/opt_ecps295_20261130.tgz`, on the Mac `09_台架测试/05_现场工具/pi_backup_20261130/opt_ecps295_20261130.tgz` (667 MB, without logs and venv); also saved `config/companion.yaml.bak_20261130_pre_deploy`.
 - First checked the 15 files that differ on the Pi: all are older-style versions, and there are no field patches missing from the repository.
 - **The ToF orientation calibration in `companion.yaml` on the Pi (measured on site on 11-24) existed only on the Pi**: it has been written back to the repository (`1aa5e52`; earlier `flip_lr` and `transpose` true, later `flip_ud` and `transpose` true), and after deployment it matches the original values on the Pi.
 - `deploy_to_pi.sh` was not used (it deletes the whole code tree and runs `install_pi.sh`, which may change the forwarding address and the firewall); only the files that differed and the new ones were copied over (companion, scripts, the `.py` files and the model yaml under `ecps295/` and `src/`), and `console.key`, the systemd units and the mavlink-router configuration were left untouched.
@@ -123,8 +123,8 @@ Assessment (by likelihood):
 
 ## 13. Flashing the Near-Ground Optical Flow Zeroing Firmware (Approved by the User, 11-30 Night)
 
-- Before flashing, a full backup of the parameters was taken over USB: `09_台架测试/fc_params_20261130_刷flowgate前.csv` (1135 items; the 10 items fewer than in the morning are the `VISO_*` ones that are no longer shown after VISO was turned off).
-- Firmware: `01_硬件与飞控配置/固件_定制_20261125_flowgate/ECPS295_arducopter_4.7.0_MatekF405-TE_mtf01_flowgate_20261125.apj` (sha256 `88ae3d95…`, the same as on 11-25). Flashed over USB with `Tools/scripts/uploader.py` from the 4.7.0 source tree on the ROG: erase, write, 100 % verify.
+- Before flashing, a full backup of the parameters was taken over USB: `09_台架测试/04_飞控参数备份/fc_params_20261130_刷flowgate前.csv` (1135 items; the 10 items fewer than in the morning are the `VISO_*` ones that are no longer shown after VISO was turned off).
+- Firmware: `01_硬件与飞控配置/固件/固件_定制_20261125_flowgate/ECPS295_arducopter_4.7.0_MatekF405-TE_mtf01_flowgate_20261125.apj` (sha256 `88ae3d95…`, the same as on 11-25). Flashed over USB with `Tools/scripts/uploader.py` from the 4.7.0 source tree on the ROG: erase, write, 100 % verify.
 - After flashing: all 1135 parameters are preserved and unchanged; all sensors are healthy (including the RC), PreArm passes, EKF 0x16f.
 - **120 s stationary on the ground** (battery + USB, indoors): horizontal speed estimate averaging 0.000 and peaking at 0.001 m/s; position drift at most 0.001 m; EKF flags constant at 0x16f; no messages such as `stopped aiding`. With the old firmware on 11-25 outdoors on the ground it was 2–4.6 m/s, drifting to 9 m / 63 m. Data `../2026-11-30_pi_burnout/data/ground_static_flowgate_20261130.csv`.
 - Limitation: today was indoors; the run-away on 11-25 happened outdoors in sunlight (high optical flow noise). There is no reference for whether the old firmware also runs away indoors; next time outdoors, first put the aircraft on the ground and let it sit for 2 minutes to confirm.

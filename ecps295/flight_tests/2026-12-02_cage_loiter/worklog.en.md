@@ -186,7 +186,7 @@ Next: B3 MiniFly first flight (hand-over hover, 1–1.5 m, daytime). Improvement
 - Ground console: hand-over notice shows the reason; added “Clear Trail” to 3D map title bar.
 - Deployment: Pi `real_drone.py`, `console_link.py`, `companion.yaml` (backup `.bak_20261202b`); companion shadow restarted normally; ground-console app reinstalled (first launch requires Keychain permission).
 - Push: `ecps295-sim` 63effe0..99d6c18 (6 commits; scanned for secrets before pushing). Hotspot name was removed from Wi-Fi script and is now read from local Pi file `/etc/ecps295/hotspot_ssid`; Pi updated and verified (priority 100).
-- Tracking-target print file: `09_台架测试/aruco_标记_4x4_50_id7_150mm/ArUco_4x4_50_id7_150mm_Letter.pdf` (US Letter, ArUco DICT_4X4_50 id 7, 150 mm black square, matching `companion.yaml` `marker`; includes 100 mm scale; after generation, OpenCV detector self-check recognized id 7). Next: check distance / bearing on the ground, calibrate `hfov_deg` if needed.
+- Tracking-target print file: `09_台架测试/05_现场工具/aruco_标记_4x4_50_id7_150mm/ArUco_4x4_50_id7_150mm_Letter.pdf` (US Letter, ArUco DICT_4X4_50 id 7, 150 mm black square, matching `companion.yaml` `marker`; includes 100 mm scale; after generation, OpenCV detector self-check recognized id 7). Next: check distance / bearing on the ground, calibrate `hfov_deg` if needed.
 
 ## 12-03 B3 Equipment Check (Shadow, Disarmed)
 

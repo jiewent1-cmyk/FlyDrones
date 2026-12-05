@@ -1,0 +1,657 @@
+{
+ "args": {
+  "mode": "guided",
+  "hw": "/opt/ecps295/config/companion.yaml",
+  "config": "",
+  "url": "",
+  "camera": "",
+  "tof": "",
+  "seconds": 0,
+  "cruise": 0.5,
+  "max_forward": 0.5,
+  "seed": 0,
+  "no_fence_turn": false,
+  "affinity": "",
+  "log_dir": "/opt/ecps295/logs",
+  "tag": "",
+  "quiet": true,
+  "pil": 0,
+  "set": [],
+  "track": false,
+  "sitl": false,
+  "rtl_after": 0.0,
+  "console": -1
+ },
+ "hw": {
+  "model": "s7_w2map.yaml",
+  "mavlink": {
+   "url": "udpin:127.0.0.1:14560",
+   "fc_sysid": 1,
+   "stream_hz": 20,
+   "rangefinder_hz": 20,
+   "handover_alt_m": 0.6,
+   "home_frame": true,
+   "ekf_origin": [
+    33.643,
+    -117.842,
+    20.0
+   ],
+   "ext_height": true
+  },
+  "guard": {
+   "tof_stale_s": 0.3,
+   "tof_land_s": 2.0,
+   "camera_ready_s": 0.3,
+   "tof_min_valid_zones": 8,
+   "required_tof_bearings": [
+    0,
+    180
+   ],
+   "height_monitor": {
+    "enabled": false,
+    "fc_hz": 0.5,
+    "tau_s": 10,
+    "e_m": 0.7,
+    "t_s": 0.2,
+    "rate_m": 99,
+    "source_set": 3,
+    "land_delay_s": 0.5,
+    "oor_s": 0.3,
+    "skip_invalid": true,
+    "b_rate_m": 0.3,
+    "b_window_s": 10,
+    "synth": false,
+    "rng1_min": null
+   }
+  },
+  "camera": {
+   "source": "uvc",
+   "device": "/dev/video0",
+   "width": 640,
+   "height": 480,
+   "fourcc": "MJPG",
+   "rotate": 180,
+   "fps": 30,
+   "out_w": 192,
+   "out_h": 144
+  },
+  "tof": {
+   "source": "real",
+   "sensors": {
+    "front": {
+     "bearing": 0,
+     "bus": 0,
+     "addr": 41,
+     "hz": 15,
+     "n": 8,
+     "hfov": 60.0,
+     "vfov": 60.0,
+     "max_m": 3.5,
+     "flip_lr": true,
+     "flip_ud": false,
+     "transpose": true,
+     "range_kind": "radial",
+     "valid_status": [
+      5,
+      9
+     ]
+    },
+    "rear": {
+     "bearing": 180,
+     "bus": 1,
+     "addr": 41,
+     "hz": 15,
+     "n": 8,
+     "hfov": 60.0,
+     "vfov": 60.0,
+     "max_m": 3.5,
+     "flip_lr": false,
+     "flip_ud": true,
+     "transpose": true,
+     "range_kind": "radial",
+     "valid_status": [
+      5,
+      9
+     ]
+    }
+   }
+  },
+  "console": {
+   "port": 14700,
+   "handover": "hold",
+   "key_file": "/opt/ecps295/config/console.key",
+   "link_timeout_s": 1.5,
+   "lost_land_s": 20,
+   "goto_timeout_s": 90,
+   "goto_fence_margin_m": 0.4
+  },
+  "marker": {
+   "enabled": true,
+   "dictionary": "4x4_50",
+   "marker_id": 7,
+   "size_m": 0.15,
+   "hfov_deg": 70.0,
+   "pitch_deg": 12.0,
+   "hz": 10,
+   "cpus": "0-5"
+  },
+  "landmark": {
+   "enabled": false,
+   "ids": "all",
+   "positions": {},
+   "auto_register": true,
+   "max_range_m": 3.0,
+   "max_bearing_deg": 30
+  },
+  "gps_anchor": {
+   "enabled": false,
+   "tau_s": 60,
+   "dead_k": 1.0,
+   "jump_m": 1.5,
+   "hacc_max_m": 2.5,
+   "sats_min": 7,
+   "rate_max_mps": 0.1,
+   "max_m": 3.0,
+   "min_alt_m": 0.5,
+   "stream_hz": 5
+  }
+ },
+ "summary": {
+  "mode": "guided",
+  "model": "/opt/ecps295/ecps295/minifly/s7_w2map.yaml",
+  "camera": "uvc",
+  "tof": {
+   "front": {
+    "frames": 4481,
+    "errors": 0,
+    "status": "ranging",
+    "read_ms": {
+     "p50": 43.651,
+     "p95": 46.532,
+     "p99": 47.657,
+     "p100": 67.388,
+     "mean": 43.714
+    },
+    "init_s": 3.150854785999968
+   },
+   "rear": {
+    "frames": 4478,
+    "errors": 0,
+    "status": "ranging",
+    "read_ms": {
+     "p50": 48.697,
+     "p95": 50.031,
+     "p99": 50.876,
+     "p100": 70.332,
+     "mean": 48.853
+    },
+    "init_s": 3.4401675100000375
+   }
+  },
+  "hz": 20.0,
+  "affinity": [
+   6,
+   7
+  ],
+  "ticks": 5573,
+  "wall_s": 279.2,
+  "deadline_miss": 0,
+  "compute_ms": {
+   "p50": 24.758,
+   "p95": 27.561,
+   "p99": 28.696,
+   "p100": 33.457,
+   "mean": 24.594
+  },
+  "period_ms": {
+   "p50": 50.0,
+   "p95": 50.076,
+   "p99": 50.219,
+   "p100": 51.278,
+   "mean": 50.0
+  },
+  "stage_ms": {
+   "frame": {
+    "p50": 0.011,
+    "p95": 0.021,
+    "p99": 0.026,
+    "p100": 0.143,
+    "mean": 0.013
+   },
+   "retina": {
+    "p50": 3.789,
+    "p95": 4.601,
+    "p99": 5.349,
+    "p100": 9.587,
+    "mean": 3.868
+   },
+   "telemetry": {
+    "p50": 0.5,
+    "p95": 0.841,
+    "p99": 1.077,
+    "p100": 2.103,
+    "mean": 0.539
+   },
+   "encoder": {
+    "p50": 0.309,
+    "p95": 0.363,
+    "p99": 0.409,
+    "p100": 0.598,
+    "mean": 0.315
+   },
+   "brain": {
+    "p50": 14.996,
+    "p95": 16.157,
+    "p99": 16.891,
+    "p100": 20.722,
+    "mean": 15.049
+   },
+   "decoder": {
+    "p50": 0.096,
+    "p95": 0.109,
+    "p99": 0.119,
+    "p100": 0.19,
+    "mean": 0.097
+   },
+   "governor": {
+    "p50": 0.046,
+    "p95": 0.053,
+    "p99": 0.068,
+    "p100": 0.112,
+    "mean": 0.047
+   },
+   "struct": {
+    "p50": 4.353,
+    "p95": 6.762,
+    "p99": 7.364,
+    "p100": 9.347,
+    "mean": 4.071
+   },
+   "map": {
+    "p50": 4.275,
+    "p95": 6.691,
+    "p99": 7.269,
+    "p100": 9.255,
+    "mean": 3.99
+   },
+   "send": {
+    "p50": 0.037,
+    "p95": 0.301,
+    "p99": 0.394,
+    "p100": 0.657,
+    "mean": 0.111
+   }
+  },
+  "camera_frames": 4855,
+  "camera_decode_ms": {
+   "p50": 4.248,
+   "p95": 5.427,
+   "p99": 6.011,
+   "p100": 8.807,
+   "mean": 4.437
+  },
+  "frames_new": 4440,
+  "frames_repeated": 1165,
+  "cmd_sent": 0,
+  "cmd_blocked": 5575,
+  "land_sent": 0,
+  "control_s": 0.0,
+  "events": [],
+  "watchdog_events": [],
+  "guard_events": [
+   [
+    755.71,
+    "home frame: take-off point = EKF (-1.67, -0.49) m"
+   ],
+   [
+    841.51,
+    "home frame: take-off point = EKF (-1.66, -0.36) m"
+   ],
+   [
+    849.93,
+    "hand-over refused: ToF rear invalid (0 zones)"
+   ],
+   [
+    852.98,
+    "hand-over refused: ToF rear invalid (1 zones)"
+   ],
+   [
+    853.08,
+    "hand-over refused: ToF rear invalid (0 zones)"
+   ],
+   [
+    853.98,
+    "hand-over refused: ToF rear invalid (1 zones)"
+   ],
+   [
+    854.03,
+    "hand-over refused: ToF rear invalid (0 zones)"
+   ],
+   [
+    854.23,
+    "hand-over refused: ToF rear invalid (1 zones)"
+   ],
+   [
+    854.28,
+    "hand-over refused: ToF rear invalid (0 zones)"
+   ],
+   [
+    855.08,
+    "hand-over refused: ToF rear invalid (1 zones)"
+   ],
+   [
+    855.13,
+    "hand-over refused: ToF rear invalid (0 zones)"
+   ],
+   [
+    856.68,
+    "hand-over refused: ToF rear invalid (1 zones)"
+   ],
+   [
+    856.83,
+    "hand-over refused: ToF rear invalid (0 zones)"
+   ],
+   [
+    857.43,
+    "hand-over refused: ToF rear invalid (1 zones)"
+   ],
+   [
+    857.63,
+    "hand-over refused: ToF rear invalid (0 zones)"
+   ],
+   [
+    858.28,
+    "hand-over refused: ToF rear invalid (1 zones)"
+   ],
+   [
+    858.33,
+    "hand-over refused: ToF rear invalid (0 zones)"
+   ],
+   [
+    858.93,
+    "hand-over refused: ToF rear invalid (1 zones)"
+   ],
+   [
+    858.98,
+    "hand-over refused: ToF rear invalid (0 zones)"
+   ],
+   [
+    859.88,
+    "hand-over refused: ToF rear invalid (1 zones)"
+   ],
+   [
+    859.93,
+    "hand-over refused: ToF rear invalid (0 zones)"
+   ],
+   [
+    860.53,
+    "hand-over refused: ToF rear invalid (1 zones)"
+   ],
+   [
+    860.58,
+    "hand-over refused: ToF rear invalid (0 zones)"
+   ],
+   [
+    861.23,
+    "hand-over refused: ToF rear invalid (1 zones)"
+   ],
+   [
+    861.33,
+    "hand-over refused: ToF rear invalid (0 zones)"
+   ],
+   [
+    861.38,
+    "hand-over refused: ToF rear invalid (1 zones)"
+   ]
+  ],
+  "guard_ticks": {
+   "tof_hover": 0,
+   "tof_land": 0,
+   "time_hold": 0,
+   "handover_refused": 462
+  },
+  "dt_clamped_ticks": 0,
+  "safety_events": [],
+  "struct": {
+   "struct_vetoes": 0,
+   "struct_rear_vetoes": 0,
+   "struct_pushes": 0,
+   "shield_clamp_ticks": 234,
+   "shield_retreat_ticks": 234,
+   "shield_unstick_ticks": 0,
+   "shield_map_ticks": 251,
+   "shield_map_frames": 8401
+  },
+  "pil": null,
+  "console": {
+   "port": 14700,
+   "rx": 2351,
+   "tx_kB": 5851,
+   "tx_err": 0,
+   "events": [
+    [
+     674.73,
+     "console",
+     "ECPS Console (Mac) connected from <netbird-ip>"
+    ],
+    [
+     749.78,
+     "brain",
+     "escape: brake, saccade right"
+    ],
+    [
+     751.98,
+     "brain",
+     "escape: MDN"
+    ],
+    [
+     753.98,
+     "brain",
+     "escape: retreat, saccade right"
+    ],
+    [
+     755.73,
+     "guard",
+     "home frame: take-off point = EKF (-1.67, -0.49) m"
+    ],
+    [
+     841.53,
+     "guard",
+     "home frame: take-off point = EKF (-1.66, -0.36) m"
+    ],
+    [
+     849.93,
+     "guard",
+     "hand-over refused: ToF rear invalid (0 zones)"
+    ],
+    [
+     850.98,
+     "brain",
+     "escape: MDN"
+    ],
+    [
+     852.98,
+     "guard",
+     "hand-over refused: ToF rear invalid (1 zones)"
+    ],
+    [
+     852.98,
+     "brain",
+     "escape: retreat, saccade right"
+    ],
+    [
+     853.08,
+     "guard",
+     "hand-over refused: ToF rear invalid (0 zones)"
+    ],
+    [
+     853.98,
+     "guard",
+     "hand-over refused: ToF rear invalid (1 zones)"
+    ],
+    [
+     854.03,
+     "guard",
+     "hand-over refused: ToF rear invalid (0 zones)"
+    ],
+    [
+     854.23,
+     "guard",
+     "hand-over refused: ToF rear invalid (1 zones)"
+    ],
+    [
+     854.28,
+     "guard",
+     "hand-over refused: ToF rear invalid (0 zones)"
+    ],
+    [
+     855.08,
+     "guard",
+     "hand-over refused: ToF rear invalid (1 zones)"
+    ],
+    [
+     855.13,
+     "guard",
+     "hand-over refused: ToF rear invalid (0 zones)"
+    ],
+    [
+     856.68,
+     "guard",
+     "hand-over refused: ToF rear invalid (1 zones)"
+    ],
+    [
+     856.83,
+     "guard",
+     "hand-over refused: ToF rear invalid (0 zones)"
+    ],
+    [
+     857.43,
+     "guard",
+     "hand-over refused: ToF rear invalid (1 zones)"
+    ],
+    [
+     857.63,
+     "guard",
+     "hand-over refused: ToF rear invalid (0 zones)"
+    ],
+    [
+     858.28,
+     "guard",
+     "hand-over refused: ToF rear invalid (1 zones)"
+    ],
+    [
+     858.33,
+     "guard",
+     "hand-over refused: ToF rear invalid (0 zones)"
+    ],
+    [
+     858.93,
+     "guard",
+     "hand-over refused: ToF rear invalid (1 zones)"
+    ],
+    [
+     858.98,
+     "guard",
+     "hand-over refused: ToF rear invalid (0 zones)"
+    ],
+    [
+     859.88,
+     "guard",
+     "hand-over refused: ToF rear invalid (1 zones)"
+    ],
+    [
+     859.93,
+     "guard",
+     "hand-over refused: ToF rear invalid (0 zones)"
+    ],
+    [
+     860.53,
+     "guard",
+     "hand-over refused: ToF rear invalid (1 zones)"
+    ],
+    [
+     860.58,
+     "guard",
+     "hand-over refused: ToF rear invalid (0 zones)"
+    ],
+    [
+     861.23,
+     "guard",
+     "hand-over refused: ToF rear invalid (1 zones)"
+    ],
+    [
+     861.33,
+     "guard",
+     "hand-over refused: ToF rear invalid (0 zones)"
+    ],
+    [
+     861.38,
+     "guard",
+     "hand-over refused: ToF rear invalid (1 zones)"
+    ],
+    [
+     868.68,
+     "brain",
+     "escape: MDN"
+    ],
+    [
+     870.73,
+     "brain",
+     "escape: retreat, saccade right"
+    ],
+    [
+     877.13,
+     "brain",
+     "escape: MDN"
+    ],
+    [
+     878.68,
+     "brain",
+     "escape: retreat, saccade left"
+    ],
+    [
+     915.03,
+     "brain",
+     "escape: MDN"
+    ],
+    [
+     917.08,
+     "brain",
+     "escape: retreat, saccade right"
+    ],
+    [
+     922.13,
+     "brain",
+     "escape: MDN"
+    ],
+    [
+     924.18,
+     "brain",
+     "escape: retreat, saccade right"
+    ]
+   ],
+   "estop": 0,
+   "op_changes": 0
+  },
+  "marker": {
+   "frames": 3003,
+   "hits": 0,
+   "errors": 0,
+   "status": "running",
+   "det_ms": {
+    "p50": 45.694,
+    "p95": 57.845,
+    "p99": 62.831,
+    "p100": 71.244,
+    "mean": 46.005
+   },
+   "fixes": 0,
+   "state": "OFF",
+   "est": null,
+   "log": []
+  },
+  "landmark": null,
+  "gps_anchor": null,
+  "rtl": []
+ }
+}

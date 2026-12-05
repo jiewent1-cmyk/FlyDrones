@@ -1,5 +1,6 @@
 # Rehearsal of the 2026-11-19 no-GPS AUTO mission (SITL, runs r3 - r6)
 
+> **Later update (2026-12-04):** the 11-19 field day was cancelled (3901-L0X range in daylight) and the course waypoint mission was dropped on 12-02. · 后续更新：11-19 现场日取消，航点任务 12-02 取消。
 ArduCopter SITL rehearsal of the field tool `auto_mission.py`: the course's 20 ft cage flight with no GPS and no
 compass, flown by the flight controller itself in AUTO on optical flow and the companion's height. The script
 plays the companion and the pilot, so the whole field sequence can be checked before going to the real drone.

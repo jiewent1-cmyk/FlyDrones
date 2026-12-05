@@ -186,7 +186,7 @@
 - 控制台：接管提示显示原因；3D 建图标题栏新增「清除航迹」。
 - 部署：Pi `real_drone.py`、`console_link.py`、`companion.yaml`（备份 `.bak_20261202b`），机载程序 shadow 重启正常；控制台 App 重装（首次打开需允许钥匙串）。
 - 推送：`ecps295-sim` 63effe0..99d6c18（6 个提交，推送前扫描无密钥）。Wi-Fi 脚本里的热点名不进公开仓库，改为从 Pi 本地 `/etc/ecps295/hotspot_ssid` 读取，Pi 已同步更新并验证（优先级 100）。
-- 跟踪目标打印文件：`09_台架测试/aruco_标记_4x4_50_id7_150mm/ArUco_4x4_50_id7_150mm_Letter.pdf`（US Letter，ArUco DICT_4X4_50 id 7，黑方块 150 mm，与 `companion.yaml` 的 `marker` 一致；附 100 mm 刻度；生成后用 OpenCV 检测器自检识别为 id 7）。下一步：地面检查距离 / 方位，必要时标定 `hfov_deg`。
+- 跟踪目标打印文件：`09_台架测试/05_现场工具/aruco_标记_4x4_50_id7_150mm/ArUco_4x4_50_id7_150mm_Letter.pdf`（US Letter，ArUco DICT_4X4_50 id 7，黑方块 150 mm，与 `companion.yaml` 的 `marker` 一致；附 100 mm 刻度；生成后用 OpenCV 检测器自检识别为 id 7）。下一步：地面检查距离 / 方位，必要时标定 `hfov_deg`。
 
 ## 12-03 B3 设备检查（shadow，未解锁）
 

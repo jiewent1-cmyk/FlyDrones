@@ -14,7 +14,7 @@ flowchart LR
   subgraph SENS["传感器"]
     CAM["USB UVC 相机<br/>640x480, 30 fps"]
     TOF["2 × VL53L7CX 8×8<br/>前 + 后, 15 Hz"]
-    DOWN["Matek 3901-L0X<br/>光流 + 下视 ToF"]
+    DOWN["MicoAir MTF-01<br/>光流 + 测距"]
   end
   subgraph OPI["Orange Pi Zero 3W"]
     COMP["ecps_companion.py<br/>20 Hz：视网膜、MiniFly、解码器、<br/>局部地图、安全护盾、限幅器"]
@@ -30,7 +30,7 @@ flowchart LR
   end
   CAM -->|"USB"| COMP
   TOF -->|"I²C TWI0 / TWI1"| COMP
-  DOWN -->|"MSP, UART4"| FC
+  DOWN -->|"MAVLink, SERIAL4"| FC
   COMP <-->|"UDP 14560"| MR
   MR <-->|"MAVLink2, UART3"| FC
   RC -->|"CRSF"| FC
@@ -77,7 +77,7 @@ flowchart TB
     direction LR
     CAM["USB 相机<br/>120° 鱼眼，下俯 12°"]
     TOF8["2 × VL53L7CX 8×8 ToF<br/>前 + 后, 60°×60°"]
-    FLOW["Matek 3901-L0X<br/>PMW3901 光流 + VL53L0X 下视 ToF"]
+    FLOW["MicoAir MTF-01<br/>光流 + 测距"]
     IMU["飞控 IMU · 气压计 · 罗盘"]
   end
 
@@ -108,7 +108,7 @@ flowchart TB
 
   subgraph FC["飞行控制层 — Matek F405-WMO 上的 ArduCopter 4.7"]
     direction LR
-    EKF["EKF3<br/>光流 + ToF + ExtNav z + IMU"]
+    EKF["EKF3<br/>光流 + 测距 + IMU<br/>（ExtNav z：仅仿真）"]
     GUID["GUIDED 速度控制器"]
     ATT["姿态 / 角速率环 → 电机混控"]
     FS["失效保护<br/>RC · 机载电脑（GCS）· EKF · GUIDED 超时"]
@@ -124,7 +124,7 @@ flowchart TB
   D1 --> PIL --> SH --> GOV
   MAP --> SH
   GOV -->|"MAVLink：机体系速度，20 Hz"| GUID
-  VEN -->|"MAVLink：路线 B 离地高度"| EKF
+  VEN -->|"MAVLink：路线 B 离地高度（仅仿真）"| EKF
   FLOW --> EKF
   IMU --> EKF
   EKF --> GUID --> ATT
@@ -221,7 +221,7 @@ flowchart LR
     CAM["USB 相机"]
     F8["前向 VL53L7CX<br/>64 区"]
     R8["后向 VL53L7CX<br/>64 区"]
-    DT["3901-L0X 下视 ToF<br/>（经飞控遥测）"]
+    DT["MTF-01 测距<br/>（经飞控遥测）"]
     BARO["气压计（经飞控）"]
   end
   subgraph OPI["Orange Pi Zero 3W"]
@@ -245,7 +245,7 @@ flowchart LR
   RET --> BR --> DE --> SH --> SG
   MAP --> SL --> SH
   SG -->|velocity| FCN
-  VC -->|route-B height| FCN
+  VC -->|"route-B height（仅仿真）"| FCN
 ```
 
 *原图：[ARCHITECTURE.md § 4.1 Final system (Gen E, w2map)](ARCHITECTURE.md)*
@@ -320,7 +320,7 @@ flowchart TD
   TOF --> SH
   TEL --> HGT
   GATE -->|"SET_POSITION_TARGET_LOCAL_NED<br/>机体系速度 + 偏航角速率，20 Hz"| FC
-  HGT -->|"由遥测数据发送，每周期一次"| FC
+  HGT -->|"由遥测数据发送，每周期一次<br/>（实机飞控忽略：VISO_TYPE 0）"| FC
 ```
 
 *原图：[ARCHITECTURE.md § 2. One control tick](ARCHITECTURE.md)*
@@ -373,7 +373,7 @@ Orange Pi 上针对各类传感器故障的判断与动作。机载电脑的 LAN
 ```mermaid
 flowchart LR
   CAM["相机：没有新帧"] --> CW["EcpsPilot 相机看门狗<br/>超过 0.3 s：悬停<br/>超过 3 s：LAND"]
-  TOF["VL53L7CX 帧超过 0.3 s<br/>或有效区少于 8 个"] --> TG["RealDrone 传感器守卫<br/>悬停，2 s 后 LAND"]
+  TOF["VL53L7CX 帧超过 0.3 s<br/>（有效区数量检查 12-02 起关闭）"] --> TG["RealDrone 传感器守卫<br/>悬停，2 s 后 LAND"]
   POSE["LOCAL_POSITION_NED 或 ATTITUDE<br/>超过 0.5 s 或无效"] --> TG
   RNG["RANGEFINDER 超过 0.5 s"] --> FB["路线 B 高度改用<br/>气压计减地面基线"]
   FB -->|"气压计数据也过期"| NOH["不发送路线 B 高度"]
@@ -438,7 +438,7 @@ stateDiagram-v2
     Sticks --> Hold : manual 关闭、链路丢失
   }
   Ground --> Pilot : 飞手解锁并起飞
-  Pilot --> InControl : GUIDED，已解锁，离地 0.3 m，传感器数据新鲜
+  Pilot --> InControl : GUIDED，已解锁，离地 0.6 m，传感器数据新鲜
   InControl --> Pilot : 切换模式，或飞控心跳超过 2 s
   InControl --> Land : 控制台 land、看门狗、RTL 结束
   Land --> Ground : 飞控上锁
@@ -491,6 +491,8 @@ sequenceDiagram
 
 箱子从机下经过会使下视 ToF 读数变小并把 EKF 高度拉低。路线 B 由机载电脑向飞控发送相对地面的高度；若这些消息停止，EKF 回退到气压计，pilot 看门狗先悬停，再降落。
 
+> 实机 11-30 起不用路线 B（`EK3_SRC1_POSZ 2`、`VISO_TYPE 0`、MTF-01）；下图为仿真配置。
+
 ```mermaid
 flowchart LR
   subgraph FCside["飞控"]
@@ -513,7 +515,7 @@ flowchart LR
 
 ### 硬件架构与接线
 
-课程机架上只有 3901-L0X 是加到飞控上的新部件，其他新增部件都接在 Orange Pi 上。
+课程机架上只有 MTF-01（取代 3901-L0X）是加到飞控上的新部件，其他新增部件都接在 Orange Pi 上。
 
 ```mermaid
 flowchart LR
@@ -523,7 +525,7 @@ flowchart LR
     direction TB
     U2["UART2 / SERIAL6<br/>CRSF RCIN"]
     U3["UART3 / SERIAL2<br/>MAVLink2"]
-    U4["UART4 / SERIAL4<br/>MSP, 115200"]
+    U4["UART4 / SERIAL4<br/>MAVLink（SERIAL4_PROTOCOL 1）"]
     U5["UART5 / SERIAL3<br/>MAVLink2, 57600"]
     I2CF["I²C"]
     PWM["S5–S8 电机输出"]
@@ -533,7 +535,7 @@ flowchart LR
 
   subgraph OPI["Orange Pi Zero 3W (A733, 2 × A76, 6 GB)"]
     direction TB
-    GP["GPIO UART2，/dev/ttyS2<br/>11 脚 TX、13 脚 RX、6 脚 GND"]
+    GP["GPIO UART2，/dev/ttyS2<br/>11 脚 TX、13 脚 RX、6 脚 GND（另加 14 脚 GND）"]
     TWI0["I²C TWI0<br/>引脚 3 / 5"]
     TWI1["I²C TWI1<br/>引脚 38 / 40"]
     USBC["USB-C ①（host / OTG）"]
@@ -541,19 +543,19 @@ flowchart LR
     P33["3.3 V 输出"]
   end
 
-  FLOWS["Matek 3901-L0X<br/>光流 + 下视 ToF"]
-  GPS["HGLRC M100 Pro<br/>仅用罗盘（GPS UART 已拆除）"]
+  FLOWS["MicoAir MTF-01<br/>光流 + 测距"]
+  GPS["HGLRC M100 Pro<br/>GPS（飞控里关闭）+ 罗盘"]
   RX["Happymodel EP2<br/>ELRS 接收机"]
   ESP["XIAO ESP32-C3<br/>DroneBridge 数传"]
   ESC["4 × SoloGood 20A<br/>BLHeli_S 电调 → 电机"]
   TF["前向 VL53L7CX<br/>Pololu #3418, 0x29"]
   TR["后向 VL53L7CX<br/>Pololu #3418, 0x29"]
-  UCAM["USB 相机<br/>ELP OV7725 120° 或 Waveshare OV9281"]
+  UCAM["USB 相机<br/>ELP OV7725"]
   GCS["笔记本 GCS<br/>Mission Planner（Wi-Fi UDP）"]
 
   BAT --> FCB
-  U4 <-->|"MSP：光流 + 测距"| FLOWS
-  V45 -->|power| FLOWS
+  U4 <-->|"MAVLink：光流 + 测距"| FLOWS
+  V45 -->|"power（焊盘待确认）"| FLOWS
   I2CF <-->|compass| GPS
   U2 <-->|CRSF| RX
   U5 <-->|MAVLink2| ESP
@@ -579,17 +581,17 @@ flowchart LR
   FC["Matek F405-WMO<br/>ArduCopter 4.7.0"]
   ESC["4 × SoloGood 20A BLHeli_S"]
   MOT["4 × Gemfan Hurricane 4024"]
-  FLOW["Matek 3901-L0X<br/>光流 + 下视 ToF"]
-  CMP["HGLRC M100 Pro<br/>仅用罗盘"]
+  FLOW["MicoAir MTF-01<br/>光流 + 测距"]
+  CMP["HGLRC M100 Pro<br/>GPS（关闭）+ 罗盘"]
   RX["Happymodel EP2 ELRS"]
   ESP["XIAO ESP32-C3 DroneBridge"]
   OPI["Orange Pi Zero 3W"]
   TOFF["前向 VL53L7CX<br/>Pololu 3418"]
   TOFR["后向 VL53L7CX<br/>Pololu 3418"]
-  CAM["USB 相机<br/>ELP OV7725 或 OV9281"]
+  CAM["USB 相机<br/>ELP OV7725"]
   FC -->|"DShot600, S5–S8"| ESC
   ESC --> MOT
-  FC <-->|"MSP 115200, UART4 SERIAL4"| FLOW
+  FC <-->|"MAVLink, UART4 SERIAL4"| FLOW
   FC <-->|"I²C 罗盘"| CMP
   FC <-->|"CRSF, UART2 SERIAL6"| RX
   FC <-->|"MAVLink2 57600, UART5 SERIAL3"| ESP
@@ -609,7 +611,7 @@ flowchart LR
 flowchart LR
   BAT["2S LiPo"] --> FC["F405-WMO<br/>电池焊盘"]
   FC -->|"Vx 5 V, 4.5 A"| OPI["Orange Pi Zero 3W"]
-  FC -->|"4V5"| LOW["3901-L0X · EP2 · ESP32-C3 · GPS"]
+  FC -->|"4V5"| LOW["MTF-01（供电待确认）· EP2 · ESP32-C3 · GPS"]
   FC -->|"DShot600"| ESC["4 × 电调 → 电机"]
   BAT --> ESC
   OPI -->|"USB 5 V"| CAM["USB 相机"]
@@ -642,7 +644,7 @@ flowchart LR
   RC --> G["GUIDED<br/>custom_mode 4"]
   RC --> L["LOITER<br/>custom_mode 5"]
   RC --> S["STABILIZE<br/>custom_mode 0"]
-  G -->|"仅当 --mode guided、飞控已解锁、<br/>飞控心跳新于 2 s、<br/>高度至少 0.3 m"| C["机载电脑发送<br/>速度设定值"]
+  G -->|"仅当 --mode guided、飞控已解锁、<br/>飞控心跳新于 2 s、<br/>高度至少 0.6 m"| C["机载电脑发送<br/>速度设定值"]
   G -->|"切出 GUIDED"| P["飞手收回控制权"]
   L --> P
   S --> P
@@ -652,18 +654,17 @@ flowchart LR
 
 ### 无 GPS 时 EKF3 的数据来源
 
-`EK3_SRC1_POSXY 0` 表示完全没有位置源，水平位置由光流速度积分得到。高度用路线 B（机载电脑的 z），气压计作回退，偏航来自罗盘。
+`EK3_SRC1_POSXY 0` 表示完全没有位置源，水平位置由光流速度积分得到。实机高度来自 MTF-01 测距（`EK3_SRC1_POSZ 2`），偏航只靠陀螺积分（`EK3_SRC1_YAW 0`，罗盘只用于解锁检查）。
 
 ```mermaid
 flowchart LR
-  FLOW["3901-L0X 光流<br/>FLOW_TYPE 7 MSP"] -->|"水平速度"| EKF
-  RNG["3901-L0X 下视 ToF<br/>RNGFND1_TYPE 32 MSP"] -->|"距离，SITL POSZ 2"| EKF
-  CMP["HGLRC M100 Pro 罗盘<br/>I²C"] -->|"偏航"| EKF
-  OPI["Orange Pi 机载电脑<br/>VISION_POSITION_ESTIMATE z，20 Hz"] -->|"离地高度，POSZ 6"| EKF
-  BARO["飞控气压计"] -->|"回退高度"| EKF
-  IMU["飞控 IMU"] -->|"姿态"| EKF
+  FLOW["MTF-01 光流<br/>FLOW_TYPE 5 MAVLink"] -->|"水平速度"| EKF
+  RNG["MTF-01 测距<br/>RNGFND1_TYPE 10 MAVLink"] -->|"高度，POSZ 2"| EKF
+  CMP["HGLRC M100 Pro 罗盘<br/>I²C"] -.->|"不用于偏航（只做解锁检查）"| EKF
+  BARO["飞控气压计"] --> EKF
+  IMU["飞控 IMU"] -->|"姿态、偏航（陀螺）"| EKF
   GPS["HGLRC M100 Pro GPS<br/>GPS1_TYPE 0"] -.->|"不融合"| EKF
-  EKF["EKF3 源组 1<br/>POSXY 0 · VELXY 5 · YAW 1 · POSZ 6"]
+  EKF["EKF3 源组 1<br/>POSXY 0 · VELXY 5 · YAW 0 · POSZ 2"]
   EKF --> CTRL["位置与速度控制器<br/>GUIDED 和 LOITER"]
 ```
 
@@ -692,7 +693,7 @@ flowchart TD
     P4B["Orange Pi：ecps_companion.py --pil<br/>真实 CPU、RealDrone 后端、看门狗"]
   end
   subgraph M5["真机"]
-    R5["真实：Orange Pi、相机、VL53L7CX、<br/>F405-WMO, 3901-L0X"]
+    R5["真实：Orange Pi、相机、VL53L7CX、<br/>F405-WMO, MTF-01"]
   end
   CODE --> T1
   CODE -->|"仅 mavlink_twin.py"| S2
@@ -707,7 +708,7 @@ flowchart TD
 
 ### 开发与验证架构
 
-共享代码同时用于快速孪生和 Gazebo；优化结果经 Gazebo 配对验收后再进入真机阶段。真机部分在原图中标为计划中。
+共享代码同时用于快速孪生和 Gazebo；优化结果经 Gazebo 配对验收后再进入真机阶段。
 
 ```mermaid
 flowchart LR
@@ -730,7 +731,7 @@ flowchart LR
     G2["与参考配置做配对验收<br/>McNemar / bootstrap"]
   end
 
-  subgraph HW["真机（计划中）"]
+  subgraph HW["真机"]
     H1["台架：ToF、相机、Pi 时序"]
     H2["R0–R6 笼内阶段<br/>悬停 → 安全护盾 → 路线 B → 故障 → 墙面 → 巡逻"]
   end
@@ -876,7 +877,7 @@ flowchart LR
 
 ### 机载软件部署：Orange Pi 与飞控
 
-Orange Pi 上的机载电脑进程负责 20 Hz 控制循环和路线 B 高度发送，经 mavlink-router 与飞控通信。原文说明（2026-10-15/16 状态）：软件已部署到 Pi 上，传感器尚未接线。
+Orange Pi 上的机载电脑进程负责 20 Hz 控制循环和路线 B 高度发送，经 mavlink-router 与飞控通信。软件于 2026-10-15/16 部署到 Pi 上，2026-12-03 起已实飞。路线 B 高度消息实机飞控忽略（`VISO_TYPE 0`）。
 
 ```mermaid
 flowchart TB
@@ -906,8 +907,8 @@ flowchart TB
   subgraph FC["Matek F405-WMO — ArduCopter 4.7.0 (ChibiOS)"]
     direction TB
     MAVFC["MAVLink 端点<br/>SERIAL2（机载电脑），SERIAL3（数传）"]
-    MSP["MSP 驱动<br/>光流 + 测距"]
-    EKF3["EKF3<br/>光流 + 下视 ToF + ExtNav z + IMU + 气压计 + 罗盘"]
+    MSP["MAVLink 光流 + 测距<br/>（MTF-01，SERIAL4）"]
+    EKF3["EKF3<br/>光流 + 测距高度 + IMU + 气压计<br/>（偏航只靠陀螺）"]
     GD["GUIDED 模式<br/>速度目标"]
     PC["位置 / 速度控制器"]
     AC["姿态 + 角速率控制器 → 混控 → 电调输出"]
@@ -915,7 +916,7 @@ flowchart TB
     LOGF["SD 卡上的 DataFlash 日志"]
     MSP --> EKF3
     MAVFC --> GD --> PC --> AC
-    MAVFC -->|VISION_POSITION_ESTIMATE| EKF3
+    MAVFC -->|"VISION_POSITION_ESTIMATE<br/>（实机飞控忽略）"| EKF3
     EKF3 --> PC
     FSF -.-> AC
     AC -.-> LOGF
@@ -955,14 +956,14 @@ flowchart LR
 
 ### Orange Pi 开机顺序
 
-`ecps-security.service` 和 `mavlink-router.service` 开机自启。`ecps-companion.service` 已安装但不开机自启，地面测试通过后手动 `systemctl start`。
+`ecps-security.service` 和 `mavlink-router.service` 开机自启。`ecps-companion.service` 11-25 起也开机自启；运行模式默认 shadow，B3 飞行时用 drop-in 设为 guided。
 
 ```mermaid
 flowchart TD
   BOOT["上电<br/>armbianEnv overlays i2c0 i2c1 uart2"] --> DEV["/dev/i2c-0 和 /dev/i2c-1<br/>/dev/ttyS2"]
   DEV --> SEC["ecps-security.service<br/>开机自启<br/>nftables 白名单"]
   SEC --> MR["mavlink-router.service<br/>开机自启<br/>飞控 UART 转到 UDP 14560 和 14550"]
-  MR --> MAN["systemctl start ecps-companion<br/>已安装，未设开机自启<br/>ECPS_MODE=shadow"]
+  MR --> MAN["ecps-companion.service<br/>11-25 起开机自启<br/>默认 ECPS_MODE=shadow"]
   MAN --> CON["ECPS Console.app 连接<br/>HELLO 心跳 5 Hz<br/>指引需要 ECPS_MODE=guided"]
 ```
 
@@ -970,7 +971,7 @@ flowchart TD
 
 ### 地面控制台、机载电脑与飞控的报文流
 
-控制台到机载电脑走 ECL1（UDP 14700），到飞控走 Pi 上的 mavlink-router（UDP 14550）。机载电脑只在掌控时经路由向飞控发速度设定值和路线 B 高度。
+控制台到机载电脑走 ECL1（UDP 14700），到飞控走 Pi 上的 mavlink-router（UDP 14550）。机载电脑只在掌控时经路由向飞控发速度设定值和路线 B 高度（实机飞控忽略路线 B 高度）。
 
 ```mermaid
 flowchart LR
@@ -1018,7 +1019,7 @@ stateDiagram-v2
 
 ### 从台架到笼内飞行的总体路线
 
-计划从台架推进到处理器在环，再到笼内飞行，每个阶段必须完全通过后才开始下一个。原文说明（2026-10-15 状态）这些阶段都尚未飞过。
+计划从台架推进到处理器在环，再到笼内飞行，每个阶段必须完全通过后才开始下一个。本节三张图是 10-15 的计划（硬件、日期已过时）；实际飞行见 [flight_tests](../flight_tests/README.md)。
 
 ```mermaid
 flowchart LR

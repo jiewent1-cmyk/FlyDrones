@@ -71,7 +71,7 @@
 | 环节 | 位置 | 内容 |
 |-|-|-|
 | 取值 | `ecps295/mavlink_twin.py:134` | 解析 `GPS_RAW_INT` |
-| 精度 | `ecps295/mavlink_twin.py:137` | `hacc = getattr(g, "h_acc", 0) / 1000.0`（MAVLink 的 `h_acc` 单位是 mm）——**与台架 CSV 的 `hacc` 列是同一个量**（台架脚本 `项目文档/09_台架测试/sensor_log.py:73-74` 同样是 `h_acc/1000`） |
+| 精度 | `ecps295/mavlink_twin.py:137` | `hacc = getattr(g, "h_acc", 0) / 1000.0`（MAVLink 的 `h_acc` 单位是 mm）——**与台架 CSV 的 `hacc` 列是同一个量**（台架脚本 `项目文档/09_台架测试/05_现场工具/sensor_log.py:73-74` 同样是 `h_acc/1000`） |
 | 回退 | `ecps295/mavlink_twin.py:138-139` | `h_acc == 0` 时用 `eph/100 × 5`（代码注释写"HDOP×5 m"，实际用的是 EKF 的 `eph`×5，不是卫星几何的 HDOP）；`eph == 65535` 时给 99.0 m |
 | 夹紧 | `ecps295/ecps_gps_anchor.py:121,174` | `max(hacc_floor, hacc)`，下限 0.5 m |
 | 定位类型 / 星数 | `ecps295/mavlink_twin.py:140-141` | `fix_type`、`satellites_visible`（**可见星数，不是参与定位的星数**；全仓未解析 `GPS_STATUS`） |

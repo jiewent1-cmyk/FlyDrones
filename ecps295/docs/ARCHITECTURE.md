@@ -1,6 +1,10 @@
 # ecps295 system architecture
 
-> Branch `ecps295-sim` · state of 2026-10-15 · hardware decided 2026-10-14 ·
+> **Later update (2026-12-04):** most of the design below dates from 10-15. Since then: the MTF-01 replaced the
+> 3901-L0X, the FC uses its own rangefinder (`EK3_SRC1_POSZ 2`, `VISO_TYPE 0`; route B not used), `GPS1_TYPE 0`, the
+> camera is the ELP OV7725, and the brain flew the real drone on 12-03 ([flight_tests](../flight_tests/README.md)).
+
+> Branch `ecps295-sim` · state of 2026-12-04 · hardware decided 2026-10-14 ·
 > companion to the lab notebook [`../README.md`](../README.md) and the reports in [`../reports/`](../reports/README.md).
 > The upstream FlyDrones architecture (generic `Brain` / `Retina` / `MotorDecoder` / `SafetyGovernor` pipeline) is in
 > [upstream `docs/ARCHITECTURE.md`](https://github.com/SpikeCalls/FlyDrones/blob/main/docs/ARCHITECTURE.md); this document covers what the ECPS 295 project built on
@@ -15,7 +19,7 @@
 |---|---|
 | ✅ sim | implemented on this branch and validated in the fast twin and Gazebo + ArduPilot SITL |
 | 🟡 pending push | implemented and validated on the experiment machines, not yet on this branch (N3 round 2) |
-| ⬜ planned | design for the real drone; not implemented yet (companion runtime on the Orange Pi, ToF drivers) |
+| ⬜ planned | planned, or not yet verified on the real drone |
 
 ## Contents
 
@@ -46,7 +50,7 @@ flowchart TB
     direction LR
     CAM["USB camera<br/>120° fisheye, 12° nose-down"]
     TOF8["2 × VL53L7CX 8×8 ToF<br/>front + rear, 60°×60°"]
-    FLOW["Matek 3901-L0X<br/>PMW3901 flow + VL53L0X down-ToF"]
+    FLOW["MicoAir MTF-01<br/>flow + rangefinder"]
     IMU["FC IMU · baro · compass"]
   end
 
@@ -77,7 +81,7 @@ flowchart TB
 
   subgraph FC["Flight-control layer — ArduCopter 4.7 on Matek F405-WMO"]
     direction LR
-    EKF["EKF3<br/>flow + ToF + ExtNav z + IMU"]
+    EKF["EKF3<br/>flow + rangefinder + IMU<br/>(ExtNav z: simulation only)"]
     GUID["GUIDED velocity controller"]
     ATT["attitude / rate loops → motor mixer"]
     FS["failsafes<br/>RC · companion (GCS) · EKF · GUIDED timeout"]
@@ -93,7 +97,7 @@ flowchart TB
   D1 --> PIL --> SH --> GOV
   MAP --> SH
   GOV -->|"MAVLink: body-frame velocity, 20 Hz"| GUID
-  VEN -->|"MAVLink: route-B height above floor"| EKF
+  VEN -->|"MAVLink: route-B height above floor (simulation only)"| EKF
   FLOW --> EKF
   IMU --> EKF
   EKF --> GUID --> ATT
@@ -102,12 +106,12 @@ flowchart TB
 
 | Layer | Runs on | Key code | Responsibility | Status |
 |---|---|---|---|---|
-| Sensing | sensors | — | camera frames, 2 × 64 range zones, downward flow + range, IMU / baro / compass | sim ✅ · real ⬜ |
+| Sensing | sensors | — | camera frames, 2 × 64 range zones, downward flow + range, IMU / baro / compass | sim ✅ · flown 12-03 |
 | Perception | Orange Pi | [`ecps_retina.py`](../ecps_retina.py), [`ecps_ventral.py`](../ecps_ventral.py), `ecps_map.py` | turn raw sensing into fly-like visual features, the ventral cue and a local map | ✅ sim |
 | Model | Orange Pi | [`my_minifly.py`](../my_minifly.py), upstream `flydrones.brain` | spiking connectome; the only place where "decisions" are made from what is seen | ✅ sim |
 | Decision | Orange Pi | [`ecps_decoder.py`](../ecps_decoder.py) | read descending-neuron rates into a flight command; escape state machine | ✅ sim |
 | Safety | Orange Pi | upstream `flydrones.safety`, [`ecps_pilot.py`](../ecps_pilot.py), [`ecps_struct.py`](../ecps_struct.py) | make the command physically safe regardless of what the brain wants | ✅ sim |
-| Flight control | F405-WMO | ArduCopter 4.7 + [`sitl/`](../sitl/) params | state estimation, stabilisation, last-resort failsafes | ✅ SITL · real ⬜ |
+| Flight control | F405-WMO | ArduCopter 4.7 + [`sitl/`](../sitl/) params | state estimation, stabilisation, last-resort failsafes | ✅ SITL · flown 12-03 |
 
 ---
 
@@ -144,7 +148,7 @@ flowchart TD
   TOF --> SH
   TEL --> HGT
   GATE -->|"SET_POSITION_TARGET_LOCAL_NED<br/>body velocity + yaw rate, 20 Hz"| FC
-  HGT -->|"sent from telemetry, every tick"| FC
+  HGT -->|"sent from telemetry, every tick<br/>(ignored by the real FC: VISO_TYPE 0)"| FC
 ```
 
 *One 20 Hz control tick in execution order, with sensor and output rates. From `ecps_pilot.py` (`EcpsPilot.tick`),
@@ -306,7 +310,7 @@ flowchart LR
     CAM["USB camera"]
     F8["VL53L7CX front<br/>64 zones"]
     R8["VL53L7CX rear<br/>64 zones"]
-    DT["3901-L0X down-ToF<br/>(via FC telemetry)"]
+    DT["MTF-01 range<br/>(via FC telemetry)"]
     BARO["baro (via FC)"]
   end
   subgraph OPI["Orange Pi Zero 3W"]
@@ -330,7 +334,7 @@ flowchart LR
   RET --> BR --> DE --> SH --> SG
   MAP --> SL --> SH
   SG -->|velocity| FCN
-  VC -->|route-B height| FCN
+  VC -->|"route-B height (simulation only)"| FCN
 ```
 
 The map is built in the flow-EKF frame, so EKF drift moves it exactly as it will on the real drone; drift is the main
@@ -358,7 +362,7 @@ flowchart TB
 | L2 | command out of bounds, brain tick older than `brain_timeout` | clamp / fade / hover / land | `SafetyGovernor.filter` | upstream tests; slew-sign fix `8b8eef9` |
 | L3 | no camera frame for `stale_s`, no route-B height for 0.5 s | hover; land after `land_after_s` / 3 s | `EcpsPilot.tick` | S8 E3 fault injection, 10/10 safe landings |
 | L4 | any range zone closer than allowed by v·uᵢ ≤ α(dᵢ − d_safe) | project the horizontal velocity; push back if dᵢ < d_safe; turn after 1 s stall | `ecps_struct.RangeShield` | report 7: lowbox 0/50 (Gazebo, cone ToF) |
-| L5 | companion heartbeat lost 2 s (SITL `companion_fs.parm`) or 5 s (real FC, `fc_flight.parm`); GUIDED command silent `GUID_TIMEOUT`; RC lost | land / stop | ArduCopter | SITL `companion_fs.parm`; real drone ⬜ |
+| L5 | companion heartbeat lost 2 s (SITL `companion_fs.parm`) or 5 s (real FC, `fc_flight.parm`); GUIDED command silent `GUID_TIMEOUT`; RC lost | land / stop | ArduCopter | SITL `companion_fs.parm`; real-drone ground test: to be confirmed |
 
 What happens when a sensor fails, on the companion side. The companion's LAND goes out only while it is in control;
 otherwise the pilot is flying.
@@ -366,7 +370,7 @@ otherwise the pilot is flying.
 ```mermaid
 flowchart LR
   CAM["camera: no new frame"] --> CW["EcpsPilot camera watchdog<br/>older than 0.3 s: hover<br/>older than 3 s: LAND"]
-  TOF["VL53L7CX frame older than 0.3 s<br/>or fewer than 8 valid zones"] --> TG["RealDrone sensor guard<br/>hover, LAND after 2 s"]
+  TOF["VL53L7CX frame older than 0.3 s<br/>(valid-zone count check off since 12-02)"] --> TG["RealDrone sensor guard<br/>hover, LAND after 2 s"]
   POSE["LOCAL_POSITION_NED or ATTITUDE<br/>older than 0.5 s or invalid"] --> TG
   RNG["RANGEFINDER older than 0.5 s"] --> FB["route-B height from<br/>baro minus floor baseline"]
   FB -->|"baro also stale"| NOH["no route-B height sent"]
@@ -431,6 +435,9 @@ uses the share of clamped ticks as a hard constraint so the brain cannot lean on
 
 ## 6. Navigation and state estimation without GPS (route B)
 
+> Real drone since 11-30: not used. `EK3_SRC1_POSZ 2`, `VISO_TYPE 0`, MTF-01. This section describes the simulated
+> configuration.
+
 ```mermaid
 flowchart LR
   subgraph FCside["Flight controller"]
@@ -462,7 +469,8 @@ Parameters: [`sitl/variants/G_extnav_height.parm`](../sitl/variants/G_extnav_hei
 ## 7. Hardware architecture and wiring
 
 Course airframe: 2S quadrotor, Matek F405-WMO flight controller, all-up weight estimated 300–350 g after the
-additions. **Only the 3901-L0X is added to the flight controller**; every other new part hangs off the Orange Pi.
+additions. **Only the MTF-01 is added to the flight controller** (it replaced the 3901-L0X); every other new part hangs
+off the Orange Pi.
 
 ```mermaid
 flowchart LR
@@ -472,7 +480,7 @@ flowchart LR
     direction TB
     U2["UART2 / SERIAL6<br/>CRSF RCIN"]
     U3["UART3 / SERIAL2<br/>MAVLink2"]
-    U4["UART4 / SERIAL4<br/>MSP, 115200"]
+    U4["UART4 / SERIAL4<br/>MAVLink (SERIAL4_PROTOCOL 1)"]
     U5["UART5 / SERIAL3<br/>MAVLink2, 57600"]
     I2CF["I²C"]
     PWM["S5–S8 motor outputs"]
@@ -482,7 +490,7 @@ flowchart LR
 
   subgraph OPI["Orange Pi Zero 3W (A733, 2 × A76, 6 GB)"]
     direction TB
-    GP["GPIO UART2, /dev/ttyS2<br/>pin 11 TX, pin 13 RX, pin 6 GND"]
+    GP["GPIO UART2, /dev/ttyS2<br/>pin 11 TX, pin 13 RX, pin 6 GND (+ pin 14 GND)"]
     TWI0["I²C TWI0<br/>pins 3 / 5"]
     TWI1["I²C TWI1<br/>pins 38 / 40"]
     USBC["USB-C ① (host / OTG)"]
@@ -490,19 +498,19 @@ flowchart LR
     P33["3.3 V out"]
   end
 
-  FLOWS["Matek 3901-L0X<br/>flow + down-ToF"]
-  GPS["HGLRC M100 Pro<br/>compass only (GPS UART removed)"]
+  FLOWS["MicoAir MTF-01<br/>flow + rangefinder"]
+  GPS["HGLRC M100 Pro<br/>GPS (disabled in FC) + compass"]
   RX["Happymodel EP2<br/>ELRS receiver"]
   ESP["XIAO ESP32-C3<br/>DroneBridge telemetry"]
   ESC["4 × SoloGood 20A<br/>BLHeli_S ESC → motors"]
   TF["VL53L7CX front<br/>Pololu #3418, 0x29"]
   TR["VL53L7CX rear<br/>Pololu #3418, 0x29"]
-  UCAM["USB camera<br/>ELP OV7725 120° or Waveshare OV9281"]
+  UCAM["USB camera<br/>ELP OV7725"]
   GCS["Laptop GCS<br/>Mission Planner (Wi-Fi UDP)"]
 
   BAT --> FCB
-  U4 <-->|"MSP: flow + range"| FLOWS
-  V45 -->|power| FLOWS
+  U4 <-->|"MAVLink: flow + range"| FLOWS
+  V45 -->|"power (pad to be confirmed)"| FLOWS
   I2CF <-->|compass| GPS
   U2 <-->|CRSF| RX
   U5 <-->|MAVLink2| ESP
@@ -521,24 +529,26 @@ flowchart LR
 
 | Link | Physical | Protocol / rate | Carries | Status |
 |---|---|---|---|---|
-| Orange Pi ↔ FC | Pi UART2 (`/dev/ttyS2`: pin 11 TX → FC RX3, pin 13 RX ← FC TX3, pin 6 GND; not pins 8/10 = U-Boot console) ↔ FC UART3 (SERIAL2), 3 wires | MAVLink2; course 460800 baud, **115200 recommended** (UART3 has no DMA) | see §8.2 | wired per course ⬜ |
-| 3901-L0X → FC | UART4 (SERIAL4), replaces the GPS UART | MSP, 115200 (`SERIAL4_PROTOCOL 32`, `FLOW_TYPE 7`, `RNGFND1_TYPE 32`) | optical flow, downward range (max 1.2 m) | ⬜ needs custom firmware with MSP flow/range + `EK3_FEATURE_OPTFLOW_FUSION` |
-| VL53L7CX front → Orange Pi | I²C TWI0, own bus, address 0x29 | ST ULD driver, ≈ 84 KB firmware upload at boot; 8×8 zones, 15 Hz class | 64 ranges / frame | ⬜ bench test first |
-| VL53L7CX rear → Orange Pi | I²C TWI1, own bus, address 0x29 | same | 64 ranges / frame | ⬜ pin levels to verify |
-| USB camera → Orange Pi | USB-C ① | UVC, 640×480 MJPEG, up to 60 fps (ELP; `companion.yaml` requests 30 fps) or 640×480 @ 120 fps mono (OV9281) | frames, down-sampled to 192×144 gray for the retina | ⬜ A/B bench comparison |
+| Orange Pi ↔ FC | Pi UART2 (`/dev/ttyS2`: pin 11 TX → FC RX3, pin 13 RX ← FC TX3, pin 6 GND, second ground pin 14; not pins 8/10 = U-Boot console) ↔ FC UART3 (SERIAL2) | MAVLink2; course 460800 baud, **115200 recommended** (UART3 has no DMA) | see §8.2 | flown 12-03 |
+| MTF-01 → FC | UART4 (SERIAL4) | MAVLink (`SERIAL4_PROTOCOL 1`, `FLOW_TYPE 5`, `RNGFND1_TYPE 10`) | optical flow, downward range | flown 12-03 |
+| VL53L7CX front → Orange Pi | I²C TWI0, own bus, address 0x29 | ST ULD driver, ≈ 84 KB firmware upload at boot; 8×8 zones, 15 Hz class | 64 ranges / frame | flown 12-03 |
+| VL53L7CX rear → Orange Pi | I²C TWI1, own bus, address 0x29 | same | 64 ranges / frame | flown 12-03 |
+| USB camera → Orange Pi | USB-C ① | UVC, 640×480, 30 fps (ELP OV7725) | frames, down-sampled to 192×144 gray for the retina | flown 12-03 |
 | ELRS → FC | UART2 (SERIAL6) | CRSF | pilot RC, mode switch, kill | course setup |
 | Telemetry → GCS | UART5 (SERIAL3) → ESP32-C3 | MAVLink2 57600, Wi-Fi UDP | monitoring, parameters | course setup |
-| Compass → FC | I²C | — | heading (`COMPASS_DEC 0.197` fixed, no GPS) | course setup |
-| Power | Vx 5 V → Orange Pi; Orange Pi USB → camera; Orange Pi 3.3 V → ToF | — | — | ⬜ check 3.3 V current |
+| Compass → FC | I²C | — | heading (`COMPASS_DEC 0.197` fixed, no GPS); real FC: not used for EKF yaw (`EK3_SRC1_YAW 0`) | course setup |
+| Power | Vx 5 V → Orange Pi; Orange Pi USB → camera; Orange Pi 3.3 V → ToF | — | — | flown 12-03 |
 
-Mounts (3D-printed, in the course folder `项目文档/01_硬件与飞控配置/`): 3901-L0X base under the bottom plate,
-Orange Pi cover + battery deck on the top plate, GPS mast, front and rear VL53L7CX mounts clear of the propeller disc.
+Mounts (3D-printed; generators in [`../hardware/3d_print/`](../hardware/3d_print/)): MTF-01 mount under the bottom plate
+(as-fitted version to be confirmed), Orange Pi cover + battery deck on the top plate, GPS mast, front and rear VL53L7CX
+mounts clear of the propeller disc.
 
 ---
 
 ## 8. Onboard software deployment: Orange Pi vs flight controller
 
-🟡 **Deployed on the Pi, sensors not wired yet** (2026-10-15/16, [`deploy/orangepi/`](../deploy/orangepi/)). In simulation
+✅ **Deployed and flown** (deployed 2026-10-15/16, [`deploy/orangepi/`](../deploy/orangepi/); first MiniFly flight
+2026-12-03, [flight_tests](../flight_tests/README.md)). In simulation
 the same Python code runs on a laptop/server and talks to ArduPilot SITL over UDP; on the real drone it runs on the Orange Pi
 unchanged except for the drone backend (`companion/real_drone.py`: camera, ToF and MAVLink sources). Tested on the Pi: SIL
 equivalence 16/16, SITL hand-over / failsafe, and Gazebo processor-in-the-loop (Gazebo + SITL on ROG, the companion on the
@@ -572,8 +582,8 @@ flowchart TB
   subgraph FC["Matek F405-WMO — ArduCopter 4.7.0 (ChibiOS)"]
     direction TB
     MAVFC["MAVLink endpoints<br/>SERIAL2 (companion), SERIAL3 (telemetry)"]
-    MSP["MSP driver<br/>flow + rangefinder"]
-    EKF3["EKF3<br/>flow + down-ToF + ExtNav z + IMU + baro + compass"]
+    MSP["MAVLink flow + rangefinder<br/>(MTF-01, SERIAL4)"]
+    EKF3["EKF3<br/>flow + rangefinder height + IMU + baro<br/>(yaw: gyro only)"]
     GD["GUIDED mode<br/>velocity targets"]
     PC["position / velocity controller"]
     AC["attitude + rate controllers → mixer → ESC outputs"]
@@ -581,7 +591,7 @@ flowchart TB
     LOGF["DataFlash log on SD"]
     MSP --> EKF3
     MAVFC --> GD --> PC --> AC
-    MAVFC -->|VISION_POSITION_ESTIMATE| EKF3
+    MAVFC -->|"VISION_POSITION_ESTIMATE<br/>(ignored by the real FC)"| EKF3
     EKF3 --> PC
     FSF -.-> AC
     AC -.-> LOGF
@@ -596,7 +606,7 @@ flowchart TB
 |---|---|---|
 | Vision, connectome, decoder | ✅ | — |
 | Obstacle ranging, local map, range shield | ✅ | — |
-| Route-B height (height above floor) | computes and sends | fuses as ExtNav z |
+| Route-B height (height above floor) | computes and sends | simulation: fuses as ExtNav z; real FC: ignores it |
 | Horizontal velocity / position estimate | consumes (fence turn, map frame) | ✅ EKF3 on optical flow |
 | Velocity → attitude → motors | — | ✅ |
 | Take-off, landing | requests (mode, arm, land commands) | ✅ executes |
@@ -611,7 +621,7 @@ Companion system id **254**, `MAV_TYPE_ONBOARD_CONTROLLER` (from [`mavlink_twin.
 |---|---|---|---|
 | Pi → FC | `HEARTBEAT` | 1 Hz | liveness; FC treats sysid 254 as a GCS (`MAV_GCS_SYSID 254`, `FS_GCS_ENABLE 5`, timeout 2 s in SITL, 5 s in `fc_flight.parm` → land) |
 | Pi → FC | `SET_POSITION_TARGET_LOCAL_NED`, `MAV_FRAME_BODY_OFFSET_NED`, velocity + yaw-rate mask | 20 Hz | the safe command from the shield |
-| Pi → FC | `VISION_POSITION_ESTIMATE` (z = −height above floor) | 20 Hz | route B (`VISO_DELAY_MS` 50 in SITL, 40 in `fc_flight.parm`; `VISO_POS_M_NSE 0.1`) |
+| Pi → FC | `VISION_POSITION_ESTIMATE` (z = −height above floor) | 20 Hz | route B (`VISO_DELAY_MS` 50 in SITL, 40 in `fc_flight.parm`; `VISO_POS_M_NSE 0.1`); sent by the Pi, ignored by the real FC (`VISO_TYPE 0`) |
 | Pi → FC | `COMMAND_LONG` | on demand | mode change, arm, land, `SET_MESSAGE_INTERVAL` stream requests |
 | Pi → FC | `SET_GPS_GLOBAL_ORIGIN` | once | EKF origin without GPS |
 | FC → Pi | `LOCAL_POSITION_NED`, `ATTITUDE`, `SCALED_PRESSURE` | 20 Hz (requested) | pose for fence turn, map frame, VentralCue |
@@ -626,16 +636,16 @@ Bandwidth: about 2.3 kB/s up and 2.5 kB/s down, roughly a fifth of 115200 baud (
 
 | Function | Simulation | Real drone |
 |---|---|---|
-| Camera | Gazebo fisheye → `gazebo/cam_bridge.py` → `/dev/shm` | UVC camera via V4L2 (`companion/camera.py`) 🟡 bench |
-| Front / rear 8×8 ToF | `MavlinkTwin.zones()` ray-cast from `SIM_STATE` + world layout ✅ | VL53L7CX ULD driver on TWI0 / TWI1 (`companion/tof_vl53l7cx.py`) 🟡 built, sensors not wired |
-| Down-ToF + flow | Gazebo range sensor → patched SITL JSON backend; SITL flow | 3901-L0X over MSP |
-| ArduPilot | SITL Copter-4.7.0 + `sitl/ardupilot_sitl.patch`, lock-step with Gazebo | F405-WMO, same version, same parameters |
+| Camera | Gazebo fisheye → `gazebo/cam_bridge.py` → `/dev/shm` | UVC camera via V4L2 (`companion/camera.py`) ✅ |
+| Front / rear 8×8 ToF | `MavlinkTwin.zones()` ray-cast from `SIM_STATE` + world layout ✅ | VL53L7CX ULD driver on TWI0 / TWI1 (`companion/tof_vl53l7cx.py`) ✅ |
+| Down-ToF + flow | Gazebo range sensor → patched SITL JSON backend; SITL flow | MTF-01 over MAVLink |
+| ArduPilot | SITL Copter-4.7.0 + `sitl/ardupilot_sitl.patch`, lock-step with Gazebo | F405-WMO, same version family, real-FC parameters in [`fc_flight.parm`](../deploy/orangepi/config/fc_flight.parm) |
 | MAVLink link | UDP to SITL | UART3 via mavlink-router |
 | Compute | ROG / desktop / server / Mac mini / Jetson | Orange Pi A733, A76 cores: p50 22 ms per 50 ms tick ✅ |
 
 ### 8.4 Ground console (Mac)
 
-🟡 **SITL-tested on the Pi over the LAN, not flown** (2026-10-17/18, [`deploy/console/`](../deploy/console/), report in
+✅ **Used in the real flights** ([flight_tests](../flight_tests/README.md); SITL-tested on the Pi over the LAN 2026-10-17/18, [`deploy/console/`](../deploy/console/), report in
 [`deploy/console/docs/`](../deploy/console/docs/), Chinese). `ECPS Console.app` (Swift shell + web UI, Chinese / English)
 shows the brain (lobes, raster, descending neurons), the local 3D map with live ToF rays and shield clamps, the camera,
 and the flight state. It talks to the companion over ECL1 (UDP 14700, `companion/console_link.py`; off unless
@@ -681,7 +691,7 @@ stateDiagram-v2
     Sticks --> Hold : manual off, link lost
   }
   Ground --> Pilot : pilot arms and takes off
-  Pilot --> InControl : GUIDED, armed, 0.3 m up, sensors fresh
+  Pilot --> InControl : GUIDED, armed, 0.6 m up, sensors fresh
   InControl --> Pilot : mode switch, or FC heartbeat older than 2 s
   InControl --> Land : console land, watchdog, end of RTL
   Land --> Ground : FC disarms
@@ -758,7 +768,7 @@ flowchart LR
     G2["paired acceptance vs reference<br/>McNemar / bootstrap"]
   end
 
-  subgraph HW["Real drone (planned)"]
+  subgraph HW["Real drone"]
     H1["bench: ToF, camera, Pi timing"]
     H2["R0–R6 cage stages<br/>hover → shield → route B → faults → walls → patrol"]
   end
@@ -869,17 +879,17 @@ files; `mb.py` imports no `ecps_*` module and is wired in by `rl/episode.py`.*
 
 ## 12. Open items
 
-- **Companion runtime on the Orange Pi** (🟡 deployed 10-15): bench with the real camera and the two VL53L7CX still to
-  do; `ecps-companion.service` must stop cleanly on SIGTERM when no camera / FC is present.
-- **Ground console** (🟡 SITL on the Pi only): bench it with the real FC, props off (stream rates, emergency-stop
-  latency over the cage Wi-Fi; the Pi's AIC8800 Wi-Fi stalls above ≈ 40 kB/s up, so the console lowers its bandwidth
-  automatically).
-- **Route-B latency**: `VISO_DELAY_MS` to confirm on the real FC (SITL on the Pi: ≈ 24 ms + UART at 20 Hz RANGEFINDER).
+From the real flights ([flight_tests](../flight_tests/README.md)):
+
+- **Retreat reflex** follows altitude, not obstacles.
+- **Throttle** output of the brain is a constant climb.
+- **Saccades** are almost always to the right.
+- **Net**: the cage net is not sensed.
+- **ToF range** is short outdoors.
+- **Motor M1**: the signal-wire contact repair is not yet flight-verified.
+
+Other:
+
 - **Timed landing**: the flight timer lands in place; check what is below first (a PIL run landed on a box edge).
-- **ToF bench**: net and black-box detection, readings when a box top is 1–15 cm below the sensor, edge zones that
-  may see the propellers, 3.3 V current budget.
-- **Firmware**: custom ArduCopter 4.7.0 build with MSP flow / rangefinder and optical-flow fusion must fit the
-  F405's 1 MB flash.
-- **Failsafe parameters on the real drone**: `FS_GCS_ENABLE 5` with the companion as GCS is validated in SITL only;
-  the course default is 0.
+- **Failsafe ground test on the real drone** (`FS_GCS_ENABLE 5` with the companion as GCS): status to be confirmed.
 - **Fast twin v3** (motion model refit on sim-paced Gazebo) is under evaluation; options are off by default.

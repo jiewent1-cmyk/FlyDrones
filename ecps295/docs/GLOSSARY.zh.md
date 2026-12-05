@@ -38,7 +38,7 @@
 | SafetyGovernor | 上游指令限制：限幅、限斜率、高度上限、围栏、电池、大脑看门狗 |
 | StructGuard | S1–S3 结构规则（`ecps_struct.py`） |
 | RangeShield | 作用在 ToF 测距值上的速度层控制障碍函数滤波器（S4） |
-| LocalMap | 由两块 8×8 ToF 板构建的 S7 局部 3D 占据地图（`ecps_map.py`，待推送） |
+| LocalMap | 由两块 8×8 ToF 板构建的 S7 局部 3D 占据地图（`ecps_map.py`） |
 | MavlinkTwin / `mavlink_twin.py` | ECPS MAVLink 后端：路线 B、机载程序心跳、数据流请求、模拟 ToF |
 | 快速孪生（fast twin） | `rl/twin.py`，用于筛选和 CMA-ES 的运动学仿真器 |
 | 门控 / 锚点（gates / anchors） | `rl.gates`：感觉门控、冒烟测试，以及跨机器逐位一致的结果哈希 |
@@ -47,11 +47,11 @@
 
 | 术语 | 含义 |
 |---|---|
-| 路线 B | 机载程序把相对*地面*的高度作为 ExtNav z 发送（`VISION_POSITION_ESTIMATE`）；修复矮箱造成的高度污染 |
+| 路线 B | 机载程序把相对*地面*的高度作为 ExtNav z 发送（`VISION_POSITION_ESTIMATE`）；修复矮箱造成的高度污染（仿真配置；实机 11-30 起用测距定高 `EK3_SRC1_POSZ 2`） |
 | ExtNav | ArduPilot 外部导航源（`EK3_SRC1_POSZ 6`、`VISO_TYPE 1`） |
-| EKF3 | ArduPilot 的状态估计器；这里融合光流 + ToF + ExtNav z + IMU + 罗盘 |
+| EKF3 | ArduPilot 的状态估计器；实机上融合光流 + 测距 + IMU，偏航只靠陀螺（仿真中用 ExtNav z 和罗盘偏航） |
 | GUIDED | ArduPilot 中接受来自机载程序的速度目标的模式 |
-| MSP | MultiWii 串行协议；3901-L0X 与飞控通信所用的协议 |
+| MSP | MultiWii 串行协议；早先 3901-L0X 与飞控通信所用的协议；现装的 MTF-01 走 MAVLink |
 | CRSF | ELRS 接收机协议 |
 | 机载程序失控保护（companion failsafe） | 飞控把机载程序（sysid 254）当作地面站；心跳丢失 2 s → 降落 |
 | SITL | ArduPilot 软件在环 |

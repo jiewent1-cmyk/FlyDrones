@@ -95,11 +95,11 @@ ToF，向 ArduPilot 飞控发送速度指令；飞控用光流和测距仪定点
 |---|---|---|
 | Hardware · 硬件 | [EN](ecps295/docs/HARDWARE.md) · [中文](ecps295/docs/HARDWARE.zh.md) | parts, pin-out, power, mounts, weight · 物料、引脚、供电、安装、重量 |
 | Flight controller · 飞控配置 | [EN](ecps295/docs/FLIGHT_CONTROLLER.md) · [中文](ecps295/docs/FLIGHT_CONTROLLER.zh.md) | custom ArduCopter 4.7 build, serial ports, EKF3 without GPS, fences, failsafes · 定制固件、串口、无 GPS 的 EKF3、围栏、失控保护 |
-| [3D-printed mounts · 3D 打印件](ecps295/hardware/3d_print/) | 中文 | flow / ToF / camera / GPS / Pi mounts, landing legs (generators + README per part) · 各安装座和起落脚 |
+| [3D-printed mounts · 3D 打印件](ecps295/hardware/3d_print/) | 中文 + EN (`README.en.md` in each folder) | flow / ToF / camera / GPS / Pi mounts, landing legs (generators + README per part) · 各安装座和起落脚 |
 | [Firmware build · 固件编译](ecps295/firmware/) | — | `fwbuild_ecps295.sh`, `extra_hwdef.dat`, feature lists for the optical-flow builds · 编译脚本、板级定义补丁、功能清单 |
 | [Orange Pi deployment · Orange Pi 部署](ecps295/deploy/orangepi/README.md) | EN + 中文 | companion program, services, config, install and update scripts · 机载程序、服务、配置、安装脚本 |
-| [Ground console · 地面控制台](ecps295/deploy/console/README.md) | EN + 中文 | Mac console: hand-over, 3D map, waypoints, tracking, recording, two-level E-stop · 接管、地图、航点、跟踪、记录、两级急停 · [design and test report · 设计与测试报告](ecps295/deploy/console/docs/ECPS295_地面控制台设计与测试报告_20261017.md) (中文) |
-| [Desktop Gazebo machine · 台式机部署](ecps295/deploy/desktop/README.md) | 中文 | Ubuntu 24.04 + NVIDIA Gazebo setup · 台式机仿真环境 |
+| Ground console · 地面控制台: [EN](ecps295/deploy/console/README.en.md) · [中文](ecps295/deploy/console/README.md) | EN + 中文 | Mac console: hand-over, 3D map, waypoints, tracking, recording, two-level E-stop · 接管、地图、航点、跟踪、记录、两级急停 · [design and test report · 设计与测试报告](ecps295/deploy/console/docs/ECPS295_地面控制台设计与测试报告_20261017.md) (中文) |
+| Desktop Gazebo machine · 台式机部署: [EN](ecps295/deploy/desktop/README.en.md) · [中文](ecps295/deploy/desktop/README.md) | EN + 中文 | Ubuntu 24.04 + NVIDIA Gazebo setup · 台式机仿真环境 |
 | Simulation guide · 仿真指南 | [EN](ecps295/docs/SIMULATION_GUIDE.md) · [中文](ecps295/docs/SIMULATION_GUIDE.zh.md) | install the twin and Gazebo + SITL, run screens and matrices, reproduce figures · 安装、运行、复现 |
 
 <p align="center">

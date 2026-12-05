@@ -28,15 +28,15 @@ Raw run directories (`runs/`) are not in these folders. · 原始运行目录（
 
 ## How the conclusions were used on the real drone · 这些结论怎么用到了真机上
 
-Only what the reports state. All results here come from simulation; the reports do not record a real-flight verification of them.
+Only what the reports state. These results come from simulation. Later real-flight results are in [flight_tests](../../flight_tests/).
 
 - `field1119`: the rehearsal used `field_sitl.parm`, which holds the real drone's parameters from the 2026-11-18 bench day, to check the field sequence of `auto_mission.py`.
 - `abl` follow-up §13: with the rear ToF board broken, the plan was to fly the front-only configuration first; the Gazebo comparison supports this.
-- `abl` §8: a hard precondition set in the field stays: after mounting the MTF-01, do a handheld range check to 2.5 m in daylight before fitting props.
+- `abl` §8: a hard precondition set in the field stays: after mounting the MTF-01, do a handheld range check to 2.5 m in daylight before fitting props (historical; the MTF-01 was fitted 11-24).
 - `abl` §8 and follow-up §17: monitor thresholds are not yet calibrated on real logs and `companion.yaml` keeps `enabled: false`. The changes were ported to the `feat/mtf01-height` worktree (uncommitted when written); synthetic range (`synth`) is off until `RNGFND2_*` is set on the flight controller.
-- `gps_flow`, `abs_fix`, `mtf01`: they give parameter files and on-vehicle check steps; these still need to be verified on the real drone.
+- `gps_flow`, `abs_fix`, `mtf01`: they give parameter files and on-vehicle check steps; mtf01: EK3_SRC1_POSZ 2 adopted on 11-30; gps_flow: not adopted, GPS1_TYPE 0 since 12-02; abs_fix: still unverified on the drone.
 
-只写报告里明确写了的内容。这里的结果都来自仿真，报告没有记录对它们的真机飞行验证。
+只写报告里明确写了的内容。这里的结果都来自仿真；之后的真机飞行结果见 [真机飞行记录](../../flight_tests/)。
 
 - `field1119`：预演用的 `field_sitl.parm` 含 2026-11-18 台架日的真机参数，用来检查 `auto_mission.py` 的现场流程。
 - `abl` 续篇第 13 节：后向 ToF 板坏了，安排先用前向配置飞；Gazebo 对比支持这个安排。

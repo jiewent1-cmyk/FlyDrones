@@ -1,5 +1,5 @@
 #!/usr/bin/env python3
-"""Figures for the 2026-12-03 flight-log analysis (项目文档/09_台架测试/ECPS295_12-03飞行日志分析与坠机排查_20261203.md).
+"""Figures for the 2026-12-03 flight-log analysis (项目文档/09_台架测试/02_实测记录与分析/ECPS295_12-03飞行日志分析与坠机排查_20261203.md).
 
     python make_figures.py <fclogs dir> <output dir>
 

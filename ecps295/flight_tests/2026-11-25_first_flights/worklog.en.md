@@ -81,7 +81,7 @@ Data: `实测_20261125/flight_20261125_164657.csv`.
 | `FENCE_ENABLE` | 1 → 0 | The user decided to disable the fence (after the first crash) |
 | Compass calibration | `COMPASS_OFS/DIA/SCALE`, `COMPASS_ORIENT` 6 → 2 | Written automatically by the on-board calibration |
 
-The end-of-day parameter file (not read from the FC, derived from the backup plus today's writes): `09_台架测试/fc_params_20261125_推算_当日结束.parm`.
+The end-of-day parameter file (not read from the FC, derived from the backup plus today's writes): `09_台架测试/04_飞控参数备份/fc_params_20261125_推算_当日结束.parm`.
 
 ### 3.2 Pi
 
@@ -91,7 +91,7 @@ The end-of-day parameter file (not read from the FC, derived from the backup plu
 ### 3.3 Firmware: zeroing the optical flow near the ground (**compiled, not flashed, not verified on the real aircraft**)
 
 - When the downward rangefinder reads below 0.10 m, the optical flow is reported as "no translation" (flow = body rotation rate), so the EKF always receives "stationary" data on the ground.
-- ROG `~/sim/ap-fw470` branch `ecps295-flowgate` (`5a80510`); firmware `01_硬件与飞控配置/固件_定制_20261125_flowgate/` (sha256 `88ae3d95…`), 85.9 KB of flash remaining.
+- ROG `~/sim/ap-fw470` branch `ecps295-flowgate` (`5a80510`); firmware `01_硬件与飞控配置/固件/固件_定制_20261125_flowgate/` (sha256 `88ae3d95…`), 85.9 KB of flash remaining.
 - SITL regression, 3 + 3 LOITER take-off hovers: no difference from the stock version (drift 0.03–0.06 m). SITL cannot reproduce the original problem (the simulated ground flow is clean).
 - Limitation: if the rangefinder misreads below 0.10 m in flight, the optical flow is zeroed as well. The real fix is still taller landing gear (lens 8–10 cm above the ground).
 
@@ -111,8 +111,8 @@ Note: `deploy_to_pi.sh` overwrites `companion.yaml` on the Pi and rewrites the m
 
 | Task | Execution | Content |
 |-|-|-|
-| SITL hand-over test | ROG worker (Claude Opus 5.5). **Done, T1–T10 all passed three times** (report in `09_台架测试/sitl_hil_rog_20261125/`, the scripts have been merged into `feat/handover-frame` as `2d6f466`) | Hand-over altitude 0.60–0.64 m; control handed back 10–30 ms after the LOITER switch; the companion program killed → LAND after 2.1 s; no mismatch in the direction of the forward / yaw commands; arming-point frame: the aircraft armed at +4.6 m, at hand-over the MiniFly position was (0.01, −0.01) m with no spurious turn (with the feature off a breach was already declared 48 s before the hand-over); ToF failure → hover after 0.3 s, land after 2.3 s; missing ToF or camera → hand-over refused |
-| Waypoint mission tool | ROG worker (actually executed by MiniMax M3, not Claude). **Done, modified after review and re-run successfully**: `0a5695f` on `feat/course-mission`, results in `09_台架测试/course_mission_sitl_20261125/` | `course_mission.py`: plan / params / upload / preflight / start / monitor. SITL: a 1.5 m, 2.0 m square, 2 m high, 5/5 completed each with an RTL and a LAND ending; companion program failure → ground station link-loss protection → LAND; RC link loss → LAND; `FLOW_FYSCALER 220` has about 50 % more tracking error than 0 (it is a steady lag, not an oscillation). Review fixes: the battery thresholds stay at 6.6 / 6.4 V (the first draft wanted 6.1 / 5.8 V); the waypoints are anchored at the EKF origin, and preflight reports an error and start refuses when the aircraft is more than 0.5 m from the origin; the take-off order is written down |
+| SITL hand-over test | ROG worker (Claude Opus 5.5). **Done, T1–T10 all passed three times** (report in `09_台架测试/03_SITL仿真研究/sitl_hil_rog_20261125/`, the scripts have been merged into `feat/handover-frame` as `2d6f466`) | Hand-over altitude 0.60–0.64 m; control handed back 10–30 ms after the LOITER switch; the companion program killed → LAND after 2.1 s; no mismatch in the direction of the forward / yaw commands; arming-point frame: the aircraft armed at +4.6 m, at hand-over the MiniFly position was (0.01, −0.01) m with no spurious turn (with the feature off a breach was already declared 48 s before the hand-over); ToF failure → hover after 0.3 s, land after 2.3 s; missing ToF or camera → hand-over refused |
+| Waypoint mission tool | ROG worker (actually executed by MiniMax M3, not Claude). **Done, modified after review and re-run successfully**: `0a5695f` on `feat/course-mission`, results in `09_台架测试/_archive/course_mission_sitl_20261125/` | `course_mission.py`: plan / params / upload / preflight / start / monitor. SITL: a 1.5 m, 2.0 m square, 2 m high, 5/5 completed each with an RTL and a LAND ending; companion program failure → ground station link-loss protection → LAND; RC link loss → LAND; `FLOW_FYSCALER 220` has about 50 % more tracking error than 0 (it is a steady lag, not an oscillation). Review fixes: the battery thresholds stay at 6.6 / 6.4 V (the first draft wanted 6.1 / 5.8 V); the waypoints are anchored at the EKF origin, and preflight reports an error and start refuses when the aircraft is more than 0.5 m from the origin; the take-off order is written down |
 | Console GPS map page | Mac worker (Claude Opus 5.5). **Done and installed** to `/Applications` (`8b209d9` on `feat/console-gps`; during the review a bug where the mission confirmation message was sent to the wrong object was fixed; the old version is backed up in `~/Library/Caches/ECPSConsole/backup_20261125/`). Not verified on the real FC | Leaflet map (OSM / satellite, a metric grid when offline); GPS position with an accuracy circle, FC optical flow position, home point, track, and the missions in the FC (read-only); replay tool `gps_replay.py` |
 
 ## 4. State of the aircraft now
@@ -188,8 +188,8 @@ Note: `deploy_to_pi.sh` overwrites `companion.yaml` on the Pi and rewrites the m
 |-|-|
 | [preflight_checklist.en.md](preflight_checklist.en.md) | The checklist and all results from 11-24 and 11-25 |
 | `../2026-11-25_first_flights/data/` | Today's raw data (height raise, GPS, compass, optical flow scale, the two flights) |
-| `09_台架测试/fc_params_20261125_推算_当日结束.parm` | The parameters at the end of the day (derived) |
-| `09_台架测试/flight_watch.py`, `flow_scale.py`, `sensor_log.py` and others | Field scripts |
-| `01_硬件与飞控配置/固件_定制_20261125_flowgate/` | The near-ground optical flow zeroing firmware and the patch |
-| `09_台架测试/course_mission_logs_20261126/` | SITL report for the log function and the refusal away from the origin, and the mission file in the standard format |
+| `09_台架测试/04_飞控参数备份/fc_params_20261125_推算_当日结束.parm` | The parameters at the end of the day (derived) |
+| `09_台架测试/05_现场工具/flight_watch.py`, `flow_scale.py`, `sensor_log.py` and others | Field scripts |
+| `01_硬件与飞控配置/固件/固件_定制_20261125_flowgate/` | The near-ground optical flow zeroing firmware and the patch |
+| `09_台架测试/_archive/course_mission_logs_20261126/` | SITL report for the log function and the refusal away from the origin, and the mission file in the standard format |
 | `../2026-11-26_gps_static/` | GPS anchor assumption check |

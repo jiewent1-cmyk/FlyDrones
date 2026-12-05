@@ -2,7 +2,9 @@
 
 # ecps295 系统架构
 
-> 分支 `ecps295-sim` · 状态截至 2026-10-15 · 硬件于 2026-10-14 定型 ·
+> **后续更新（2026-12-04）**：下文设计大部分写于 10-15。之后：MTF-01 取代 3901-L0X；实机用飞控自己的测距定高（`EK3_SRC1_POSZ 2`、`VISO_TYPE 0`，不用路线 B）；`GPS1_TYPE 0`；摄像头为 ELP OV7725；12-03 大脑首次实飞（见 [flight_tests](../flight_tests/README.md)）。
+
+> 分支 `ecps295-sim` · 状态截至 2026-12-04 · 硬件于 2026-10-14 定型 ·
 > 与实验记录 [`../README.md`](../README.md) 和 [`../reports/`](../reports/README.md) 中的报告配套阅读。
 > 上游 FlyDrones 架构（通用的 `Brain` / `Retina` / `MotorDecoder` / `SafetyGovernor` 流水线）见
 > [upstream `docs/ARCHITECTURE.md`](https://github.com/SpikeCalls/FlyDrones/blob/main/docs/ARCHITECTURE.md)；本文介绍 ECPS 295 项目在其之上构建的内容。
@@ -16,7 +18,7 @@
 |---|---|
 | ✅ 仿真 | 已在本分支实现，并在快速孪生和 Gazebo + ArduPilot SITL 中验证 |
 | 🟡 待推送 | 已在实验机器上实现并验证，尚未进入本分支（N3 第 2 轮） |
-| ⬜ 计划中 | 面向实机的设计；尚未实现（Orange Pi 上的机载程序运行时、ToF 驱动） |
+| ⬜ 计划中 | 计划中，或尚未在实机上验证 |
 
 ## 目录
 
@@ -47,7 +49,7 @@ flowchart TB
     direction LR
     CAM["USB camera<br/>120° fisheye, 12° nose-down"]
     TOF8["2 × VL53L7CX 8×8 ToF<br/>front + rear, 60°×60°"]
-    FLOW["Matek 3901-L0X<br/>PMW3901 flow + VL53L0X down-ToF"]
+    FLOW["MicoAir MTF-01<br/>flow + rangefinder"]
     IMU["FC IMU · baro · compass"]
   end
 
@@ -78,7 +80,7 @@ flowchart TB
 
   subgraph FC["Flight-control layer — ArduCopter 4.7 on Matek F405-WMO"]
     direction LR
-    EKF["EKF3<br/>flow + ToF + ExtNav z + IMU"]
+    EKF["EKF3<br/>flow + rangefinder + IMU<br/>(ExtNav z: simulation only)"]
     GUID["GUIDED velocity controller"]
     ATT["attitude / rate loops → motor mixer"]
     FS["failsafes<br/>RC · companion (GCS) · EKF · GUIDED timeout"]
@@ -94,7 +96,7 @@ flowchart TB
   D1 --> PIL --> SH --> GOV
   MAP --> SH
   GOV -->|"MAVLink: body-frame velocity, 20 Hz"| GUID
-  VEN -->|"MAVLink: route-B height above floor"| EKF
+  VEN -->|"MAVLink: route-B height above floor (simulation only)"| EKF
   FLOW --> EKF
   IMU --> EKF
   EKF --> GUID --> ATT
@@ -103,12 +105,12 @@ flowchart TB
 
 | 层 | 运行位置 | 关键代码 | 职责 | 状态 |
 |---|---|---|---|---|
-| 感知输入 | 传感器 | — | 相机帧、2 × 64 个测距分区、下视光流 + 距离、IMU / 气压计 / 罗盘 | 仿真 ✅ · 实机 ⬜ |
+| 感知输入 | 传感器 | — | 相机帧、2 × 64 个测距分区、下视光流 + 距离、IMU / 气压计 / 罗盘 | 仿真 ✅ · 12-03 已飞 |
 | 感知处理 | Orange Pi | [`ecps_retina.py`](../ecps_retina.py)、[`ecps_ventral.py`](../ecps_ventral.py)、`ecps_map.py` | 把原始传感数据转成类果蝇的视觉特征、腹侧线索和局部地图 | ✅ 仿真 |
 | 模型 | Orange Pi | [`my_minifly.py`](../my_minifly.py)、上游 `flydrones.brain` | 脉冲连接组；唯一根据所见内容做“决定”的地方 | ✅ 仿真 |
 | 决策 | Orange Pi | [`ecps_decoder.py`](../ecps_decoder.py) | 把下行神经元发放率读成飞行指令；逃避状态机 | ✅ 仿真 |
 | 安全 | Orange Pi | 上游 `flydrones.safety`、[`ecps_pilot.py`](../ecps_pilot.py)、[`ecps_struct.py`](../ecps_struct.py) | 无论大脑想做什么，都保证指令在物理上安全 | ✅ 仿真 |
-| 飞行控制 | F405-WMO | ArduCopter 4.7 + [`sitl/`](../sitl/) 参数 | 状态估计、增稳、最后一道失控保护 | ✅ SITL · 实机 ⬜ |
+| 飞行控制 | F405-WMO | ArduCopter 4.7 + [`sitl/`](../sitl/) 参数 | 状态估计、增稳、最后一道失控保护 | ✅ SITL · 12-03 已飞 |
 
 ---
 
@@ -145,7 +147,7 @@ flowchart TD
   TOF --> SH
   TEL --> HGT
   GATE -->|"SET_POSITION_TARGET_LOCAL_NED<br/>body velocity + yaw rate, 20 Hz"| FC
-  HGT -->|"sent from telemetry, every tick"| FC
+  HGT -->|"sent from telemetry, every tick<br/>(ignored by the real FC: VISO_TYPE 0)"| FC
 ```
 
 *一个 20 Hz 控制周期的执行顺序，附传感器和输出频率。来源：`ecps_pilot.py`（`EcpsPilot.tick`）、
@@ -302,7 +304,7 @@ flowchart LR
     CAM["USB camera"]
     F8["VL53L7CX front<br/>64 zones"]
     R8["VL53L7CX rear<br/>64 zones"]
-    DT["3901-L0X down-ToF<br/>(via FC telemetry)"]
+    DT["MTF-01 range<br/>(via FC telemetry)"]
     BARO["baro (via FC)"]
   end
   subgraph OPI["Orange Pi Zero 3W"]
@@ -326,7 +328,7 @@ flowchart LR
   RET --> BR --> DE --> SH --> SG
   MAP --> SL --> SH
   SG -->|velocity| FCN
-  VC -->|route-B height| FCN
+  VC -->|"route-B height (simulation only)"| FCN
 ```
 
 地图建立在光流 EKF 坐标系中，因此 EKF 漂移会让地图移动，与实机上的情况完全一样；漂移是主要的残余风险（lowbox_s32 中最近距离 0.5 cm，当时 EKF 已漂移 0.82 m）。
@@ -355,14 +357,14 @@ flowchart TB
 | L2 | 指令越界、大脑周期结果的时效超过 `brain_timeout` | 限幅 / 淡出 / 悬停 / 降落 | `SafetyGovernor.filter` | 上游测试；限斜率符号修复 `8b8eef9` |
 | L3 | `stale_s` 内无相机帧、0.5 s 内无路线 B 高度 | 悬停；`land_after_s` / 3 s 后降落 | `EcpsPilot.tick` | S8 E3 故障注入，10/10 安全降落 |
 | L4 | 任一测距分区比 v·uᵢ ≤ α(dᵢ − d_safe) 允许的更近 | 投影水平速度；dᵢ < d_safe 时推离；停滞 1 s 后转向 | `ecps_struct.RangeShield` | 报告 7：矮箱 0/50（Gazebo，锥形 ToF） |
-| L5 | 机载程序心跳丢失 2 s（SITL `companion_fs.parm`）或 5 s（实机飞控，`fc_flight.parm`）；GUIDED 指令静默超过 `GUID_TIMEOUT`；RC 丢失 | 降落 / 停止 | ArduCopter | SITL `companion_fs.parm`；实机 ⬜ |
+| L5 | 机载程序心跳丢失 2 s（SITL `companion_fs.parm`）或 5 s（实机飞控，`fc_flight.parm`）；GUIDED 指令静默超过 `GUID_TIMEOUT`；RC 丢失 | 降落 / 停止 | ArduCopter | SITL `companion_fs.parm`；实机地面测试：待确认 |
 
 下图是传感器故障时机载程序一侧的处理。只有在机载程序掌握控制权时，它的 LAND 才会发出；否则由飞手操控。
 
 ```mermaid
 flowchart LR
   CAM["camera: no new frame"] --> CW["EcpsPilot camera watchdog<br/>older than 0.3 s: hover<br/>older than 3 s: LAND"]
-  TOF["VL53L7CX frame older than 0.3 s<br/>or fewer than 8 valid zones"] --> TG["RealDrone sensor guard<br/>hover, LAND after 2 s"]
+  TOF["VL53L7CX frame older than 0.3 s<br/>(valid-zone count check off since 12-02)"] --> TG["RealDrone sensor guard<br/>hover, LAND after 2 s"]
   POSE["LOCAL_POSITION_NED or ATTITUDE<br/>older than 0.5 s or invalid"] --> TG
   RNG["RANGEFINDER older than 0.5 s"] --> FB["route-B height from<br/>baro minus floor baseline"]
   FB -->|"baro also stale"| NOH["no route-B height sent"]
@@ -420,6 +422,8 @@ v · uᵢ ≤ α (dᵢ − d_safe)        d_safe = 0.25 m, α = 1 s⁻¹
 
 ## 6. 无 GPS 的导航与状态估计（路线 B）
 
+> 实机 11-30 起不用路线 B（`EK3_SRC1_POSZ 2`、`VISO_TYPE 0`、MTF-01）；本节为仿真配置。
+
 ```mermaid
 flowchart LR
   subgraph FCside["Flight controller"]
@@ -449,7 +453,7 @@ flowchart LR
 
 ## 7. 硬件架构与接线
 
-课程机架：2S 四旋翼，Matek F405-WMO 飞控，加装部件后全重估计 300–350 g。**只有 3901-L0X 是加装到飞控上的**；其他新部件都挂在 Orange Pi 上。
+课程机架：2S 四旋翼，Matek F405-WMO 飞控，加装部件后全重估计 300–350 g。**飞控上只加装 MTF-01**（取代 3901-L0X）；其他新部件都挂在 Orange Pi 上。
 
 ```mermaid
 flowchart LR
@@ -459,7 +463,7 @@ flowchart LR
     direction TB
     U2["UART2 / SERIAL6<br/>CRSF RCIN"]
     U3["UART3 / SERIAL2<br/>MAVLink2"]
-    U4["UART4 / SERIAL4<br/>MSP, 115200"]
+    U4["UART4 / SERIAL4<br/>MAVLink (SERIAL4_PROTOCOL 1)"]
     U5["UART5 / SERIAL3<br/>MAVLink2, 57600"]
     I2CF["I²C"]
     PWM["S5–S8 motor outputs"]
@@ -469,7 +473,7 @@ flowchart LR
 
   subgraph OPI["Orange Pi Zero 3W (A733, 2 × A76, 6 GB)"]
     direction TB
-    GP["GPIO UART2, /dev/ttyS2<br/>pin 11 TX, pin 13 RX, pin 6 GND"]
+    GP["GPIO UART2, /dev/ttyS2<br/>pin 11 TX, pin 13 RX, pin 6 GND (+ pin 14 GND)"]
     TWI0["I²C TWI0<br/>pins 3 / 5"]
     TWI1["I²C TWI1<br/>pins 38 / 40"]
     USBC["USB-C ① (host / OTG)"]
@@ -477,19 +481,19 @@ flowchart LR
     P33["3.3 V out"]
   end
 
-  FLOWS["Matek 3901-L0X<br/>flow + down-ToF"]
-  GPS["HGLRC M100 Pro<br/>compass only (GPS UART removed)"]
+  FLOWS["MicoAir MTF-01<br/>flow + rangefinder"]
+  GPS["HGLRC M100 Pro<br/>GPS (disabled in FC) + compass"]
   RX["Happymodel EP2<br/>ELRS receiver"]
   ESP["XIAO ESP32-C3<br/>DroneBridge telemetry"]
   ESC["4 × SoloGood 20A<br/>BLHeli_S ESC → motors"]
   TF["VL53L7CX front<br/>Pololu #3418, 0x29"]
   TR["VL53L7CX rear<br/>Pololu #3418, 0x29"]
-  UCAM["USB camera<br/>ELP OV7725 120° or Waveshare OV9281"]
+  UCAM["USB camera<br/>ELP OV7725"]
   GCS["Laptop GCS<br/>Mission Planner (Wi-Fi UDP)"]
 
   BAT --> FCB
-  U4 <-->|"MSP: flow + range"| FLOWS
-  V45 -->|power| FLOWS
+  U4 <-->|"MAVLink: flow + range"| FLOWS
+  V45 -->|"power (pad to be confirmed)"| FLOWS
   I2CF <-->|compass| GPS
   U2 <-->|CRSF| RX
   U5 <-->|MAVLink2| ESP
@@ -508,17 +512,17 @@ flowchart LR
 
 | 链路 | 物理连接 | 协议 / 速率 | 传输内容 | 状态 |
 |---|---|---|---|---|
-| Orange Pi ↔ 飞控 | Pi UART2（`/dev/ttyS2`：pin 11 TX → 飞控 RX3，pin 13 RX ← 飞控 TX3，pin 6 GND；不要用 pins 8/10 = U-Boot 控制台）↔ 飞控 UART3（SERIAL2），3 线 | MAVLink2；课程设定 460800 波特，**建议 115200**（UART3 没有 DMA） | 见 §8.2 | 按课程要求接线 ⬜ |
-| 3901-L0X → 飞控 | UART4（SERIAL4），替换 GPS 串口 | MSP，115200（`SERIAL4_PROTOCOL 32`、`FLOW_TYPE 7`、`RNGFND1_TYPE 32`） | 光流、下视距离（最大 1.2 m） | ⬜ 需要带 MSP 光流/测距和 `EK3_FEATURE_OPTFLOW_FUSION` 的定制固件 |
-| VL53L7CX 前 → Orange Pi | I²C TWI0，独立总线，地址 0x29 | ST ULD 驱动，启动时上传 ≈ 84 KB 固件；8×8 分区，15 Hz 级别 | 每帧 64 个距离 | ⬜ 先做台架测试 |
-| VL53L7CX 后 → Orange Pi | I²C TWI1，独立总线，地址 0x29 | 同上 | 每帧 64 个距离 | ⬜ 引脚电平待确认 |
-| USB 相机 → Orange Pi | USB-C ① | UVC，640×480 MJPEG，最高 60 fps（ELP；`companion.yaml` 请求 30 fps）或 640×480 @ 120 fps 黑白（OV9281） | 图像帧，降采样为 192×144 灰度图供视网膜使用 | ⬜ A/B 台架对比 |
+| Orange Pi ↔ 飞控 | Pi UART2（`/dev/ttyS2`：pin 11 TX → 飞控 RX3，pin 13 RX ← 飞控 TX3，pin 6 GND，第二根地线 pin 14；不要用 pins 8/10 = U-Boot 控制台）↔ 飞控 UART3（SERIAL2） | MAVLink2；课程设定 460800 波特，**建议 115200**（UART3 没有 DMA） | 见 §8.2 | 12-03 已飞 |
+| MTF-01 → 飞控 | UART4（SERIAL4） | MAVLink（`SERIAL4_PROTOCOL 1`、`FLOW_TYPE 5`、`RNGFND1_TYPE 10`） | 光流、下视距离 | 12-03 已飞 |
+| VL53L7CX 前 → Orange Pi | I²C TWI0，独立总线，地址 0x29 | ST ULD 驱动，启动时上传 ≈ 84 KB 固件；8×8 分区，15 Hz 级别 | 每帧 64 个距离 | 12-03 已飞 |
+| VL53L7CX 后 → Orange Pi | I²C TWI1，独立总线，地址 0x29 | 同上 | 每帧 64 个距离 | 12-03 已飞 |
+| USB 相机 → Orange Pi | USB-C ① | UVC，640×480，30 fps（ELP OV7725） | 图像帧，降采样为 192×144 灰度图供视网膜使用 | 12-03 已飞 |
 | ELRS → 飞控 | UART2（SERIAL6） | CRSF | 飞手 RC、模式开关、急停 | 课程配置 |
 | 数传 → GCS | UART5（SERIAL3）→ ESP32-C3 | MAVLink2 57600，Wi-Fi UDP | 监控、参数 | 课程配置 |
-| 罗盘 → 飞控 | I²C | — | 航向（`COMPASS_DEC 0.197` 固定值，无 GPS） | 课程配置 |
-| 供电 | Vx 5 V → Orange Pi；Orange Pi USB → 相机；Orange Pi 3.3 V → ToF | — | — | ⬜ 检查 3.3 V 电流 |
+| 罗盘 → 飞控 | I²C | — | 航向（`COMPASS_DEC 0.197` 固定值，无 GPS）；实机飞控不用于 EKF 偏航（`EK3_SRC1_YAW 0`） | 课程配置 |
+| 供电 | Vx 5 V → Orange Pi；Orange Pi USB → 相机；Orange Pi 3.3 V → ToF | — | — | 12-03 已飞 |
 
-安装件（3D 打印，位于课程文件夹 `项目文档/01_硬件与飞控配置/`）：底板下方的 3901-L0X 底座、顶板上的 Orange Pi 罩 + 电池平台、GPS 支柱，以及避开桨盘的前、后 VL53L7CX 支架。
+安装件（3D 打印；生成脚本见 [`../hardware/3d_print/`](../hardware/3d_print/)）：底板下方的 MTF-01 底座（实装版本待确认）、顶板上的 Orange Pi 罩 + 电池平台、GPS 支柱，以及避开桨盘的前、后 VL53L7CX 支架。
 
 ---
 
@@ -526,7 +530,7 @@ flowchart LR
 
 ## 8. 机载软件部署：Orange Pi 与飞控
 
-🟡 **已部署到 Pi，传感器尚未接线**（2026-10-15/16，[`deploy/orangepi/`](../deploy/orangepi/)）。仿真时，同一套 Python 代码运行在笔记本/服务器上，通过 UDP 与 ArduPilot SITL 通信；在实机上，它原样运行在 Orange Pi 上，只有无人机后端不同（`companion/real_drone.py`：相机、ToF 和 MAVLink 数据源）。已在 Pi 上测试：SIL 等价性 16/16、SITL 接管 / 失控保护，以及 Gazebo 处理器在环（ROG 上跑 Gazebo + SITL，Pi 上跑机载程序，`pil_rog.py` / `companion/pil_link.py`）。哪些部分在 Pi 上运行及其原因：见部署报告 §10。
+✅ **已部署并实飞**（2026-10-15/16 部署，[`deploy/orangepi/`](../deploy/orangepi/)；2026-12-03 首次 MiniFly 实飞，见 [flight_tests](../flight_tests/README.md)）。仿真时，同一套 Python 代码运行在笔记本/服务器上，通过 UDP 与 ArduPilot SITL 通信；在实机上，它原样运行在 Orange Pi 上，只有无人机后端不同（`companion/real_drone.py`：相机、ToF 和 MAVLink 数据源）。已在 Pi 上测试：SIL 等价性 16/16、SITL 接管 / 失控保护，以及 Gazebo 处理器在环（ROG 上跑 Gazebo + SITL，Pi 上跑机载程序，`pil_rog.py` / `companion/pil_link.py`）。哪些部分在 Pi 上运行及其原因：见部署报告 §10。
 
 ```mermaid
 flowchart TB
@@ -556,8 +560,8 @@ flowchart TB
   subgraph FC["Matek F405-WMO — ArduCopter 4.7.0 (ChibiOS)"]
     direction TB
     MAVFC["MAVLink endpoints<br/>SERIAL2 (companion), SERIAL3 (telemetry)"]
-    MSP["MSP driver<br/>flow + rangefinder"]
-    EKF3["EKF3<br/>flow + down-ToF + ExtNav z + IMU + baro + compass"]
+    MSP["MAVLink flow + rangefinder<br/>(MTF-01, SERIAL4)"]
+    EKF3["EKF3<br/>flow + rangefinder height + IMU + baro<br/>(yaw: gyro only)"]
     GD["GUIDED mode<br/>velocity targets"]
     PC["position / velocity controller"]
     AC["attitude + rate controllers → mixer → ESC outputs"]
@@ -565,7 +569,7 @@ flowchart TB
     LOGF["DataFlash log on SD"]
     MSP --> EKF3
     MAVFC --> GD --> PC --> AC
-    MAVFC -->|VISION_POSITION_ESTIMATE| EKF3
+    MAVFC -->|"VISION_POSITION_ESTIMATE<br/>(ignored by the real FC)"| EKF3
     EKF3 --> PC
     FSF -.-> AC
     AC -.-> LOGF
@@ -580,7 +584,7 @@ flowchart TB
 |---|---|---|
 | 视觉、连接组、解码器 | ✅ | — |
 | 障碍物测距、局部地图、RangeShield | ✅ | — |
-| 路线 B 高度（离地高度） | 计算并发送 | 作为 ExtNav z 融合 |
+| 路线 B 高度（离地高度） | 计算并发送 | 仿真：作为 ExtNav z 融合；实机飞控：忽略 |
 | 水平速度 / 位置估计 | 使用（围栏转向、地图坐标系） | ✅ 基于光流的 EKF3 |
 | 速度 → 姿态 → 电机 | — | ✅ |
 | 起飞、降落 | 发出请求（模式、解锁、降落指令） | ✅ 执行 |
@@ -595,7 +599,7 @@ flowchart TB
 |---|---|---|---|
 | Pi → 飞控 | `HEARTBEAT` | 1 Hz | 存活信号；飞控把 sysid 254 当作 GCS（`MAV_GCS_SYSID 254`、`FS_GCS_ENABLE 5`，超时在 SITL 中为 2 s、在 `fc_flight.parm` 中为 5 s → 降落） |
 | Pi → 飞控 | `SET_POSITION_TARGET_LOCAL_NED`，`MAV_FRAME_BODY_OFFSET_NED`，速度 + 偏航角速度掩码 | 20 Hz | 来自安全层的安全指令 |
-| Pi → 飞控 | `VISION_POSITION_ESTIMATE`（z = −离地高度） | 20 Hz | 路线 B（`VISO_DELAY_MS` 在 SITL 中为 50、在 `fc_flight.parm` 中为 40；`VISO_POS_M_NSE 0.1`） |
+| Pi → 飞控 | `VISION_POSITION_ESTIMATE`（z = −离地高度） | 20 Hz | 路线 B（`VISO_DELAY_MS` 在 SITL 中为 50、在 `fc_flight.parm` 中为 40；`VISO_POS_M_NSE 0.1`）；Pi 照常发送，实机飞控忽略（`VISO_TYPE 0`） |
 | Pi → 飞控 | `COMMAND_LONG` | 按需 | 切换模式、解锁、降落、`SET_MESSAGE_INTERVAL` 数据流请求 |
 | Pi → 飞控 | `SET_GPS_GLOBAL_ORIGIN` | 一次 | 无 GPS 时设定 EKF 原点 |
 | 飞控 → Pi | `LOCAL_POSITION_NED`、`ATTITUDE`、`SCALED_PRESSURE` | 20 Hz（按请求） | 用于围栏转向、地图坐标系、VentralCue 的位姿 |
@@ -610,16 +614,16 @@ flowchart TB
 
 | 功能 | 仿真 | 实机 |
 |---|---|---|
-| 相机 | Gazebo 鱼眼 → `gazebo/cam_bridge.py` → `/dev/shm` | 经 V4L2 的 UVC 相机（`companion/camera.py`） 🟡 台架 |
-| 前 / 后 8×8 ToF | `MavlinkTwin.zones()` 根据 `SIM_STATE` + 世界布局做射线投射 ✅ | TWI0 / TWI1 上的 VL53L7CX ULD 驱动（`companion/tof_vl53l7cx.py`） 🟡 已编写完成，传感器未接线 |
-| 下视 ToF + 光流 | Gazebo 测距传感器 → 打过补丁的 SITL JSON 后端；SITL 光流 | 经 MSP 的 3901-L0X |
-| ArduPilot | SITL Copter-4.7.0 + `sitl/ardupilot_sitl.patch`，与 Gazebo 锁步 | F405-WMO，相同版本、相同参数 |
+| 相机 | Gazebo 鱼眼 → `gazebo/cam_bridge.py` → `/dev/shm` | 经 V4L2 的 UVC 相机（`companion/camera.py`） ✅ |
+| 前 / 后 8×8 ToF | `MavlinkTwin.zones()` 根据 `SIM_STATE` + 世界布局做射线投射 ✅ | TWI0 / TWI1 上的 VL53L7CX ULD 驱动（`companion/tof_vl53l7cx.py`） ✅ |
+| 下视 ToF + 光流 | Gazebo 测距传感器 → 打过补丁的 SITL JSON 后端；SITL 光流 | 经 MAVLink 的 MTF-01 |
+| ArduPilot | SITL Copter-4.7.0 + `sitl/ardupilot_sitl.patch`，与 Gazebo 锁步 | F405-WMO，同一版本系列，实机参数见 [`fc_flight.parm`](../deploy/orangepi/config/fc_flight.parm) |
 | MAVLink 链路 | 到 SITL 的 UDP | 经 mavlink-router 的 UART3 |
 | 计算 | ROG / 台式机 / 服务器 / Mac mini / Jetson | Orange Pi A733，A76 核心：每个 50 ms 周期 p50 22 ms ✅ |
 
 ### 8.4 地面控制台（Mac）
 
-🟡 **已通过局域网在 Pi 上做过 SITL 测试，未实飞**（2026-10-17/18，[`deploy/console/`](../deploy/console/)，报告在
+✅ **已用于实飞**（见 [flight_tests](../flight_tests/README.md)；2026-10-17/18 曾通过局域网在 Pi 上做 SITL 测试，[`deploy/console/`](../deploy/console/)，报告在
 [`deploy/console/docs/`](../deploy/console/docs/)，中文）。`ECPS Console.app`（Swift 外壳 + Web UI，中文 / 英文）显示大脑（脑叶、脉冲栅格图、下行神经元）、带实时 ToF 射线和安全层限幅的局部 3D 地图、相机画面以及飞行状态。它通过 ECL1（UDP 14700，`companion/console_link.py`；未设置 `console.port` 时关闭）与机载程序通信，并经 mavlink-router 与飞控通信（sysid 250，§8.2）。
 
 - **控制权**：飞手用 RC 起飞；接管之后由控制台引导大脑：保持、巡逻、前往地图上的点（经 `ecps_pilot.py` 的航点层）、返回原点、键盘手动、降落。引导指令在安全 governor *之前*替换大脑的原始指令，因此 governor、看门狗、围栏转向和 RangeShield 仍然生效。控制台从不解锁或起飞。
@@ -655,7 +659,7 @@ stateDiagram-v2
     Sticks --> Hold : manual off, link lost
   }
   Ground --> Pilot : pilot arms and takes off
-  Pilot --> InControl : GUIDED, armed, 0.3 m up, sensors fresh
+  Pilot --> InControl : GUIDED, armed, 0.6 m up, sensors fresh
   InControl --> Pilot : mode switch, or FC heartbeat older than 2 s
   InControl --> Land : console land, watchdog, end of RTL
   Land --> Ground : FC disarms
@@ -731,7 +735,7 @@ flowchart LR
     G2["paired acceptance vs reference<br/>McNemar / bootstrap"]
   end
 
-  subgraph HW["Real drone (planned)"]
+  subgraph HW["Real drone"]
     H1["bench: ToF, camera, Pi timing"]
     H2["R0–R6 cage stages<br/>hover → shield → route B → faults → walls → patrol"]
   end
@@ -846,11 +850,17 @@ flowchart LR
 
 ## 12. 未决事项
 
-- **Orange Pi 上的机载程序运行时**（🟡 10-15 已部署）：还需用真实相机和两个 VL53L7CX 做台架测试；在没有相机 / 飞控时，`ecps-companion.service` 必须能在收到 SIGTERM 后干净退出。
-- **地面控制台**（🟡 仅在 Pi 上做过 SITL）：拆桨后与真实飞控做台架测试（数据流频率、经笼子 Wi-Fi 的紧急停止延迟；Pi 的 AIC8800 Wi-Fi 在上行超过 ≈ 40 kB/s 时会卡顿，因此控制台会自动降低带宽）。
-- **路线 B 延迟**：在实机飞控上确认 `VISO_DELAY_MS`（Pi 上的 SITL：≈ 24 ms + 20 Hz RANGEFINDER 下的 UART）。
+实飞中发现的问题（见 [flight_tests](../flight_tests/README.md)）：
+
+- **后退反射**跟随高度，而不是障碍物。
+- 大脑的**油门**输出恒为爬升。
+- **扫视**几乎总是向右。
+- **网**：感知不到笼网。
+- **ToF 量程**在室外很短。
+- **电机 M1**：信号线接触修复尚未飞行验证。
+
+其他：
+
 - **定时降落**：飞行定时器到时后原地降落；要先检查下方有什么（一次 PIL 运行降落在了箱子边缘上）。
-- **ToF 台架测试**：网和黑色箱子的探测、箱顶位于传感器下方 1–15 cm 时的读数、可能看到螺旋桨的边缘分区、3.3 V 电流预算。
-- **固件**：带 MSP 光流 / 测距仪和光流融合的定制 ArduCopter 4.7.0 构建必须能装进 F405 的 1 MB flash。
-- **实机失控保护参数**：以机载程序作为 GCS 的 `FS_GCS_ENABLE 5` 只在 SITL 中验证过；课程默认值为 0。
+- **实机失控保护地面测试**（以机载程序作为 GCS 的 `FS_GCS_ENABLE 5`）：状态待确认。
 - **快速孪生 v3**（在按仿真节拍运行的 Gazebo 上重新拟合运动模型）正在评估中；相关选项默认关闭。

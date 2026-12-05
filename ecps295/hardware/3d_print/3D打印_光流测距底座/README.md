@@ -1,5 +1,10 @@
+> 中文原文 · [English version](README.en.md)
+
 # Matek 3901-L0X 下视光流/测距保护底座（MOD-L HD Cargo）
 
+
+> STL/3MF/PNG 生成文件未纳入仓库；请按本页说明运行生成脚本。
+> 已停用（11-24）：下视传感器换成 MTF-01，见 [MTF-01 底座](../3D打印_MTF01底座/)。
 | 文件 | 说明 |
 |---|---|
 | `3901L0X_mount.stl` | 可以直接切片打印 |

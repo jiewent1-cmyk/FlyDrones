@@ -1,0 +1,4 @@
+0.6 armed=False mode=STABILIZE
+173.7 ST got MISSION_REQUEST; use MISSION_REQUEST_INT!
+348.8 armed=True mode=STABILIZE
+358.2 ST EKF3 IMU0 yaw aligned to GPS velocity

@@ -1,5 +1,7 @@
 # 项目进度 — 2026-10-14（23:30 PDT）
 
+> 后续更新（2026-12-04）：本页是 10-14 快照。之后：Orange Pi 部署（10-15）、地面控制台（10-17）、整机台架（11-18）、换装 MTF-01 + GPS（11-24）、首飞（11-25）、MiniFly 首次实飞（12-03）。见[真机飞行记录](../flight_tests/)。G 日期为 10-14 计划。
+
 > `ecps295-sim` 分支上仿真与 RL 工作在全部实验机器上的进度快照。
 > English: [00_status.en.md](00_status.en.md) · 报告索引：[README.md](README.md)
 
@@ -51,10 +53,10 @@
 
 | 部件 | 接到 | 作用 |
 |---|---|---|
-| Matek 3901-L0X（光流 + 下视 ToF） | 飞控 UART4（GPS 只保留 I²C 罗盘） | 无 GPS 时 EKF 的速度和高度来源 |
+| MicoAir MTF-01（光流 + 测距） | 飞控 SERIAL4（MAVLink） | 无 GPS 时 EKF 的速度和测距定高来源 |
 | Orange Pi Zero 3W | 飞控 UART3（MAVLink2），Vx 供电 | 大脑、局部 3D 地图、安全层 |
 | 前后各一块 VL53L7CX 8×8 ToF（60° × 60°） | Orange Pi I²C TWI0 / TWI1，3.3 V | 避障测距 → 地图 → 安全层；前板读数同时进大脑的 LCn |
-| USB 摄像头：ELP OV7725 120° 或 Waveshare OV9281（全局快门） | Orange Pi USB-C | 大脑的视觉输入；台架对比后二选一 |
+| USB 摄像头：ELP OV7725（640×480，30 fps） | Orange Pi USB-C | 大脑的视觉输入 |
 | 3D 打印件（光流底座、Pi 罩 + 电池平台、GPS 支架） | 机架 | 整机估计 300–350 g |
 
 上飞前要先做两块 VL53L7CX 的台架：笼网和黑箱检出率、箱顶比传感器低 1–15 cm 时的读数、60° 视场边缘的区会不会扫到桨、

@@ -19,7 +19,7 @@
 | GPS | 识别正常，室内 fix 1、0 颗星 |
 | MTF-01 光流 / 测距 | 健康，测距 0.05 m，光流质量 50 |
 | SD 卡 | 可读，9 个日志（11-25 的摔机日志应仍在） |
-| 参数 | 1145 项全部读出，与 `09_台架测试/fc_params_20261125_推算_当日结束.parm` 相比关键配置不变；不同的只有气压基准、罗盘 / 陀螺校准值和统计计数。存档 `09_台架测试/fc_params_20261130_Pi烧毁后_USB读取.csv` |
+| 参数 | 1145 项全部读出，与 `09_台架测试/04_飞控参数备份/fc_params_20261125_推算_当日结束.parm` 相比关键配置不变；不同的只有气压基准、罗盘 / 陀螺校准值和统计计数。存档 `09_台架测试/04_飞控参数备份/fc_params_20261130_Pi烧毁后_USB读取.csv` |
 | PreArm | `VisOdom: not healthy`（Pi 没了，没有高度回送，换 Pi 前无法解锁）；`Battery below minimum`（未接电池，正常）；`RC not found`（USB 供电时接收机可能不上电，接电池后再判断） |
 
 结论：飞控本身看不出损坏。
@@ -102,7 +102,7 @@
 
 ## 11. 机载程序部署到 Pi（用户同意，11-30）
 
-- 备份：Pi `/root/opt_ecps295_20261130.tgz`，Mac `09_台架测试/pi_backup_20261130/opt_ecps295_20261130.tgz`（667 MB，不含 logs、venv）；另存 `config/companion.yaml.bak_20261130_pre_deploy`。
+- 备份：Pi `/root/opt_ecps295_20261130.tgz`，Mac `09_台架测试/05_现场工具/pi_backup_20261130/opt_ecps295_20261130.tgz`（667 MB，不含 logs、venv）；另存 `config/companion.yaml.bak_20261130_pre_deploy`。
 - 先查 Pi 上 15 个不同的文件：都是旧版本的写法，没有仓库里缺的现场补丁。
 - **Pi 上 `companion.yaml` 的 ToF 方向标定（11-24 现场）此前只在 Pi 上**：已写回仓库（`1aa5e52`，前 `flip_lr`、`transpose` 为 true，后 `flip_ud`、`transpose` 为 true），部署后与 Pi 原值一致。
 - 没有用 `deploy_to_pi.sh`（它会删整个代码树并运行 `install_pi.sh`，可能改转发地址、防火墙）；只把有差异和新增的文件复制过去（companion、scripts、`ecps295/`、`src/` 的 `.py` 和模型 yaml），`console.key`、systemd、mavlink-router 配置不动。
@@ -123,8 +123,8 @@
 
 ## 13. 刷近地光流置零固件（用户同意，11-30 晚）
 
-- 刷前通过 USB 完整备份参数：`09_台架测试/fc_params_20261130_刷flowgate前.csv`（1135 项；比上午少的 10 项是关掉 VISO 后不再显示的 `VISO_*`）。
-- 固件：`01_硬件与飞控配置/固件_定制_20261125_flowgate/ECPS295_arducopter_4.7.0_MatekF405-TE_mtf01_flowgate_20261125.apj`（sha256 `88ae3d95…`，与 11-25 一致）。用 ROG 上 4.7.0 源码树的 `Tools/scripts/uploader.py` 经 USB 刷写：擦除、写入、校验 100 %。
+- 刷前通过 USB 完整备份参数：`09_台架测试/04_飞控参数备份/fc_params_20261130_刷flowgate前.csv`（1135 项；比上午少的 10 项是关掉 VISO 后不再显示的 `VISO_*`）。
+- 固件：`01_硬件与飞控配置/固件/固件_定制_20261125_flowgate/ECPS295_arducopter_4.7.0_MatekF405-TE_mtf01_flowgate_20261125.apj`（sha256 `88ae3d95…`，与 11-25 一致）。用 ROG 上 4.7.0 源码树的 `Tools/scripts/uploader.py` 经 USB 刷写：擦除、写入、校验 100 %。
 - 刷后：参数 1135 项全部保留、无变化；传感器全部健康（含遥控），PreArm 通过，EKF 0x16f。
 - **地面静置 120 s**（电池 + USB，室内）：水平速度估计平均 0.000、最大 0.001 m/s；位置漂移最大 0.001 m；EKF 标志始终 0x16f；没有 `stopped aiding` 之类的消息。11-25 旧固件在室外地面上是 2–4.6 m/s、漂到 9 m / 63 m。数据 `../2026-11-30_pi_burnout/data/ground_static_flowgate_20261130.csv`。
 - 局限：今天是室内；11-25 的跑偏发生在室外阳光下（光流噪声大）。室内旧固件是否也会跑偏没有对照，下次到室外先在地上再静置 2 分钟确认。

@@ -2,7 +2,7 @@
 
 # ecps295/rl: optimizing the MiniFly decoder with CMA-ES, with the matching fast simulator, controlled experiments and multi-instance Gazebo evaluation
 
-> Status: 2026-10-07. A0, A2, A3 and B1 are done; the Gazebo re-test of A1/B2 and A4/B fitness v2 (3 seeds) are in progress (see "To do" at the end).
+> Status: RL work up to 2026-10-13; later simulation in [x5](../experiments/x5_20261124/), real flights in [flight tests](../flight_tests/).
 > For the route and its rationale see `docs/`: `RL_plan_20261004_zh.md` (initial plan), `community_RL_survey_and_roadmap_20261006_zh.md` (survey of community projects and the tailored routes A–F).
 
 This directory only adds files. It does not modify existing modules in `ecps295/`. In GPS mode, the fast simulator run with the current `ecps_pilot / ecps_decoder / ecps_retina` in this repository gives results bit-identical to the 10-04 snapshot used during development (verified).
@@ -164,7 +164,7 @@ With w_cov = 2, 4, 8, coverage is 0.58, 0.57, 0.62 (v3_2 is 0.50), and the fract
 
 ### 3.6 Hardware alignment (from 2026-10-07: stage H, C1, and C0 / C2 under real-drone settings)
 
-The real drone has no GPS. It navigates with the 3901-L0X optical flow + ToF and route B, and the arena has low boxes and a 1.1 m box stack (lowbox). In this setting, the RL decoder selected earlier on GPS cage20 is no better than the hand-tuned one, so both the fast simulator and acceptance were changed to match the real drone.
+(design at the time; the real drone now uses an MTF-01 with rangefinder height) The real drone has no GPS. It navigates with the 3901-L0X optical flow + ToF and route B, and the arena has low boxes and a 1.1 m box stack (lowbox). In this setting, the RL decoder selected earlier on GPS cage20 is no better than the hand-tuned one, so both the fast simulator and acceptance were changed to match the real drone.
 
 New code:
 - `twin.py`: `nav="flow"` optical-flow estimator (EKF velocity overestimate, terrain lag, random walk; telemetry gives the estimated position), 10 Hz ToF, barometer, `hover_alt`; `flow_dr(seed)` per-episode randomization. Behavior in truth mode is unchanged; anchors are updated and bit-identical on four machines.
@@ -217,5 +217,5 @@ Main conclusions (Gazebo, optical flow + route B, paired on the same machine):
 
 - N1 enlarge the sample: 58 Gazebo runs of s5 on a second brain seed (in progress on the ROG), extend the s5 paired sample to 116 pairs.
 - N3 CMA with the safety shield in the loop: sh5u seed (in progress on the Jetson); then make coverage a hard constraint, use ≥ 5 seeds, and run the "bypass + safety shield" control.
-- N4 stress tests (worst-layout search, fast simulator with injected altitude fluctuation and optical-flow drift), N5 pre-registered Gazebo acceptance.
-- N6 ToF bench (cage net, black boxes, box tops slightly below the sensor) and F safety shield, staged L0–L4 onto the real drone.
+- N4 and N5 are done (see [x5](../experiments/x5_20261124/)); real-drone stages: see [flight tests](../flight_tests/).
+
