@@ -1,6 +1,6 @@
 # Figures and diagrams
 
-One page with every picture in the `ecps295/` documents: 154 data figures and photos, 46 diagrams, from 48 documents. Each entry links to the document that explains it.
+One page with every picture in the `ecps295/` documents: 173 data figures and photos, 46 diagrams, from 52 documents. Each entry links to the document that explains it.
 
 Data figures are made by the `make_figures.py` script next to each `figures/` directory, from the result files in the same directory. Diagrams are Mermaid blocks inside the documents; GitHub draws them.
 
@@ -10,6 +10,7 @@ Where a report exists in English and Chinese, this page lists the English one. T
 
 - [System and architecture diagrams](#system-and-architecture-diagrams)
 - [Deployment and ground console](#deployment-and-ground-console)
+- [Real-drone tests](#real-drone-tests)
 - [Experiment reports (twin, Gazebo, optimisation)](#experiment-reports-twin-gazebo-optimisation)
 - [Gazebo result sets](#gazebo-result-sets)
 - [ArduPilot SITL bench studies](#ardupilot-sitl-bench-studies)
@@ -160,6 +161,55 @@ Document: [`deploy/orangepi/docs/ECPS295_OrangePi部署与性能测试报告_202
 |---|---|
 | <a href="../deploy/orangepi/docs/figures/fig_stage_breakdown.png"><img src="../deploy/orangepi/docs/figures/fig_stage_breakdown.png" width="320" alt="Mean time per tick by stage"></a> | Mean time per tick by stage |
 | <a href="../deploy/orangepi/docs/figures/fig_thermal.png"><img src="../deploy/orangepi/docs/figures/fig_thermal.png" width="320" alt="15 min thermal soak"></a> | 15 min thermal soak |
+
+## Real-drone tests
+
+### GPS Anchor Design Assumptions vs. Static GPS Data from the Real Vehicle
+
+Document: [`flight_tests/2026-11-26_gps_static/report.en.md`](../flight_tests/2026-11-26_gps_static/report.en.md)
+
+| Figure | What it shows |
+|---|---|
+| <a href="../flight_tests/2026-11-26_gps_static/figures/fig1_track.png"><img src="../flight_tests/2026-11-26_gps_static/figures/fig1_track.png" width="320" alt="Figure 1: Static GPS track from the real vehicle"></a> | Figure 1. Static GPS track from the real vehicle (2026-11-25, HGLRC M100 Pro, 5 Hz). The black cross marks the 10 min mean position; the red circle shows receiver-reported accuracy h_acc = 0.71 m (solid line at 3×). The track spans about 5 m, while the reported-accuracy circle is only 0.7 m — the reported value does not describe the actual error at all. Script: `analyze.py`. |
+| <a href="../flight_tests/2026-11-26_gps_static/figures/fig2_error_time.png"><img src="../flight_tests/2026-11-26_gps_static/figures/fig2_error_time.png" width="320" alt="Figure 2: Actual error and reported accuracy"></a> | Figure 2. Actual horizontal error and receiver-reported accuracy over time. Blue is measured error, red is reported h_acc, and the light-red region is 3×h_acc (the recommended deadband range). Except for the last roughly 100 s, error stays above twice the reported value throughout. Script: `analyze.py`. |
+| <a href="../flight_tests/2026-11-26_gps_static/figures/fig3_autocorr.png"><img src="../flight_tests/2026-11-26_gps_static/figures/fig3_autocorr.png" width="320" alt="Figure 3: Error autocorrelation"></a> | Figure 3. Normalized autocorrelation of GPS position error (not detrended). The east component's correlation time is 2.6 times the north component's. Error turns negative after the 1/e crossing, indicating a slow-drift realization in this finite record, not a stationary infinite process. Script: `analyze.py`. |
+| <a href="../flight_tests/2026-11-26_gps_static/figures/fig4_drift_window.png"><img src="../flight_tests/2026-11-26_gps_static/figures/fig4_drift_window.png" width="320" alt="Figure 4: Drift-window relationship and Allan deviation"></a> | Figure 4. Left: RMS of window-mean position barely changes with window length (1.7–1.9 m from 1 s to 120 s), showing that averaging over the anchor's time scale does not suppress GPS sway. Right: overlapping Allan deviation (first-order detrending) stays at 0.008 m, leaving only high-frequency jitter. Script: `analyze.py`. |
+| <a href="../flight_tests/2026-11-26_gps_static/figures/fig5_anchor_sim.png"><img src="../flight_tests/2026-11-26_gps_static/figures/fig5_anchor_sim.png" width="320" alt="Figure 5: Anchor simulation"></a> | Figure 5. Anchor simulation with real-vehicle GPS and the SITL model. (a) Real-vehicle GPS + 4 mm/s optical-flow drift: without correction, drift reaches 2.9 m in 10 min; both parameter sets reduce it to within 1–2 m. (b) No optical-flow drift: all displacement comes from GPS sway — factory parameters transfer 1.55 m of sway to the hold target; recommended parameters reduce it to 0.63 m, while the SITL model gives only 0.20 m. (c) Correction. Script: `analyze.py`. |
+
+### ECPS295 12-03 Flight Log Analysis and Crash Investigation
+
+Document: [`flight_tests/2026-12-03_first_ai_flights/crash_investigation.en.md`](../flight_tests/2026-12-03_first_ai_flights/crash_investigation.en.md)
+
+| Figure | What it shows |
+|---|---|
+| <a href="../flight_tests/2026-12-03_first_ai_flights/figures/fig3_net_1525.png"><img src="../flight_tests/2026-12-03_first_ai_flights/figures/fig3_net_1525.png" width="320" alt="Yaw rate, forward acceleration, attitude and motor commands during the 15:25 net strike"></a> | Yaw rate, forward acceleration, attitude and motor commands during the 15:25 net strike |
+| <a href="../flight_tests/2026-12-03_first_ai_flights/figures/cam_1525_net_contact.png"><img src="../flight_tests/2026-12-03_first_ai_flights/figures/cam_1525_net_contact.png" width="320" alt="Camera images around the 15:25 net contact, in time order from left to right and top to bottom"></a> | Camera images around the 15:25 net contact, in time order from left to right and top to bottom |
+| <a href="../flight_tests/2026-12-03_first_ai_flights/figures/fig1_m1_dropouts.png"><img src="../flight_tests/2026-12-03_first_ai_flights/figures/fig1_m1_dropouts.png" width="320" alt="Motor commands, total current and attitude during the two in-air M1 stops"></a> | Motor commands, total current and attitude during the two in-air M1 stops |
+| <a href="../flight_tests/2026-12-03_first_ai_flights/figures/fig2_takeoff_current.png"><img src="../flight_tests/2026-12-03_first_ai_flights/figures/fig2_takeoff_current.png" width="320" alt="Current and sum of motor commands for each take-off of the day"></a> | Current and sum of motor commands for each take-off of the day |
+
+### ECPS295 12-03 Flight Data Analysis: Results and Improvements
+
+Document: [`flight_tests/2026-12-03_first_ai_flights/run_analysis.en.md`](../flight_tests/2026-12-03_first_ai_flights/run_analysis.en.md)
+
+| Figure | What it shows |
+|---|---|
+| <a href="../flight_tests/2026-12-03_first_ai_flights/figures/fig4_patrol_paths.png"><img src="../flight_tests/2026-12-03_first_ai_flights/figures/fig4_patrol_paths.png" width="320" alt="Flight trajectory during the companion program's hand-over"></a> | Flight trajectory during the companion program's hand-over |
+| <a href="../flight_tests/2026-12-03_first_ai_flights/figures/fig5_retreat_altitude.png"><img src="../flight_tests/2026-12-03_first_ai_flights/figures/fig5_retreat_altitude.png" width="320" alt="MDN firing rate and the share of time retreating versus altitude"></a> | MDN firing rate and the share of time retreating versus altitude |
+
+### Real-drone tests · 真机测试
+
+Document: [`flight_tests/README.md`](../flight_tests/README.md)
+
+| Figure | What it shows |
+|---|---|
+| <a href="../flight_tests/2026-12-03_first_ai_flights/figures/fig4_patrol_paths.png"><img src="../flight_tests/2026-12-03_first_ai_flights/figures/fig4_patrol_paths.png" width="320" alt="Patrol paths"></a> | Patrol paths |
+| <a href="../flight_tests/2026-12-03_first_ai_flights/figures/fig5_retreat_altitude.png"><img src="../flight_tests/2026-12-03_first_ai_flights/figures/fig5_retreat_altitude.png" width="320" alt="Retreat vs altitude"></a> | Retreat vs altitude |
+| <a href="../flight_tests/2026-12-03_first_ai_flights/figures/fig1_m1_dropouts.png"><img src="../flight_tests/2026-12-03_first_ai_flights/figures/fig1_m1_dropouts.png" width="320" alt="M1 dropouts"></a> | M1 dropouts |
+| <a href="../flight_tests/2026-12-03_first_ai_flights/figures/fig3_net_1525.png"><img src="../flight_tests/2026-12-03_first_ai_flights/figures/fig3_net_1525.png" width="320" alt="Net strike"></a> | Net strike |
+| <a href="../flight_tests/2026-12-03_first_ai_flights/figures/cam_1525_net_contact.png"><img src="../flight_tests/2026-12-03_first_ai_flights/figures/cam_1525_net_contact.png" width="320" alt="Onboard camera before the net strike"></a> | Onboard camera before the net strike |
+| <a href="../flight_tests/2026-12-03_first_ai_flights/figures/fig2_takeoff_current.png"><img src="../flight_tests/2026-12-03_first_ai_flights/figures/fig2_takeoff_current.png" width="320" alt="Take-off current"></a> | Take-off current |
+| <a href="../flight_tests/2026-12-02_cage_loiter/figures/fig1_loiter_fix.png"><img src="../flight_tests/2026-12-02_cage_loiter/figures/fig1_loiter_fix.png" width="320" alt="LOITER fix"></a> | Left: `FLOW_ORIENT_YAW 0` with the MTF-01 mounted in INAV orientation inverts both flow axes; LOITER runs away and flips after 5 s. Right: `FLOW_ORIENT_YAW 18000` and `GPS1_TYPE 0`, 54.6 s LOITER hover. Data `data/s3_loiter_20261202.csv`, `data/s3b_loiter_20261202.csv`; figure `make_figures.py`. |
+| <a href="../flight_tests/2026-11-26_gps_static/figures/fig1_track.png"><img src="../flight_tests/2026-11-26_gps_static/figures/fig1_track.png" width="320" alt="GPS track"></a> | 10 min static GPS track, metres from the mean position (labels in Chinese). `analyze.py` rebuilds all figures and `results.json` from `../2026-11-25_first_flights/data/e3_gps_static_20261125_145125.csv`. |
 
 ## Experiment reports (twin, Gazebo, optimisation)
 

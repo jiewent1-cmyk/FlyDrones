@@ -1,3 +1,5 @@
+> 中文原文 · [English version](README.en.md)
+
 # ecps295/rl：用 CMA-ES 优化 MiniFly 解码器，以及配套的快仿真、对照实验与 Gazebo 多实例评估
 
 > 状态：2026-10-07。A0、A2、A3、B1 已完成；A1/B2 的 Gazebo 复测与 A4/B 适应度 v2（3 个种子）进行中（见文末"待办"）。

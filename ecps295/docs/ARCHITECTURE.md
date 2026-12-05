@@ -151,7 +151,7 @@ flowchart TD
 `ecps_struct.py`, `ecps_decoder.py`, `deploy/orangepi/companion/console_link.py` (`Operator.apply`), `real_drone.py`,
 `mavlink_twin.py`, `deploy/orangepi/config/companion.yaml`, upstream `src/flydrones/safety.py`.*
 
-Timing measured on the ROG laptop: brain tick ≈ 9 ms p95, whole control tick 50.1 ms p95 (report 1 §1.1). The
+Timing measured on the ROG laptop: brain tick ≈ 9 ms p95, whole control tick 50.1 ms p95 (report 1 §1.1).
 On the Orange Pi (Allwinner A733) the whole s7_w2map tick takes p50 22 ms / p99 26 ms on the A76 cores with the
 performance governor, 0 overruns in 15 min; the A55 cores cannot hold 20 Hz
 ([deployment report](../deploy/orangepi/docs/ECPS295_OrangePi部署与性能测试报告_20261015.en.md) §4).

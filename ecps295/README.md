@@ -10,10 +10,24 @@ Nothing under `src/flydrones/` is modified; everything here subclasses or drives
 > CMA-ES / RL: [`rl/README.md`](rl/README.md)
 
 <p align="center"><img src="../assets/art/sim.jpg" alt="A quadcopter weaving through obstacles in a GPS-free simulation" width="80%"></p>
+> **Real-drone tests · 真机测试 →** [`flight_tests/`](flight_tests/README.md) (English + 中文): sensor acceptance, first flights
+> and crashes (11-25), static GPS (11-26), cage LOITER fix (12-02), **first MiniFly brain flights (12-03)** with run data and the
+> crash investigation · 传感器验收、首飞与摔机、静态 GPS、网笼 LOITER 修正、**MiniFly 首次真机飞行**的运行数据与坠机排查
+>
 > Documentation (architecture, hardware, FC parameters, simulation guide, flight-test plan, glossary): [`docs/`](docs/README.md)
 > All figures and diagrams on one page · 全部图表总览：[`docs/FIGURES.md`](docs/FIGURES.md) · 中文系统图册：[`docs/DIAGRAMS.zh.md`](docs/DIAGRAMS.zh.md)
 
 ## At a glance · 概览
+
+**Real drone, 2026-12-03 · 真机（2026-12-03）.** The MiniFly brain flew the real drone for the first time: 9/9 hand-overs,
+425 s under brain control, about 84 m of patrol at 0.25 m/s, about 17,000 ticks of 50 ms with none late, 29 geofence
+turn-backs, console RTL in 17.5 s. Four upsets: one net strike (the thin net is invisible to the ToF sensors) and motor
+M1 losing thrust three times (bad signal-wire contact, since repaired). On the real drone the retreat reflex follows
+altitude and the brain's throttle is a constant climb; both are open. Details: [flight_tests/](flight_tests/README.md).
+MiniFly 大脑第一次驾驶真机：9/9 接管，大脑控制 425 s，以 0.25 m/s 巡航约 84 m，约 1.7 万个 50 ms 周期无超时，围栏掉头 29 次，
+控制台返航 17.5 s。四次失控：撞网 1 次（ToF 看不到细网），M1 三次失去推力（信号线接触不良，已修）。真机上后退反射跟随高度、
+大脑油门恒为爬升，这两个问题尚未解决。详见 [flight_tests/](flight_tests/README.md)。
+
 
 A FlyDrones MiniFly connectome brain flies the 2S course quadrotor through ArduPilot, in a Gazebo twin of the
 final hardware: fisheye camera, 3901-L0X optical flow + ToF, **no GPS**. Since 2026-10-14 the final hardware also
