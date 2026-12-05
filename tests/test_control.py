@@ -1,7 +1,6 @@
 import json
 
 from flydrones.config import load_config
-from flydrones.drones.udp_bridge import decode_packet, encode_packet, msp_frame, msp_set_raw_rc, rc_channels
 from flydrones.motor import FlightCommand, MotorDecoder
 from flydrones.safety import SafetyGovernor, Telemetry
 
@@ -90,19 +89,3 @@ def test_brain_timeout_hovers():
     c = s.filter(FlightCommand(throttle=0.5), Telemetry(t=0, alt_m=1, flying=True), dt=0.05, brain_age_s=2.0)
     assert c.throttle == 0 and "timeout" in c.note
 
-
-def test_udp_packet_roundtrip():
-    pkt = encode_packet(7, True, FlightCommand(throttle=0.25, yaw=-1.0, forward=0.5, lateral=0.0))
-    d = decode_packet(pkt)
-    assert d == {"seq": 7, "arm": True, "throttle": 250, "yaw": -1000, "pitch": 500, "roll": 0}
-    assert decode_packet(b"garbage") is None
-
-
-def test_msp_frame():
-    f = msp_frame(200, bytes([1, 2]))
-    assert f[:3] == b"$M<" and f[3] == 2 and f[4] == 200
-    assert f[-1] == (2 ^ 200 ^ 1 ^ 2)
-    ch = rc_channels(FlightCommand(throttle=1.0), arm=True)
-    assert ch[2] == 1650 and ch[4] == 1800
-    assert len(msp_set_raw_rc(ch)) == 3 + 2 + 16 + 1
-    assert rc_channels(FlightCommand(throttle=1.0), arm=False)[2] == 1000

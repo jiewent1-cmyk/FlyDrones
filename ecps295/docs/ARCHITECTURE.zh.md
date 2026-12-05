@@ -5,7 +5,7 @@
 > 分支 `ecps295-sim` · 状态截至 2026-10-15 · 硬件于 2026-10-14 定型 ·
 > 与实验记录 [`../README.md`](../README.md) 和 [`../reports/`](../reports/README.md) 中的报告配套阅读。
 > 上游 FlyDrones 架构（通用的 `Brain` / `Retina` / `MotorDecoder` / `SafetyGovernor` 流水线）见
-> [`../../docs/ARCHITECTURE.md`](../../docs/ARCHITECTURE.md)；本文介绍 ECPS 295 项目在其之上构建的内容。
+> [upstream `docs/ARCHITECTURE.md`](https://github.com/SpikeCalls/FlyDrones/blob/main/docs/ARCHITECTURE.md)；本文介绍 ECPS 295 项目在其之上构建的内容。
 >
 > 相关文档：[HARDWARE.md](HARDWARE.zh.md) · [FLIGHT_CONTROLLER.md](FLIGHT_CONTROLLER.zh.md) · [SIMULATION_GUIDE.md](SIMULATION_GUIDE.zh.md) ·
 > [FLIGHT_TEST_PLAN.md](FLIGHT_TEST_PLAN.zh.md) · [GLOSSARY.md](GLOSSARY.zh.md)

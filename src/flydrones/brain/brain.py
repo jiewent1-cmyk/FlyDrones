@@ -19,8 +19,8 @@ def load_connectome(source: str | Path) -> Connectome:
     path = Path(source)
     if not path.exists():
         raise FileNotFoundError(
-            f"brain file {path} not found. Run `flydrones download malecns` and "
-            "`flydrones build-brain` first, or use brain.source: minifly"
+            f"brain file {path} not found. Build MiniFly brains with `make brains` "
+            "(ecps295/my_minifly.py), or use brain.source: minifly"
         )
     return Connectome.load(path)
 

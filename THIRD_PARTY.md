@@ -3,8 +3,9 @@
 ## Connectome data (not included in this repository)
 
 **MaleCNS v1.0** - HHMI Janelia FlyEM, University of Cambridge (Department of Zoology), MRC Laboratory of
-Molecular Biology, Google Research. Licensed under **CC-BY 4.0**. Downloaded on demand by
-`flydrones download malecns` from the project's public storage. Project page: https://male-cns.janelia.org/
+Molecular Biology, Google Research. Licensed under **CC-BY 4.0**. Project page: https://male-cns.janelia.org/
+MiniFly (`src/flydrones/brain/synthetic.py`, `ecps295/my_minifly.py`) is a small hand-wired network that uses MaleCNS
+cell-type names; the full-connectome loader is kept in `src/flydrones/brain/connectome.py`.
 
 If you publish results, videos or derived data, credit the MaleCNS authors and cite their paper.
 
@@ -13,13 +14,18 @@ If you publish results, videos or derived data, credit the MaleCNS authors and c
 LIF neuron parameters follow Shiu P.K. et al., *Nature* 2024, and their open code
 (https://github.com/philshiu/Drosophila_brain_model). No code was copied; parameters are cited.
 
-## Browser demo
+## Ground console web view
 
-`docs/vendor/` contains an unmodified copy of three.js r170 and a few of its example modules (MIT, see
-`docs/vendor/THREE_LICENSE`). The webcam mode loads MediaPipe Tasks Vision (Apache-2.0) from jsDelivr on demand.
+`ecps295/deploy/console/mac/web/vendor/` contains three.js and its OrbitControls (MIT) and Leaflet (BSD-2-Clause, see
+`vendor/leaflet/LICENSE`).
+
+## Upstream code
+
+`src/flydrones/` and `tests/` come from [FlyDrones](https://github.com/SpikeCalls/FlyDrones) by SpikeCalls (MIT, see
+`LICENSE`).
 
 ## Optional dependencies
 
 Installed separately by pip, each under its own licence: numpy, scipy, PyYAML, matplotlib, Pillow,
 OpenCV, MediaPipe (Apache-2.0; the hand landmark model is downloaded from Google on first use),
-pyarrow, pandas, djitellopy, cflib, pymavlink.
+pymavlink.

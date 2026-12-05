@@ -3,7 +3,7 @@
 > Branch `ecps295-sim` · state of 2026-10-15 · hardware decided 2026-10-14 ·
 > companion to the lab notebook [`../README.md`](../README.md) and the reports in [`../reports/`](../reports/README.md).
 > The upstream FlyDrones architecture (generic `Brain` / `Retina` / `MotorDecoder` / `SafetyGovernor` pipeline) is in
-> [`../../docs/ARCHITECTURE.md`](../../docs/ARCHITECTURE.md); this document covers what the ECPS 295 project built on
+> [upstream `docs/ARCHITECTURE.md`](https://github.com/SpikeCalls/FlyDrones/blob/main/docs/ARCHITECTURE.md); this document covers what the ECPS 295 project built on
 > top of it.
 >
 > Related: [HARDWARE.md](HARDWARE.md) · [FLIGHT_CONTROLLER.md](FLIGHT_CONTROLLER.md) · [SIMULATION_GUIDE.md](SIMULATION_GUIDE.md) ·

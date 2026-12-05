@@ -1,10 +1,10 @@
-.PHONY: install dev test lint demo swarm gifs
+.PHONY: install dev test lint gates brains
 
 install:
-	pip install -e ".[vision]"
+	pip install -e ".[vision,mavlink]"
 
 dev:
-	pip install -e ".[dev,vision,data]"
+	pip install -e ".[dev,vision,mavlink]"
 
 test:
 	pytest -q
@@ -12,12 +12,8 @@ test:
 lint:
 	ruff check .
 
-demo:
-	flydrones demo --live
+brains:  # MiniFly brain files used by the configs in ecps295/minifly
+	cd ecps295 && for v in v3 v4; do PYTHONPATH=../src:. python my_minifly.py $$v --out minifly/minifly_$$v.npz; done
 
-swarm:
-	flydrones swarm --live
-
-gifs:
-	flydrones demo --seconds 21 --record assets/demo.gif --every 3
-	flydrones swarm --seconds 20 --record assets/swarm.gif --every 3
+gates:  # fast-twin sensory / smoke / anchor gates (ecps295/rl/gates.py)
+	cd ecps295 && PYTHONPATH=../src:. python -m rl.gates all --config minifly/v3_2.yaml
