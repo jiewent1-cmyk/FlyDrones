@@ -74,7 +74,7 @@
     "escape: DNp03, saccade left",
     "link lost",
     "mode HOLD (console link lost)",
-    "console_e2e connected from 192.168.86.245",
+    "console_e2e connected from <mac-ip>",
     "link restored"
    ]
   },
@@ -323,7 +323,7 @@
   [
    0.05,
    "console",
-   "console_e2e connected from 192.168.86.245"
+   "console_e2e connected from <mac-ip>"
   ],
   [
    0.05,
@@ -503,7 +503,7 @@
   [
    103.76,
    "console",
-   "console_e2e connected from 192.168.86.245"
+   "console_e2e connected from <mac-ip>"
   ],
   [
    103.76,

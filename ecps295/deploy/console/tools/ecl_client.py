@@ -4,10 +4,10 @@
 Connects like the Mac console (HELLO 5 Hz, PING 2 Hz), decodes every message type, prints a 1 Hz summary and can send
 commands and the emergency stop. Used by the console tests and handy on the Pi itself for a headless check.
 
-    python ecl_client.py --key-file console.key --host 192.168.86.20 --seconds 10
+    python ecl_client.py --key-file console.key --host <pi-ip> --seconds 10
     python ecl_client.py --key-file console.key --host 127.0.0.1 --cmd hold --seconds 20
     python ecl_client.py --key-file console.key --host 127.0.0.1 --estop 1 --seconds 3
-    python ecl_client.py --key-file console.key --host 192.168.86.20 --port 14701 --lvl 3 --cam-hz 20 --seconds 30
+    python ecl_client.py --key-file console.key --host <pi-ip> --port 14701 --lvl 3 --cam-hz 20 --seconds 30
 """
 
 from __future__ import annotations

@@ -199,19 +199,19 @@ the operator resets the stop. Sources: `mac/Sources/Safety.swift`, `companion/co
 
 ```sh
 # Pi 上起 SITL 测试台（独立目录，用 /opt/ecps295 的 venv 和 SITL，只读）
-ssh root@192.168.86.20 'sh /root/ecps_console_test/rig_start.sh 1500'
-python tools/console_e2e.py --pi 192.168.86.20 --out e2e.json        # 13 项自动检查
-ssh root@192.168.86.20 'sh /root/ecps_console_test/rig_stop.sh'       # 停止（不要用 pkill -f）
+ssh root@<pi-ip> 'sh /root/ecps_console_test/rig_start.sh 1500'
+python tools/console_e2e.py --pi <pi-ip> --out e2e.json        # 13 项自动检查
+ssh root@<pi-ip> 'sh /root/ecps_console_test/rig_stop.sh'       # 停止（不要用 pkill -f）
 
 # 测试已部署的运行时（/opt/ecps295 的程序和配置，按系统服务方式启动，正式端口 14550 / 14560 / 14700）：
 # 测试台运行期间会停掉 mavlink-router.service，rig_stop.sh 会把它重新启动。不要同时开着控制台应用跑自动测试（P7 需要所有控制台都断开）
-ssh root@192.168.86.20 'sh /root/ecps_console_test/rig_start.sh 2700 --deployed'
-python tools/console_e2e.py --pi 192.168.86.20 --ecl 14700 --out lan_auto.json
+ssh root@<pi-ip> 'sh /root/ecps_console_test/rig_start.sh 2700 --deployed'
+python tools/console_e2e.py --pi <pi-ip> --ecl 14700 --out lan_auto.json
 # 经由 Mac 应用（脚本按应用的界面按钮发同样的消息）：先启动应用，日志重定向到文件，打开截图钩子
 mkdir -p snaps && ECPS_SNAPSHOT=$PWD/snaps/ui.png "/Applications/ECPS Console.app/Contents/MacOS/ECPSConsole" > app.out 2>&1 &
-python tools/console_e2e.py --pi 192.168.86.20 --ecl 14700 --scenario app_full --app-log app.out --app-pid $! \
+python tools/console_e2e.py --pi <pi-ip> --ecl 14700 --scenario app_full --app-log app.out --app-pid $! \
     --snap-dir snaps --out lan_app.json
-ssh root@192.168.86.20 'sh /root/ecps_console_test/rig_stop.sh'
+ssh root@<pi-ip> 'sh /root/ecps_console_test/rig_stop.sh'
 ```
 
 `app_full` 的手动一项（A5）注入的摇杆会和应用网页按真实键盘状态发出的摇杆消息（没按键就是 0）交替到达，测出的速度偏低，
@@ -228,9 +228,9 @@ python tools/track_mode_test.py         # 14 项：跟踪的启停只在控制�
 因为值以负号开头）：
 
 ```sh
-ssh root@192.168.86.20 'sh /root/ecps_console_test/rig_start.sh 2400 --marker -1.6,0.8,0.7,-27,7'
-python tools/console_e2e.py --pi 192.168.86.20 --scenario track --marker=-1.6,0.8,0.7,-27,7 --out track.json
-ssh root@192.168.86.20 'sh /root/ecps_console_test/rig_stop.sh'
+ssh root@<pi-ip> 'sh /root/ecps_console_test/rig_start.sh 2400 --marker -1.6,0.8,0.7,-27,7'
+python tools/console_e2e.py --pi <pi-ip> --scenario track --marker=-1.6,0.8,0.7,-27,7 --out track.json
+ssh root@<pi-ip> 'sh /root/ecps_console_test/rig_stop.sh'
 ```
 
 测已部署的运行时：测试台加 `--deployed`（正式端口，运行期间停掉 mavlink-router），测试脚本加 `--ecl 14700`。每跑一轮跟踪都要重启测试台，否则飞机从上次降落的地方起飞，离标记太近，T3 不算数。

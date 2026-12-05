@@ -1,7 +1,7 @@
 # ECPS295 Orange Pi Zero 3W 机载部署与性能测试报告
 
 > 2026-10-15 · 对象：Orange Pi Zero 3W（Allwinner A733：2 × Cortex-A76 @ 2.0 GHz + 6 × Cortex-A55 @ 1.8 GHz，6 GB）·
-> Armbian 26.8.3 / Ubuntu 26.04，内核 6.6.98，Python 3.14.4 · Pi 地址 `root@192.168.86.20`
+> Armbian 26.8.3 / Ubuntu 26.04，内核 6.6.98，Python 3.14.4 · Pi 地址 `root@<pi-ip>`
 > 英文版：[ECPS295_OrangePi部署与性能测试报告_20261015.en.md](ECPS295_OrangePi部署与性能测试报告_20261015.en.md) ·
 > 部署包：`course_files_export/deploy/orangepi/` · 原始数据：本目录 `data/`，图：`figures/`
 
@@ -348,9 +348,9 @@ python3 deploy/orangepi/scripts/analyze_profile.py 项目文档/07_机载部署/
 |---|---|---|---|
 | `mavlink-router.service`（`/usr/bin/mavlink-routerd`） | ✅ | MAVLink 交换机：飞控串口 `/dev/ttyS2`（115200，排针 11/13；10-31 前为 `/dev/ttyS0`，见 §2 串口一行）↔ UDP 14560（给机载程序）、UDP 14550 和 TCP 5760（给地面站 Mission Planner）。未接飞控时空转 | CPU ≈ 0，RSS 3.5 MB |
 | `ecps-companion.service` | ❌（已安装，未设开机启动） | 上飞时的主程序（`companion/ecps_companion.py`），默认 shadow 模式，固定 cpu6-7，运行期间大核 performance。10-16 修复后启停正常（`systemctl stop` 0.34 s，Result=success） | — |
-| `netbird.service` | ✅ | NetBird 远程访问（10-16 加入），地址 100.112.163.133。只用于 ssh 管理；实时数据走局域网 | RSS 65 MB，UDP 51820 |
-| `ssh.service` | ✅ | 远程登录（Mac 密钥，root / ming） | TCP 22 |
-| `systemd-networkd` + `wpa_supplicant` | ✅ | WiFi 5317（netplan），局域网地址 192.168.86.20 | — |
+| `netbird.service` | ✅ | NetBird 远程访问（10-16 加入），地址 <pi-netbird-ip>。只用于 ssh 管理；实时数据走局域网 | RSS 65 MB，UDP 51820 |
+| `ssh.service` | ✅ | 远程登录（Mac 密钥，root） | TCP 22 |
+| `systemd-networkd` + `wpa_supplicant` | ✅ | home Wi-Fi（netplan），局域网地址 <pi-ip> | — |
 | `systemd-resolved` / `timesyncd` / `journald` / `rsyslog` / `cron` / `logind` / `udevd` | ✅ | 系统基础服务 | — |
 | `aic8800-bluetooth` + `bluetoothd`（`hciattach /dev/ttyS1`） | ✅ | 板载蓝牙，本项目不用 | 可在上飞前停用，减少无关负载 |
 

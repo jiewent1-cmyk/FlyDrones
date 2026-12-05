@@ -23,7 +23,7 @@ final class AppCore {
     var onLang: (() -> Void)?  // the UI language changed (called on main): menus and window title
     var tab = "main"           // the page the UI shows (主界面 / GPS 地图)
 
-    var host: String { defaults.string(forKey: "host") ?? "192.168.86.20" }
+    var host: String { defaults.string(forKey: "host") ?? "orangepi.local" }
     var eclPort: UInt16 { UInt16(defaults.integer(forKey: "eclPort") == 0 ? 14700 : defaults.integer(forKey: "eclPort")) }
     var mavPort: UInt16 { UInt16(defaults.integer(forKey: "mavPort") == 0 ? 14550 : defaults.integer(forKey: "mavPort")) }
 

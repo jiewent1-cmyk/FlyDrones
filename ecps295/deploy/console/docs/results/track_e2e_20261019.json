@@ -144,7 +144,7 @@
     "link lost",
     "mode HOLD (console link lost)",
     "target: off",
-    "console_e2e connected from 192.168.86.245",
+    "console_e2e connected from <mac-ip>",
     "link restored"
    ]
   },
@@ -344,7 +344,7 @@
   [
    0.09,
    "console",
-   "console_e2e connected from 192.168.86.245"
+   "console_e2e connected from <mac-ip>"
   ],
   [
    0.09,
@@ -564,7 +564,7 @@
   [
    66.97,
    "console",
-   "console_e2e connected from 192.168.86.245"
+   "console_e2e connected from <mac-ip>"
   ],
   [
    66.97,

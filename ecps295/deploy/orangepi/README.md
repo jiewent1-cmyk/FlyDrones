@@ -1,6 +1,6 @@
 # ECPS295 Orange Pi Zero 3W 部署包 / deployment package
 
-部署于 2026-10-15（Orange Pi `root@192.168.86.20`，Armbian 26.8.3 / Ubuntu 26.04，内核 6.6.98，Python 3.14.4）。
+部署于 2026-10-15（Orange Pi `root@<pi-ip>`，Armbian 26.8.3 / Ubuntu 26.04，内核 6.6.98，Python 3.14.4）。
 完整测试报告见 `项目文档/07_机载部署/ECPS295_OrangePi部署与性能测试报告_20261015.zh.md` / `.en.md`（中英双语）。
 Full test report: `项目文档/07_机载部署/ECPS295_OrangePi部署与性能测试报告_20261015.en.md` (+ `.zh.md`).
 
@@ -118,8 +118,8 @@ to the Pi. All flows start from ROG, over the LAN. See §10 of the report.
 $PY $R/companion/ecps_companion.py --mode guided --pil 14600 --url udpin:0.0.0.0:14561 --seed <k> \
     --set safety.max_flight_s=420 --affinity 6,7 --tag pil_<name> --log-dir $R/logs/pil
 # ROG（不加 --ext-height：路线 B 高度由 Pi 发送 / no --ext-height, the Pi sends route B）
-INST=0 ECPS_SIMCLOCK=1 ECPS_TOF_CONE3D=1 ECPS_PIL=192.168.86.20:14600 \
-  SITL_EXTRA=--serial2=udpclient:192.168.86.20:14561 NAV=flow EXTRA_PARM=<parms> \
+INST=0 ECPS_SIMCLOCK=1 ECPS_TOF_CONE3D=1 ECPS_PIL=<pi-ip>:14600 \
+  SITL_EXTRA=--serial2=udpclient:<pi-ip>:14561 NAV=flow EXTRA_PARM=<parms> \
   bash run_matrix_mine.sh <matrix> <log>      # 每行 / line: <tag> <world> s7_w2map@intact <k> --mode patrol --seconds 120 ...
 ```
 
@@ -128,7 +128,7 @@ Pi 只在 ROG 置位 go（巡逻阶段）时接管，go 归零后自行退出 / 
 ## 重新部署 / redeploy (from the Mac)
 
 ```sh
-deploy/orangepi/scripts/deploy_to_pi.sh <rog_tree_with_src_and_ecps295> <twin_tree_with_src_and_ecps295> root@192.168.86.20
+deploy/orangepi/scripts/deploy_to_pi.sh <rog_tree_with_src_and_ecps295> <twin_tree_with_src_and_ecps295> root@<pi-ip>
 ```
 
 ## 地面控制台 / ground console (2026-10-17)
