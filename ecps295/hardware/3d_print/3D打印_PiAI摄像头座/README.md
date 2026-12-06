@@ -1,5 +1,9 @@
+> 中文原文 · [English version](README.en.md)
+
 # Raspberry Pi AI Camera 机头座（课程默认摄像头，老师要 10 个）
 
+
+> STL/3MF/PNG 生成文件未纳入仓库；请按本页说明运行生成脚本。
 摄像头：课程 BOM（`ConfigFilesAndInstructions/BOM/ECPS295Fall2026 - Amazon.com.pdf`）里的 **Raspberry Pi AI Camera（Sony IMX500）**。尺寸取自官方 product brief（2024-09）第 4 页机械图。官方说明它的 PCB 外形和孔位和 **Camera Module 3** 完全一样，所以 CM3 / CM2 也能装。
 
 底座和我们的 ELP 机头座（`../3D打印_摄像头机头座`）**完全一样**：两孔横向 27 mm，M2 长条孔左右各能滑 1.5 mm，法兰厚 2.4 mm，光轴朝正前、下倾 12°。

@@ -2,12 +2,12 @@
 # Read-only: compare the companion code in this checkout with what runs on the Pi (/opt/ecps295), file by file.
 # Changes nothing on the Pi. Prints: SAME / DIFF / ONLY-LOCAL / ONLY-PI per file, then the config keys that differ.
 #
-#   pi_diff.sh [ssh-host]          default root@100.112.163.133 (NetBird)
+#   pi_diff.sh [ssh-host]          default $ECPS_PI_SSH
 #
 # Layout on the Pi (deploy_to_pi.sh): /opt/ecps295/{companion,config,scripts} from ecps295/deploy/orangepi,
 # /opt/ecps295/ecps295 and /opt/ecps295/src from the runtime tree.
 set -euo pipefail
-H=${1:-root@100.112.163.133}
+H=${1:-${ECPS_PI_SSH:?pass the Pi ssh target or set ECPS_PI_SSH}}
 REPO=$(cd "$(dirname "$0")/../../../.." && pwd)
 DEP="$REPO/ecps295/deploy/orangepi"
 tmp=$(mktemp -d)

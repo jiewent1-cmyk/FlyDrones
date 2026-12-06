@@ -1,0 +1,859 @@
+{
+ "args": {
+  "mode": "guided",
+  "hw": "/opt/ecps295/config/companion.yaml",
+  "config": "",
+  "url": "",
+  "camera": "",
+  "tof": "",
+  "seconds": 0,
+  "cruise": 0.5,
+  "max_forward": 0.5,
+  "seed": 0,
+  "no_fence_turn": false,
+  "affinity": "",
+  "log_dir": "/opt/ecps295/logs",
+  "tag": "",
+  "quiet": true,
+  "pil": 0,
+  "set": [],
+  "track": false,
+  "sitl": false,
+  "rtl_after": 0.0,
+  "console": -1
+ },
+ "hw": {
+  "model": "s7_w2map.yaml",
+  "mavlink": {
+   "url": "udpin:127.0.0.1:14560",
+   "fc_sysid": 1,
+   "stream_hz": 20,
+   "rangefinder_hz": 20,
+   "handover_alt_m": 0.6,
+   "home_frame": true,
+   "ekf_origin": [
+    33.643,
+    -117.842,
+    20.0
+   ],
+   "ext_height": true
+  },
+  "guard": {
+   "tof_stale_s": 0.3,
+   "tof_land_s": 2.0,
+   "camera_ready_s": 0.3,
+   "tof_min_valid_zones": 0,
+   "required_tof_bearings": [
+    0,
+    180
+   ],
+   "height_monitor": {
+    "enabled": false,
+    "fc_hz": 0.5,
+    "tau_s": 10,
+    "e_m": 0.7,
+    "t_s": 0.2,
+    "rate_m": 99,
+    "source_set": 3,
+    "land_delay_s": 0.5,
+    "oor_s": 0.3,
+    "skip_invalid": true,
+    "b_rate_m": 0.3,
+    "b_window_s": 10,
+    "synth": false,
+    "rng1_min": null
+   }
+  },
+  "camera": {
+   "source": "uvc",
+   "device": "/dev/video0",
+   "width": 640,
+   "height": 480,
+   "fourcc": "MJPG",
+   "rotate": 180,
+   "fps": 30,
+   "out_w": 192,
+   "out_h": 144
+  },
+  "tof": {
+   "source": "real",
+   "sensors": {
+    "front": {
+     "bearing": 0,
+     "bus": 0,
+     "addr": 41,
+     "hz": 15,
+     "n": 8,
+     "hfov": 60.0,
+     "vfov": 60.0,
+     "max_m": 3.5,
+     "flip_lr": true,
+     "flip_ud": false,
+     "transpose": true,
+     "range_kind": "radial",
+     "valid_status": [
+      5,
+      9
+     ]
+    },
+    "rear": {
+     "bearing": 180,
+     "bus": 1,
+     "addr": 41,
+     "hz": 15,
+     "n": 8,
+     "hfov": 60.0,
+     "vfov": 60.0,
+     "max_m": 3.5,
+     "flip_lr": false,
+     "flip_ud": true,
+     "transpose": true,
+     "range_kind": "radial",
+     "valid_status": [
+      5,
+      9
+     ]
+    }
+   }
+  },
+  "console": {
+   "port": 14700,
+   "handover": "hold",
+   "key_file": "/opt/ecps295/config/console.key",
+   "link_timeout_s": 1.5,
+   "lost_land_s": 20,
+   "goto_timeout_s": 90,
+   "goto_fence_margin_m": 0.4
+  },
+  "marker": {
+   "enabled": true,
+   "dictionary": "4x4_50",
+   "marker_id": 7,
+   "size_m": 0.15,
+   "hfov_deg": 70.0,
+   "pitch_deg": 12.0,
+   "hz": 10,
+   "cpus": "0-5"
+  },
+  "landmark": {
+   "enabled": false,
+   "ids": "all",
+   "positions": {},
+   "auto_register": true,
+   "max_range_m": 3.0,
+   "max_bearing_deg": 30
+  },
+  "gps_anchor": {
+   "enabled": false,
+   "tau_s": 60,
+   "dead_k": 1.0,
+   "jump_m": 1.5,
+   "hacc_max_m": 2.5,
+   "sats_min": 7,
+   "rate_max_mps": 0.1,
+   "max_m": 3.0,
+   "min_alt_m": 0.5,
+   "stream_hz": 5
+  }
+ },
+ "summary": {
+  "mode": "guided",
+  "model": "/opt/ecps295/ecps295/minifly/s7_w2map.yaml",
+  "camera": "uvc",
+  "tof": {
+   "front": {
+    "frames": 11303,
+    "errors": 0,
+    "status": "ranging",
+    "read_ms": {
+     "p50": 44.46,
+     "p95": 47.565,
+     "p99": 48.796,
+     "p100": 204.007,
+     "mean": 44.522
+    },
+    "init_s": 3.240211835
+   },
+   "rear": {
+    "frames": 11299,
+    "errors": 0,
+    "status": "ranging",
+    "read_ms": {
+     "p50": 49.048,
+     "p95": 50.425,
+     "p99": 51.368,
+     "p100": 198.997,
+     "mean": 49.15
+    },
+    "init_s": 3.4822745850000025
+   }
+  },
+  "hz": 20.0,
+  "affinity": [
+   6,
+   7
+  ],
+  "ticks": 14604,
+  "wall_s": 731.24,
+  "deadline_miss": 2,
+  "compute_ms": {
+   "p50": 23.258,
+   "p95": 26.504,
+   "p99": 27.646,
+   "p100": 425.233,
+   "mean": 23.381
+  },
+  "period_ms": {
+   "p50": 50.0,
+   "p95": 50.07,
+   "p99": 50.158,
+   "p100": 425.696,
+   "mean": 50.032
+  },
+  "stage_ms": {
+   "frame": {
+    "p50": 0.012,
+    "p95": 0.018,
+    "p99": 0.022,
+    "p100": 0.048,
+    "mean": 0.013
+   },
+   "retina": {
+    "p50": 3.761,
+    "p95": 4.528,
+    "p99": 5.092,
+    "p100": 31.553,
+    "mean": 3.835
+   },
+   "telemetry": {
+    "p50": 0.494,
+    "p95": 0.876,
+    "p99": 1.121,
+    "p100": 11.787,
+    "mean": 0.551
+   },
+   "encoder": {
+    "p50": 0.311,
+    "p95": 0.381,
+    "p99": 0.43,
+    "p100": 0.65,
+    "mean": 0.32
+   },
+   "brain": {
+    "p50": 14.808,
+    "p95": 16.076,
+    "p99": 16.88,
+    "p100": 334.862,
+    "mean": 14.866
+   },
+   "decoder": {
+    "p50": 0.096,
+    "p95": 0.108,
+    "p99": 0.12,
+    "p100": 0.236,
+    "mean": 0.097
+   },
+   "governor": {
+    "p50": 0.045,
+    "p95": 0.051,
+    "p99": 0.062,
+    "p100": 0.099,
+    "mean": 0.045
+   },
+   "struct": {
+    "p50": 2.81,
+    "p95": 5.449,
+    "p99": 6.046,
+    "p100": 56.677,
+    "mean": 2.999
+   },
+   "map": {
+    "p50": 2.717,
+    "p95": 5.346,
+    "p99": 5.951,
+    "p100": 56.59,
+    "mean": 2.904
+   },
+   "send": {
+    "p50": 0.035,
+    "p95": 0.448,
+    "p99": 0.533,
+    "p100": 3.75,
+    "mean": 0.155
+   }
+  },
+  "camera_frames": 14191,
+  "camera_decode_ms": {
+   "p50": 4.303,
+   "p95": 5.461,
+   "p99": 6.004,
+   "p100": 247.654,
+   "mean": 4.495
+  },
+  "frames_new": 12210,
+  "frames_repeated": 2426,
+  "cmd_sent": 3004,
+  "cmd_blocked": 11601,
+  "land_sent": 0,
+  "control_s": 150.3,
+  "events": [
+   [
+    143.09,
+    "companion in control"
+   ],
+   [
+    202.49,
+    "control released"
+   ],
+   [
+    256.19,
+    "companion in control"
+   ],
+   [
+    328.3,
+    "control released"
+   ],
+   [
+    620.0,
+    "companion in control"
+   ],
+   [
+    639.15,
+    "control released"
+   ]
+  ],
+  "watchdog_events": [],
+  "guard_events": [
+   [
+    65.3,
+    "home frame: take-off point = EKF (-0.07, +0.08) m"
+   ],
+   [
+    174.0,
+    "home frame: take-off point = EKF (-0.18, +0.03) m"
+   ],
+   [
+    290.75,
+    "home frame: take-off point = EKF (-0.36, -0.25) m"
+   ],
+   [
+    649.86,
+    "home frame: take-off point = EKF (-0.51, -0.08) m"
+   ]
+  ],
+  "guard_ticks": {
+   "tof_hover": 0,
+   "tof_land": 0,
+   "time_hold": 0,
+   "handover_refused": 0
+  },
+  "dt_clamped_ticks": 2,
+  "safety_events": [],
+  "struct": {
+   "struct_vetoes": 0,
+   "struct_rear_vetoes": 0,
+   "struct_pushes": 0,
+   "shield_clamp_ticks": 1138,
+   "shield_retreat_ticks": 1138,
+   "shield_unstick_ticks": 0,
+   "shield_map_ticks": 3718,
+   "shield_map_frames": 22031
+  },
+  "pil": null,
+  "console": {
+   "port": 14700,
+   "rx": 6876,
+   "tx_kB": 74134,
+   "tx_err": 0,
+   "events": [
+    [
+     24.93,
+     "console",
+     "ECPS Console (Mac) connected from <netbird-ip>"
+    ],
+    [
+     65.32,
+     "guard",
+     "home frame: take-off point = EKF (-0.07, +0.08) m"
+    ],
+    [
+     112.27,
+     "brain",
+     "escape: MDN"
+    ],
+    [
+     114.32,
+     "brain",
+     "escape: retreat, saccade right"
+    ],
+    [
+     168.82,
+     "brain",
+     "escape: MDN"
+    ],
+    [
+     170.87,
+     "brain",
+     "escape: retreat, saccade right"
+    ],
+    [
+     174.02,
+     "guard",
+     "home frame: take-off point = EKF (-0.18, +0.03) m"
+    ],
+    [
+     184.22,
+     "operator",
+     "mode HOLD (hand-over)"
+    ],
+    [
+     192.42,
+     "brain",
+     "escape: brake, saccade left"
+    ],
+    [
+     202.58,
+     "operator",
+     "mode MANUAL (ECPS Console (Mac))"
+    ],
+    [
+     217.03,
+     "operator",
+     "mode HOLD (ECPS Console (Mac))"
+    ],
+    [
+     218.87,
+     "brain",
+     "escape: DNp03, saccade left"
+    ],
+    [
+     220.52,
+     "brain",
+     "escape: DNp03, saccade left"
+    ],
+    [
+     222.52,
+     "brain",
+     "escape: DNp03, saccade left"
+    ],
+    [
+     224.02,
+     "brain",
+     "escape: DNp03, saccade left"
+    ],
+    [
+     225.25,
+     "operator",
+     "mode MANUAL (ECPS Console (Mac))"
+    ],
+    [
+     225.57,
+     "brain",
+     "escape: DNp03, saccade left"
+    ],
+    [
+     227.12,
+     "brain",
+     "escape: DNp01, saccade left"
+    ],
+    [
+     228.67,
+     "brain",
+     "escape: DNp03, saccade left"
+    ],
+    [
+     230.22,
+     "brain",
+     "escape: DNp03, saccade left"
+    ],
+    [
+     231.72,
+     "brain",
+     "escape: DNp03, saccade left"
+    ],
+    [
+     233.22,
+     "brain",
+     "escape: DNp03, saccade left"
+    ],
+    [
+     234.77,
+     "brain",
+     "escape: DNp03, saccade left"
+    ],
+    [
+     236.32,
+     "brain",
+     "escape: DNp03, saccade left"
+    ],
+    [
+     246.62,
+     "brain",
+     "escape: DNp03, saccade left"
+    ],
+    [
+     248.17,
+     "brain",
+     "escape: DNp03, saccade left"
+    ],
+    [
+     249.32,
+     "brain",
+     "escape: MDN"
+    ],
+    [
+     251.37,
+     "brain",
+     "escape: retreat, saccade left"
+    ],
+    [
+     290.77,
+     "guard",
+     "home frame: take-off point = EKF (-0.36, -0.25) m"
+    ],
+    [
+     297.32,
+     "operator",
+     "mode HOLD (hand-over)"
+    ],
+    [
+     302.55,
+     "operator",
+     "mode MANUAL (ECPS Console (Mac))"
+    ],
+    [
+     318.72,
+     "brain",
+     "escape: DNp03, saccade left"
+    ],
+    [
+     320.27,
+     "brain",
+     "escape: DNp01, saccade left"
+    ],
+    [
+     321.77,
+     "brain",
+     "escape: DNp01, saccade left"
+    ],
+    [
+     323.27,
+     "brain",
+     "escape: DNp01, saccade left"
+    ],
+    [
+     324.77,
+     "brain",
+     "escape: DNp03, saccade left"
+    ],
+    [
+     326.27,
+     "brain",
+     "escape: DNp01, saccade left"
+    ],
+    [
+     327.82,
+     "brain",
+     "escape: DNp01, saccade left"
+    ],
+    [
+     329.32,
+     "brain",
+     "escape: DNp01, saccade left"
+    ],
+    [
+     330.87,
+     "brain",
+     "escape: DNp01, saccade left"
+    ],
+    [
+     332.37,
+     "brain",
+     "escape: DNp01, saccade left"
+    ],
+    [
+     333.87,
+     "brain",
+     "escape: DNp01, saccade left"
+    ],
+    [
+     335.42,
+     "brain",
+     "escape: DNp01, saccade left"
+    ],
+    [
+     336.92,
+     "brain",
+     "escape: DNp01, saccade left"
+    ],
+    [
+     338.47,
+     "brain",
+     "escape: DNp01, saccade left"
+    ],
+    [
+     340.02,
+     "brain",
+     "escape: DNp01, saccade left"
+    ],
+    [
+     341.52,
+     "brain",
+     "escape: DNp01, saccade left"
+    ],
+    [
+     343.07,
+     "brain",
+     "escape: DNp01, saccade left"
+    ],
+    [
+     344.62,
+     "brain",
+     "escape: DNp01, saccade left"
+    ],
+    [
+     346.17,
+     "brain",
+     "escape: DNp01, saccade left"
+    ],
+    [
+     347.67,
+     "brain",
+     "escape: DNp01, saccade left"
+    ],
+    [
+     349.22,
+     "brain",
+     "escape: DNp01, saccade left"
+    ],
+    [
+     349.66,
+     "operator",
+     "mode GOTO (goal +1.14, +0.75 around obstacles)"
+    ],
+    [
+     351.08,
+     "brain",
+     "escape: DNp01, saccade left"
+    ],
+    [
+     352.58,
+     "brain",
+     "escape: DNp01, saccade left"
+    ],
+    [
+     354.08,
+     "brain",
+     "escape: DNp01, saccade left"
+    ],
+    [
+     355.63,
+     "brain",
+     "escape: DNp01, saccade left"
+    ],
+    [
+     357.13,
+     "brain",
+     "escape: DNp01, saccade left"
+    ],
+    [
+     358.68,
+     "brain",
+     "escape: DNp01, saccade left"
+    ],
+    [
+     361.13,
+     "brain",
+     "escape: DNp03, saccade left"
+    ],
+    [
+     365.68,
+     "brain",
+     "escape: DNp03, saccade left"
+    ],
+    [
+     367.28,
+     "brain",
+     "escape: DNp03, saccade left"
+    ],
+    [
+     368.83,
+     "brain",
+     "escape: DNp03, saccade left"
+    ],
+    [
+     369.4,
+     "operator",
+     "mode LAND (emergency stop)"
+    ],
+    [
+     369.4,
+     "console",
+     "EMERGENCY STOP: KILL MOTORS (ECPS Console (Mac))"
+    ],
+    [
+     369.48,
+     "console",
+     "emergency stop confirmed by the FC (COMMAND_ACK)"
+    ],
+    [
+     370.73,
+     "brain",
+     "escape: MDN"
+    ],
+    [
+     372.73,
+     "brain",
+     "escape: retreat, saccade left"
+    ],
+    [
+     377.85,
+     "operator",
+     "mode HOLD (emergency stop reset)"
+    ],
+    [
+     377.85,
+     "console",
+     "emergency stop reset (ECPS Console (Mac))"
+    ],
+    [
+     399.43,
+     "brain",
+     "escape: DNp03, saccade right"
+    ],
+    [
+     399.58,
+     "brain",
+     "escape: MDN"
+    ],
+    [
+     401.58,
+     "brain",
+     "escape: retreat, saccade right"
+    ],
+    [
+     626.73,
+     "console",
+     "link lost"
+    ],
+    [
+     628.76,
+     "console",
+     "ECPS Console (Mac) connected from <netbird-ip>"
+    ],
+    [
+     628.78,
+     "console",
+     "link restored"
+    ],
+    [
+     645.43,
+     "brain",
+     "escape: DNp03, saccade left"
+    ],
+    [
+     649.88,
+     "guard",
+     "home frame: take-off point = EKF (-0.51, -0.08) m"
+    ],
+    [
+     670.34,
+     "brain",
+     "escape: DNp03, saccade left"
+    ],
+    [
+     671.83,
+     "brain",
+     "escape: DNp01, saccade left"
+    ],
+    [
+     673.38,
+     "brain",
+     "escape: DNp03, saccade right"
+    ],
+    [
+     674.88,
+     "brain",
+     "escape: DNp03, saccade left"
+    ],
+    [
+     676.43,
+     "brain",
+     "escape: DNp01, saccade left"
+    ],
+    [
+     677.98,
+     "brain",
+     "escape: DNp01, saccade left"
+    ],
+    [
+     679.53,
+     "brain",
+     "escape: DNp01, saccade left"
+    ],
+    [
+     680.25,
+     "operator",
+     "mode LAND (ECPS Console (Mac))"
+    ],
+    [
+     681.08,
+     "brain",
+     "escape: DNp01, saccade left"
+    ],
+    [
+     682.63,
+     "brain",
+     "escape: DNp01, saccade left"
+    ],
+    [
+     684.13,
+     "brain",
+     "escape: DNp01, saccade left"
+    ],
+    [
+     685.63,
+     "brain",
+     "escape: DNp01, saccade left"
+    ],
+    [
+     686.38,
+     "brain",
+     "escape: MDN"
+    ],
+    [
+     688.43,
+     "brain",
+     "escape: retreat, saccade left"
+    ],
+    [
+     771.68,
+     "brain",
+     "escape: DNp03, saccade left"
+    ]
+   ],
+   "estop": 0,
+   "op_changes": 10
+  },
+  "marker": {
+   "frames": 7516,
+   "hits": 0,
+   "errors": 0,
+   "status": "running",
+   "det_ms": {
+    "p50": 42.619,
+    "p95": 54.992,
+    "p99": 60.705,
+    "p100": 210.591,
+    "mean": 42.646
+   },
+   "fixes": 0,
+   "state": "OFF",
+   "est": null,
+   "log": []
+  },
+  "landmark": null,
+  "gps_anchor": null,
+  "rtl": []
+ }
+}

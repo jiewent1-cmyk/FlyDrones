@@ -1,0 +1,6 @@
+0.5 armed=False mode=STABILIZE
+86.3 armed=True mode=STABILIZE
+99.4 armed=True mode=LOITER
+154.2 armed=True mode=STABILIZE
+159.1 armed=False mode=STABILIZE
+164.1 END

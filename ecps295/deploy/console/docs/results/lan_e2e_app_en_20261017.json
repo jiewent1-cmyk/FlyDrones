@@ -334,7 +334,7 @@
   [
    1.85,
    "console",
-   "ECPS Console (Mac) connected from 192.168.86.245"
+   "ECPS Console (Mac) connected from <mac-ip>"
   ],
   [
    1.85,
@@ -439,7 +439,7 @@
   [
    1.85,
    "console",
-   "ECPS Console (Mac) connected from 192.168.86.245"
+   "ECPS Console (Mac) connected from <mac-ip>"
   ],
   [
    1.85,
@@ -654,7 +654,7 @@
   [
    121.52,
    "console",
-   "ECPS Console (Mac) connected from 192.168.86.245"
+   "ECPS Console (Mac) connected from <mac-ip>"
   ],
   [
    121.52,

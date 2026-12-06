@@ -1,3 +1,5 @@
+> 中文原文 · [English version](report.en.md)
+
 # ECPS295 新硬件架构安全性消融仿真报告
 
 日期：2026-11-21

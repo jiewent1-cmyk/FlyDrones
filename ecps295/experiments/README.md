@@ -6,6 +6,12 @@ directories on the simulation PC (`~/sim/<name>`), imported 2026-11-21. Until th
 These are working copies, kept as they were run. Paths inside the scripts still point at
 `/home/jacky/sim/...`; adjust them before running elsewhere.
 
+仿真实验 PC（`~/sim/<name>`）上各实验目录里的手写脚本、任务表、参数文件、结果表和报告，2026-11-21 导入仓库。脚本里的路径仍指向
+`/home/jacky/sim/...`，在别处运行前要改。SITL 台架研究的中英双语索引：[`sitl_bench/README.md`](sitl_bench/README.md)。
+主要中文报告都有英文译文（`*.en.md`）。真机测试的数据和分析不在这里，见 [`../flight_tests/`](../flight_tests/README.md)。
+Index of the SITL bench studies (English + 中文): [`sitl_bench/README.md`](sitl_bench/README.md). The main Chinese reports
+have English translations (`*.en.md`). Real-drone test data and analyses are in [`../flight_tests/`](../flight_tests/README.md).
+
 | Directory | Source | Content |
 |---|---|---|
 | `sitl_bench/mtf01` | `~/sim/mtf01` | ArduCopter SITL study of the MTF-01 flow + range sensor (2026-11-19) |
@@ -13,10 +19,10 @@ These are working copies, kept as they were run. Paths inside the scripts still 
 | `sitl_bench/gps_flow` | `~/sim/gps_flow` | GPS + flow configuration study |
 | `sitl_bench/abs_fix` | `~/sim/abs_fix` | absolute position fix (marker) study |
 | `sitl_bench/val1` ... `val8` | `~/sim/val*` | follow-up validation rounds (2026-11-20), incl. the baro-vouches-for-rangefinder monitor (val7, val8) |
-| `sitl_bench/abl` | `~/sim/abl` | safety ablation of the new hardware layout (2026-11-21): `report.md`, `report_followup.md` (rounds 3 to 6 and Gazebo), `all_runs.csv` (10,236 SITL runs), tables per round, `gz/` (Gazebo matrices, scripts, result lines `matrix_e*.log`) |
+| `sitl_bench/abl` | `~/sim/abl` | safety ablation of the new hardware layout (2026-11-21): `report.md` ([EN](sitl_bench/abl/report.en.md)), `report_followup.md` ([EN](sitl_bench/abl/report_followup.en.md)) (rounds 3 to 6 and Gazebo), `all_runs.csv` (10,236 SITL runs), tables per round, `gz/` (Gazebo matrices, scripts, result lines `matrix_e*.log`) |
 | `sitl_bench/field1119` | `~/sim/field1119` | rehearsal of the 2026-11-19 no-GPS AUTO mission: scripts, the four run logs, `README.md` with figures |
-| `gps_hover_20261123` | `~/sim/gps_hover` | GPS + compass hover study (2026-11-23, 2250 SITL runs): scripts, job lists, result tables, `report.md`; basis of `ecps295/ecps_gps_anchor.py` |
-| `x5_20261124` | `~/sim/x5` | five-day Gazebo campaign (2026-11-24 .. 11-28, 3188 flights): control arms with the shield on, N5 acceptance, N4 stress tests, geofence drift fix, classical baseline; `runs.csv`, `twin.csv`, Chinese report `report.zh.md` |
+| `gps_hover_20261123` | `~/sim/gps_hover` | GPS + compass hover study (2026-11-23, 2250 SITL runs): scripts, job lists, result tables, `report.md` ([EN](gps_hover_20261123/report.en.md)); basis of `ecps295/ecps_gps_anchor.py` |
+| `x5_20261124` | `~/sim/x5` | five-day Gazebo campaign (2026-11-24 .. 11-28, 3188 flights): control arms with the shield on, N5 acceptance, N4 stress tests, geofence drift fix, classical baseline; `runs.csv`, `twin.csv`, Chinese report `report.zh.md` ([EN](x5_20261124/report.en.md)) |
 | `bench_20261118` | Mac | bench-day tools (`s7_watch.py`, `tof_view.py`, `flow_check.py`) and FC parameters before / after |
 | `net_detect_20261204` | Mac | cage-net detection from the forward camera (`ecps295/ecps_net.py`), measured on the console recordings of 2026-12-03: `eval_recordings.py`, result tables, the camera frames the tests use (`frames_20261203_*.npy`), `report.md` |
 | `rl_h2` | `~/sim/rl_h2` | Gazebo matrices, chain scripts and patch scripts of the hover / hold / PIL work (`hv`, `n3a`, `s5gz`-`s7gz`) |

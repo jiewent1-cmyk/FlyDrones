@@ -1,3 +1,5 @@
+> 中文原文 · [English version](README.en.md)
+
 # V8 — 真实 HeightGuard 的 SITL 验证
 
 本目录用 ArduCopter SITL 验证**机载电脑侧真实 HeightGuard**（`companion/height_guard.py`，commit b3a6691）在下视测距给出错误读数时的行为：监视器发现测距与气压高度对不上时切高度源组或落地。

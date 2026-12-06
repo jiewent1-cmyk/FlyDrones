@@ -1,0 +1,10 @@
+1.0 armed=False mode=STABILIZE
+53.9 armed=True mode=STABILIZE
+72.3 armed=True mode=LOITER
+73.1 armed=True mode=STABILIZE
+75.4 armed=True mode=LOITER
+80.0 armed=True mode=STABILIZE
+80.8 armed=False mode=STABILIZE
+84.9 ST EKF3 IMU0 stopped aiding
+84.9 ST EKF3 IMU0 started relative aiding
+85.8 END

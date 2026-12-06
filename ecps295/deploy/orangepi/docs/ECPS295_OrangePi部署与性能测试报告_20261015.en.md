@@ -1,9 +1,10 @@
 # ECPS295 Orange Pi Zero 3W: onboard deployment and performance test report
 
+> Later update (2026-12-04): sensors are fitted and the drone flew on 12-03; the MTF-01 replaced the 3901-L0X; the real FC uses EK3_SRC1_POSZ 2 / VISO_TYPE 0 (no route B); spare Pi since 11-30 with a second ground (pin 14). Current instructions: [deploy/orangepi/README.md](../README.md).
 > 2026-10-15 · Target: Orange Pi Zero 3W (Allwinner A733: 2 × Cortex-A76 @ 2.0 GHz + 6 × Cortex-A55 @ 1.8 GHz, 6 GB) ·
-> Armbian 26.8.3 / Ubuntu 26.04, kernel 6.6.98, Python 3.14.4 · Pi at `root@192.168.86.20`
+> Armbian 26.8.3 / Ubuntu 26.04, kernel 6.6.98, Python 3.14.4 · Pi at `root@<pi-ip>`
 > Chinese version: [ECPS295_OrangePi部署与性能测试报告_20261015.zh.md](ECPS295_OrangePi部署与性能测试报告_20261015.zh.md) ·
-> Deployment package: `course_files_export/deploy/orangepi/` · raw data: `data/` here, figures: `figures/`
+> Deployment package: `deploy/orangepi/` · raw data: `results/` here, figures: `figures/`
 
 ## 0. Findings
 
@@ -361,7 +362,7 @@ taskset -c 6 $PY $R/scripts/brain_bench.py --profile               # brain micro
 cd $R/twin/ecps295 && PYTHONPATH=../src:. taskset -c 6,7 $PY sil_equiv.py ../ref_s7w2map.jsonl /tmp/sil.jsonl --procs 2
 $PY $R/scripts/sitl_hil_test.py                                     # SITL link (about 2.5 min); GCS_ALIVE=1 reproduces T6′; FLIGHT_GCS=1 checks T6″; RNG_HZ=10 = latency baseline; SCENARIO=tof_boot / tof_flight / time_hold check the guard
 # on the Mac: tables and figures
-python3 deploy/orangepi/scripts/analyze_profile.py 项目文档/07_机载部署/data 项目文档/07_机载部署/figures
+python3 deploy/orangepi/scripts/analyze_profile.py deploy/orangepi/docs/results deploy/orangepi/docs/figures
 ```
 
 Data: `data/*_bench_P*` (`ticks.csv` / `system.csv` / `run.json` per run) and `data/sitl/` (`sitl_hil_pass.json`,
@@ -375,9 +376,9 @@ Data: `data/*_bench_P*` (`ticks.csv` / `system.csv` / `run.json` per run) and `d
 |---|---|---|---|
 | `mavlink-router.service` (`/usr/bin/mavlink-routerd`) | ✅ | MAVLink switch: FC UART `/dev/ttyS2` (115200, pins 11/13; `/dev/ttyS0` before 10-31, see the Serial row in §2) ↔ UDP 14560 (companion), UDP 14550 and TCP 5760 (Mission Planner). Idle while no FC is wired | CPU ≈ 0, RSS 3.5 MB |
 | `ecps-companion.service` | ❌ (installed, not enabled) | the flight program (`companion/ecps_companion.py`), shadow mode by default, pinned to cpu6-7, A76 performance governor while running. Starts and stops cleanly since the 10-16 fix (`systemctl stop` 0.34 s, Result=success) | — |
-| `netbird.service` | ✅ | NetBird remote access (added 10-16), 100.112.163.133; ssh management only, realtime data stays on the LAN | RSS 65 MB, UDP 51820 |
-| `ssh.service` | ✅ | remote login (Mac key, root / ming) | TCP 22 |
-| `systemd-networkd` + `wpa_supplicant` | ✅ | WiFi 5317 (netplan), LAN address 192.168.86.20 | — |
+| `netbird.service` | ✅ | NetBird remote access (added 10-16), <pi-netbird-ip>; ssh management only, realtime data stays on the LAN | RSS 65 MB, UDP 51820 |
+| `ssh.service` | ✅ | remote login (Mac key, root) | TCP 22 |
+| `systemd-networkd` + `wpa_supplicant` | ✅ | home Wi-Fi (netplan), LAN address <pi-ip> | — |
 | `systemd-resolved` / `timesyncd` / `journald` / `rsyslog` / `cron` / `logind` / `udevd` | ✅ | base system | — |
 | `aic8800-bluetooth` + `bluetoothd` (`hciattach /dev/ttyS1`) | ✅ | on-board Bluetooth, not used by the project | can be disabled before flight |
 

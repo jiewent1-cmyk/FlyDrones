@@ -1,3 +1,5 @@
+> 中文原文 · [English version](README.en.md)
+
 # 台式机部署（Ubuntu 24.04 + NVIDIA）
 
 目标机器：R5 7500X3D、RTX 5060、32 GB 内存，Ubuntu 24.04 装在外置 NVMe 上。

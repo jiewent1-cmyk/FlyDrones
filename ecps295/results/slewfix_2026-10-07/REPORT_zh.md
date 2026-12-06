@@ -1,3 +1,5 @@
+> 中文原文 · [English version](REPORT_en.md)
+
 # slew 修复后的复核：S8 消融是否受影响，以及手工模型与 RL 解码器的对比
 
 > 2026-10-07 · 代码：`ecps295-sim` 分支，`8b8eef9`（slew 修复）之后 · 平台：ROG Strix G733QR，Gazebo Harmonic 8.15 + ArduPilot Copter-4.7.0 SITL，内核 6.17.0-23

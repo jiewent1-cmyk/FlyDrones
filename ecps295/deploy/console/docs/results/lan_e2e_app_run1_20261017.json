@@ -91,7 +91,7 @@
     "link lost",
     "mode HOLD (console link lost)",
     "escape: DNp03, saccade left",
-    "ECPS Console (Mac) connected from 192.168.86.245",
+    "ECPS Console (Mac) connected from <mac-ip>",
     "link restored"
    ],
    "link_after": {
@@ -358,7 +358,7 @@
   [
    0.72,
    "console",
-   "console_e2e connected from 192.168.86.245"
+   "console_e2e connected from <mac-ip>"
   ],
   [
    0.72,
@@ -518,7 +518,7 @@
   [
    0.72,
    "console",
-   "ECPS Console (Mac) connected from 192.168.86.245"
+   "ECPS Console (Mac) connected from <mac-ip>"
   ],
   [
    0.72,
@@ -708,7 +708,7 @@
   [
    131.37,
    "console",
-   "ECPS Console (Mac) connected from 192.168.86.245"
+   "ECPS Console (Mac) connected from <mac-ip>"
   ],
   [
    131.37,

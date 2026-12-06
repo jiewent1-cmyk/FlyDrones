@@ -1,5 +1,7 @@
 # Project status — 2026-10-14 (23:30 PDT)
 
+> Later update (2026-12-04): this is the 10-14 snapshot. Since then: Orange Pi deployment (10-15), ground console (10-17), bench (11-18), MTF-01 + GPS (11-24), first flights (11-25), first MiniFly brain flights (12-03). See [flight tests](../flight_tests/) and [docs index](../docs/README.md). The G-dates below are the 10-14 plan.
+
 > Snapshot of the simulation and RL work on branch `ecps295-sim` across all experiment machines.
 > 中文版：[00_status.zh.md](00_status.zh.md) · reports index: [README.md](README.md)
 
@@ -51,10 +53,10 @@ desktop run nothing between 01:00 and 07:00 Los Angeles time; their runners paus
 
 | Part | Connects to | Role |
 |---|---|---|
-| Matek 3901-L0X (flow + downward ToF) | flight controller UART4 (GPS keeps only its I²C compass) | EKF velocity and height without GPS |
+| MicoAir MTF-01 (flow + rangefinder) | flight controller SERIAL4 (MAVLink) | EKF velocity and rangefinder height without GPS |
 | Orange Pi Zero 3W | flight controller UART3 (MAVLink2), powered from Vx | brain, local 3D map, safety shield |
 | 2 × VL53L7CX 8×8 ToF (60° × 60°), front and rear | Orange Pi I²C TWI0 / TWI1, 3.3 V | obstacle ranging → map → shield; front zones also feed the brain's LCn |
-| USB camera: ELP OV7725 120° or Waveshare OV9281 (global shutter) | Orange Pi USB-C | the brain's eyes; picked after a bench comparison |
+| USB camera: ELP OV7725 (640×480, 30 fps) | Orange Pi USB-C | the brain's eyes |
 | 3D-printed mounts (flow sensor, Orange Pi cover + battery deck, GPS mast) | airframe | all-up weight estimated 300–350 g |
 
 Before flight: a bench test of the two VL53L7CX (cage net and black-box detection, box tops 1–15 cm below the

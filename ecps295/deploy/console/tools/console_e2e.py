@@ -5,8 +5,8 @@ This script plays the pilot (sysid 255: arm in ALT_HOLD with an RC throttle over
 back with LOITER) and a console (ECL1 link: guidance, link loss, emergency stop), and checks what the companion and the
 flight controller do. Needs pymavlink.
 
-    python console_e2e.py --pi 192.168.86.20 --out e2e.json                 # the automated run (P1-P12)
-    python console_e2e.py --pi 192.168.86.20 --scenario app --out app.json   # pilot only: the Mac app does the E-stops
+    python console_e2e.py --pi <pi-ip> --out e2e.json                 # the automated run (P1-P12)
+    python console_e2e.py --pi <pi-ip> --scenario app --out app.json   # pilot only: the Mac app does the E-stops
 
 Phases
   P1  before the hand-over: hand-over mode HOLD acknowledged, no control
@@ -77,7 +77,8 @@ sys.path.insert(0, str(Path(__file__).resolve().parent))
 from ecl_client import Link  # noqa: E402
 
 ap = argparse.ArgumentParser(description=__doc__, formatter_class=argparse.RawDescriptionHelpFormatter)
-ap.add_argument("--pi", default="192.168.86.20")
+ap.add_argument("--pi", default=os.environ.get("ECPS_PI"), required="ECPS_PI" not in os.environ,
+                help="Pi address (or set ECPS_PI)")
 ap.add_argument("--mav", type=int, default=14651)
 ap.add_argument("--ecl", type=int, default=14701)
 ap.add_argument("--key-file", required=True, help="secure copy of the Pi's 32-byte console.key")

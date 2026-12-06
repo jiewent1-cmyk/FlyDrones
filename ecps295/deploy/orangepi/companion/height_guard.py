@@ -23,7 +23,7 @@ Defaults = level criterion only (rate criterion off, R = 99): 0 false alarms in 
 drift of 1.2 m/min, 2.5x baro noise and +-0.5 m baro steps; the rate criterion alarmed on the steps. The SITL
 barometer has no prop wash and no ground effect: check e (status()["e"]) on real flight logs before relying on E.
 
-Additions of 2026-11-22 (safety ablation, 9796 SITL flights; report 项目文档/09_台架测试/ECPS295_安全性消融_补充实验_20261121.md):
+Additions of 2026-11-22 (safety ablation, 9796 SITL flights; report 项目文档/09_台架测试/03_SITL仿真研究/ECPS295_安全性消融_补充实验_20261121.md):
   oor_s         the range is invalid (out of limits) for this long while clearly airborne: trip. Before, an out-of-range
                 reading was "not judged" and a rangefinder that went out of range for good was never caught (10/10
                 unsafe). 0/200 false trips.

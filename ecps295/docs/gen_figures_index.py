@@ -15,6 +15,7 @@ out = ecps / "docs" / "FIGURES.md"
 GROUPS = [
     ("System and architecture diagrams", ["README.md", "docs/", "rl/README.md"]),
     ("Deployment and ground console", ["deploy/"]),
+    ("Real-drone tests", ["flight_tests/"]),
     ("Experiment reports (twin, Gazebo, optimisation)", ["reports/"]),
     ("Gazebo result sets", ["results/", "gazebo/", "scripts/"]),
     ("ArduPilot SITL bench studies", ["experiments/"]),
@@ -91,6 +92,12 @@ docs = []
 for md in sorted(ecps.rglob("*.md")):
     rel = md.relative_to(ecps).as_posix()
     if any(rel.endswith(s) for s in SKIP) or ".zh." in rel and (md.parent / md.name.replace(".zh.", ".en.")).exists():
+        continue
+    first = md.read_text(encoding="utf-8").split("\n", 1)[0]
+    if first.startswith("> 中文译文"):  # Chinese translation of an English original: the original is indexed
+        continue
+    m = re.match(r"> English translation of \[([^\]]+)\]", first)
+    if m and ".zh." not in m.group(1):  # English translation whose original (not *.zh.md) is indexed already
         continue
     r = scan(md)
     if r[2] or r[3]:

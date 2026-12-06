@@ -1,8 +1,8 @@
 # ECPS295 Orange Pi Zero 3W 部署包 / deployment package
 
-部署于 2026-10-15（Orange Pi `root@192.168.86.20`，Armbian 26.8.3 / Ubuntu 26.04，内核 6.6.98，Python 3.14.4）。
-完整测试报告见 `项目文档/07_机载部署/ECPS295_OrangePi部署与性能测试报告_20261015.zh.md` / `.en.md`（中英双语）。
-Full test report: `项目文档/07_机载部署/ECPS295_OrangePi部署与性能测试报告_20261015.en.md` (+ `.zh.md`).
+部署于 2026-10-15（Orange Pi `root@<pi-ip>`，Armbian 26.8.3 / Ubuntu 26.04，内核 6.6.98，Python 3.14.4）。
+完整测试报告见 [`docs/ECPS295_OrangePi部署与性能测试报告_20261015.zh.md`](docs/ECPS295_OrangePi部署与性能测试报告_20261015.zh.md) / [英文版](docs/ECPS295_OrangePi部署与性能测试报告_20261015.en.md)。
+Full test report: [English](docs/ECPS295_OrangePi部署与性能测试报告_20261015.en.md) (+ [中文](docs/ECPS295_OrangePi部署与性能测试报告_20261015.zh.md)).
 
 ## Pi 上的布局 / Layout on the Pi (`/opt/ecps295`)
 
@@ -16,8 +16,8 @@ Full test report: `项目文档/07_机载部署/ECPS295_OrangePi部署与性能�
 | `drivers/vl53l7cx/` | ST ULD（stm32duino/VL53L7CX，BSD-3，未改动）+ Linux i2c-dev 平台层 → `linux/libvl53l7cx.so` |
 | `config/companion.yaml` | 硬件配置：模型、MAVLink、相机、两块 ToF（总线、方向翻转） |
 | `config/mavlink-router.conf` | → `/etc/mavlink-router/main.conf` |
-| `config/fc_flight.parm` | Guided 启动校验清单：GCS 失联、外部高度、围栏、RC/EKF/电池 failsafe；需由飞手在地面读写飞控后核对 |
-| `systemd/ecps-companion.service` | → `/etc/systemd/system/`（已安装，**未设开机启动**） |
+| `config/fc_flight.parm` | Guided 启动校验清单：GCS 失联、测距定高（POSZ 2）、GPS 关闭、光流方向、围栏关闭、RC/EKF/电池 failsafe；需由飞手在地面读写飞控后核对 |
+| `systemd/ecps-companion.service` | → `/etc/systemd/system/`（11-25 起开机自启；默认 shadow，B3 飞行时用 drop-in 设为 guided） |
 | `scripts/` | `install_pi.sh`、`profile_matrix.sh`、`sil_equiv.py`、`sitl_hil_test.py`、`tof_probe.py`、`cam_probe.py`、`pil_link_test.py`（PIL 报文乱序的离线测试，10-21） |
 | `build/` | mavlink-router 源码与编译、ArduPilot Copter-4.7.0 SITL（测试用） |
 | `logs/` | 每次运行一个目录：`ticks.csv`、`system.csv`、`run.json` |
@@ -25,7 +25,7 @@ Full test report: `项目文档/07_机载部署/ECPS295_OrangePi部署与性能�
 系统改动 / system changes: `/boot/armbianEnv.txt` 加 `overlays=i2c0 i2c1 uart2`（备份 `/root/ecps_backup/armbianEnv.txt.pre_ecps`；uart2 于 2026-10-31 加入，备份 `/root/ecps295_backups/20261031_uart2/`）
 → `/dev/i2c-0`（TWI0，PB2/PB3，排针 3/5）、`/dev/i2c-1`（TWI1，PB7/PB8，排针 38/40）；apt: i2c-tools meson ninja-build
 libsystemd-dev pkg-config build-essential；`mavlink-routerd` 装到 `/usr/bin`，`mavlink-router.service` 开机启动。
-飞控串口 = UART2 `/dev/ttyS2`（PB0 TX 排针 11 → 飞控 RX3，PB1 RX 排针 13 ← 飞控 TX3，GND 排针 6）。**不要接排针 8/10（UART0）**：那是 U-Boot 控制台，飞控上电后持续发送的数据会打断自动启动，Pi 开不了机（2026-10-31）。
+飞控串口 = UART2 `/dev/ttyS2`（PB0 TX 排针 11 → 飞控 RX3，PB1 RX 排针 13 ← 飞控 TX3，GND 排针 6，另加第二根地线（排针 14 → 飞控 GND，11-30 之后）。**不要接排针 8/10（UART0）**：那是 U-Boot 控制台，飞控上电后持续发送的数据会打断自动启动，Pi 开不了机（2026-10-31）。
 原有的 `uart0-pb9-pb10` overlay（`/dev/ttyS0`）和 `/root/opiRasPiUartTest` 未改动。
 
 ## 服务与进程 / Services and processes
@@ -70,21 +70,21 @@ flowchart TD
   MAN --> CON["ECPS Console.app connects<br/>HELLO heartbeat at 5 Hz<br/>guidance needs ECPS_MODE=guided"]
 ```
 
-*开机顺序：`ecps-security.service` 和 `mavlink-router.service` 开机自启，`ecps-companion.service` 已安装但不开机自启，
+*开机顺序：`ecps-security.service`、`mavlink-router.service` 和 `ecps-companion.service` 均开机自启（ecps-companion 自 11-25 起；默认 shadow，B3 用 drop-in 设 guided）。
 地面测试通过后手动 `systemctl start`。Boot order: `ecps-security.service` and `mavlink-router.service` start at boot,
-`ecps-companion.service` is installed but not enabled — it is started by hand after the ground tests. Sources:
+`ecps-companion.service` starts at boot since 11-25; it defaults to shadow, with a guided drop-in for B3. Sources:
 `scripts/install_pi.sh`, `systemd/*.service`, `config/ecps-security.nft`.*
 
 ## 常用命令 / Commands
 
-重新部署前给控制台 Mac 固定一个专用 AP 地址，并以该地址放行 MAVLink / ECL1：
-`ECPS_GCS_IP=<Mac 静态 IPv4> deploy/orangepi/scripts/deploy_to_pi.sh ...`。安装会关闭 TCP 5760，启用 nftables，
+重新部署前给控制台 Mac 连接手机热点，并以该地址放行 MAVLink / ECL1：
+`ECPS_GCS_IP=<Mac 当前热点地址> deploy/orangepi/scripts/deploy_to_pi.sh ...`。安装会关闭 TCP 5760，启用 nftables，
 只允许该地址访问 UDP 14550 / 14700；Pi 将生成 `/opt/ecps295/config/console.key`（32 字节，权限 600）。
 通过受信任的 SSH 连接将 key 安全复制到 Mac；在应用连接设置中粘贴 `base64 -i console.key` 输出，应用保存在钥匙串。
-ECL1 报文使用 HMAC-SHA256、30 秒时间窗和递增序号；更换控制 Mac 或重装前应安全备份 key。不能通过 NetBird 做飞控连接。
+ECL1 报文使用 HMAC-SHA256、30 秒时间窗和递增序号；更换控制 Mac 或重装前应安全备份 key。现场 Mac 与 Pi 都连手机热点，NetBird 用于远程管理。
 
 首次 Guided 启动会读回并比对 `fc_flight.parm` 中每个参数；不符或未响应时拒绝 Guided。参数文件列 2S 低压阈值 6.6/6.4 V（2026-11-25 复核），
-更换电池规格后重新确认。2026-11-30 起高度改为飞控直接用下视测距（`EK3_SRC1_POSZ 2`、`VISO_TYPE 0`），围栏按 11-25 决定关闭（`FENCE_ENABLE 0`）。参数文件不会由安装脚本自动写入飞控。FS_GCS_TIMEOUT 为 5 秒；应先无桨验证所有 failsafe 和围栏动作。
+更换电池规格后重新确认。2026-11-30 起高度改为飞控直接用下视测距（`EK3_SRC1_POSZ 2`、`VISO_TYPE 0`），围栏关闭（FENCE_ENABLE 0）（`FENCE_ENABLE 0`）。参数文件不会由安装脚本自动写入飞控。FS_GCS_TIMEOUT 为 5 秒；应先无桨验证所有 failsafe 和围栏动作。
 
 ```sh
 R=/opt/ecps295; PY=$R/venv/bin/python
@@ -118,17 +118,19 @@ to the Pi. All flows start from ROG, over the LAN. See §10 of the report.
 $PY $R/companion/ecps_companion.py --mode guided --pil 14600 --url udpin:0.0.0.0:14561 --seed <k> \
     --set safety.max_flight_s=420 --affinity 6,7 --tag pil_<name> --log-dir $R/logs/pil
 # ROG（不加 --ext-height：路线 B 高度由 Pi 发送 / no --ext-height, the Pi sends route B）
-INST=0 ECPS_SIMCLOCK=1 ECPS_TOF_CONE3D=1 ECPS_PIL=192.168.86.20:14600 \
-  SITL_EXTRA=--serial2=udpclient:192.168.86.20:14561 NAV=flow EXTRA_PARM=<parms> \
+INST=0 ECPS_SIMCLOCK=1 ECPS_TOF_CONE3D=1 ECPS_PIL=<pi-ip>:14600 \
+  SITL_EXTRA=--serial2=udpclient:<pi-ip>:14561 NAV=flow EXTRA_PARM=<parms> \
   bash run_matrix_mine.sh <matrix> <log>      # 每行 / line: <tag> <world> s7_w2map@intact <k> --mode patrol --seconds 120 ...
 ```
+
+ecps-wifi-prefer.service 让手机热点优先（见 system/）。
 
 Pi 只在 ROG 置位 go（巡逻阶段）时接管，go 归零后自行退出 / the Pi takes control only while ROG sets go and exits when it drops.
 
 ## 重新部署 / redeploy (from the Mac)
 
 ```sh
-deploy/orangepi/scripts/deploy_to_pi.sh <rog_tree_with_src_and_ecps295> <twin_tree_with_src_and_ecps295> root@192.168.86.20
+deploy/orangepi/scripts/deploy_to_pi.sh <rog_tree_with_src_and_ecps295> <twin_tree_with_src_and_ecps295> root@<pi-ip>
 ```
 
 ## 地面控制台 / ground console (2026-10-17)
@@ -136,15 +138,15 @@ deploy/orangepi/scripts/deploy_to_pi.sh <rog_tree_with_src_and_ecps295> <twin_tr
 `companion/console_link.py`：把大脑、相机、局部 3D 地图、飞行状态推给 Mac 控制台（`deploy/console`，`ECPS Console.app`），
 接收指引（悬停 / 巡逻 / 前往目标 / 手动 / 降落）和急停。`config/companion.yaml` 的 `console.port: 14700` 打开它，
 `--console 0` 关闭；没有控制台连接时控制路径不变。协议、指引层和急停语义见模块文件头和
-`项目文档/08_地面控制台/ECPS295_地面控制台设计与测试报告_20261017.md`（仓库里在 `deploy/console/docs/`）。
+[`deploy/console/docs/ECPS295_地面控制台设计与测试报告_20261017.md`](../console/docs/ECPS295_地面控制台设计与测试报告_20261017.md)。
 `companion/sitl_world.py` 只用于 SITL 测试（`--tof sitl:<layout.json>`：两块 ToF 由 SIM_STATE 真值 + 场地布局模拟）。
 `camera.py` 现在保留最后一帧彩色图（`last_bgr`，控制台的彩色画面用）。
 
 The console link is off unless configured; see the module docstring for the protocol (ECL1 over UDP 14700), the
 operator layer (applied before the safety governor) and the emergency-stop semantics. **Deployed to `/opt/ecps295` on
 2026-10-17 03:16** (backup of the replaced files: `/root/ecps295_backups/20261017_pre_console/` on the Pi); tested
-there over the LAN against SITL with the production ports (`deploy/console/tools/sitl_rig.py --deployed`), not yet on
-the real drone. `ecps-companion.service` is unchanged (disabled, shadow): in shadow mode the console shows everything
+there over the LAN against SITL with the production ports (`deploy/console/tools/sitl_rig.py --deployed`), used on
+the real drone (flight_tests/). `ecps-companion.service` starts at boot since 11-25, default shadow; B3 used a guided drop-in: in shadow mode the console shows everything
 and its emergency stop works, but guidance needs `ECPS_MODE=guided`.
 
 ## 目标识别与追踪 / ArUco target tracking (2026-10-18)

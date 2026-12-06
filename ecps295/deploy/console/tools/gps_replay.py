@@ -54,7 +54,7 @@ import time
 from pymavlink.dialects.v20 import ardupilotmega as mav
 
 DEFAULT_CSV = ("/Users/jacky_tan/Documents/UCI/课程文件/ECPS295/course_files_export/"
-               "项目文档/09_台架测试/实测_20261125/e3_gps_static_20261125_145125.csv")
+               "项目文档/09_台架测试/02_实测记录与分析/实测_20261125/e3_gps_static_20261125_145125.csv")
 
 # The console is a ground station with sysid 250, compid 190 (FCLink.swift).
 GCS_SYSID = 250

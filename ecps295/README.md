@@ -1,28 +1,47 @@
-# ecps295: digital twin of the ECPS 295 course drone
+# ecps295: the ECPS 295 drone, from digital twin to real flights · 从数字孪生到真机飞行
 
 <p align="center"><img src="../assets/art/hero.jpg" alt="A fruit fly linked to a quadcopter by streams of light" width="100%"></p>
 
-Simulation work for UCI ECPS 295 (Fall 2026), following the course's phase-1 simulation route.
-Nothing under `src/flydrones/` is modified; everything here subclasses or drives upstream code.
+Project work for UCI ECPS 295 (Fall 2026): the Gazebo / SITL digital twin, the MiniFly brain and safety layers, the
+Orange Pi onboard program, the ground console and the real-drone tests. The code subclasses or drives the upstream
+FlyDrones core in `../src/flydrones/`; the only project changes there are three fixes in `safety.py` (slew sign bug,
+NaN guards, geofence inward push).
+UCI ECPS 295（2026 秋）的项目工作：Gazebo / SITL 数字孪生、MiniFly 大脑和安全层、Orange Pi 机载程序、地面控制台和真机测试。
+代码继承或调用 `../src/flydrones/` 里的上游核心；项目对上游的改动只有 `safety.py` 的三处修正。
 
 > **Reports · 实验报告 →** [`reports/`](reports/README.md) (English + 中文, with figures) ·
 > S8 ablation full report: [`results/ablation_2026-10-06/REPORT_zh.md`](results/ablation_2026-10-06/REPORT_zh.md) ·
 > CMA-ES / RL: [`rl/README.md`](rl/README.md)
 
 <p align="center"><img src="../assets/art/sim.jpg" alt="A quadcopter weaving through obstacles in a GPS-free simulation" width="80%"></p>
+> **Real-drone tests · 真机测试 →** [`flight_tests/`](flight_tests/README.md) (English + 中文): sensor acceptance, first flights
+> and crashes (11-25), static GPS (11-26), cage LOITER fix (12-02), **first MiniFly brain flights (12-03)** with run data and the
+> crash investigation · 传感器验收、首飞与摔机、静态 GPS、网笼 LOITER 修正、**MiniFly 首次真机飞行**的运行数据与坠机排查
+>
 > Documentation (architecture, hardware, FC parameters, simulation guide, flight-test plan, glossary): [`docs/`](docs/README.md)
 > All figures and diagrams on one page · 全部图表总览：[`docs/FIGURES.md`](docs/FIGURES.md) · 中文系统图册：[`docs/DIAGRAMS.zh.md`](docs/DIAGRAMS.zh.md)
 
 ## At a glance · 概览
 
+**Real drone, 2026-12-03 · 真机（2026-12-03）.** The MiniFly brain flew the real drone for the first time: 9/9 hand-overs,
+425 s under brain control, about 84 m of patrol at 0.25 m/s, about 17,000 ticks of 50 ms with none late, 29 geofence
+turn-backs, console RTL in 17.5 s. Four upsets: one net strike (the thin net is invisible to the ToF sensors) and motor
+M1 losing thrust three times (bad signal-wire contact, repaired that night, not yet flight-verified). On the real drone the retreat reflex follows
+altitude and the brain's throttle is a constant climb; both are open. Details: [flight_tests/](flight_tests/README.md).
+MiniFly 大脑第一次驾驶真机：9/9 接管，大脑控制 425 s，以 0.25 m/s 巡航约 84 m，约 1.7 万个 50 ms 周期无超时，围栏掉头 29 次，
+控制台返航 17.5 s。四次失控：撞网 1 次（ToF 看不到细网），M1 三次失去推力（信号线接触不良，当晚已修，尚未飞行验证）。真机上后退反射跟随高度、
+大脑油门恒为爬升，这两个问题尚未解决。详见 [flight_tests/](flight_tests/README.md)。
+
+
 A FlyDrones MiniFly connectome brain flies the 2S course quadrotor through ArduPilot, in a Gazebo twin of the
-final hardware: fisheye camera, 3901-L0X optical flow + ToF, **no GPS**. Since 2026-10-14 the final hardware also
+hardware as designed before the field work (fisheye camera, 3901-L0X optical flow + ToF, **no GPS**; the real drone now
+carries an MTF-01 instead). Since 2026-10-14 the final hardware also
 carries **one VL53L7CX 8×8 ToF facing forward and one facing backward**; the companion builds a local 3D occupancy
 map from them and a velocity-level safety shield constrains the brain's commands ("the brain decides, the shield
 constrains"; Gazebo lowbox 0/50 and cage20 0/8 runs with contact vs 11/50 and 1/8 without, see
 [report 7](reports/07_range_sensing_shield.en.md)).
-FlyDrones 的 MiniFly 连接组大脑通过 ArduPilot 驾驶 2S 课程四旋翼，运行在最终硬件的 Gazebo 孪生中
-（鱼眼相机、3901-L0X 光流 + ToF、**无 GPS**）。10-14 起最终硬件还加装**前后各一块 VL53L7CX 8×8 ToF**：机载计算机用它们建
+FlyDrones 的 MiniFly 连接组大脑通过 ArduPilot 驾驶 2S 课程四旋翼，运行在现场测试前设计的硬件的 Gazebo 孪生中
+（鱼眼相机、3901-L0X 光流 + ToF、**无 GPS**；实机现已换成 MTF-01）。10-14 起最终硬件还加装**前后各一块 VL53L7CX 8×8 ToF**：机载计算机用它们建
 局部 3D 占据地图，速度级安全层据此约束大脑的指令（"大脑负责意图，安全层负责约束"；Gazebo lowbox 有接触 0/50、cage20 0/8，
 不加测距时为 11/50、1/8，见[报告七](reports/07_range_sensing_shield.zh.md)）。
 
@@ -30,12 +49,13 @@ FlyDrones 的 MiniFly 连接组大脑通过 ArduPilot 驾驶 2S 课程四旋翼�
 
 | Part · 部件 | Connects to · 接到 | Role · 作用 |
 |---|---|---|
-| Matek F405-WMO, ArduCopter 4.7 (custom build: optical flow + MSP) | — | attitude / position control, EKF3 on flow + ToF + baro · 姿态位置控制、EKF |
-| Matek 3901-L0X (PMW3901 flow + VL53L0X ToF, facing down) | FC UART4 (MSP); GPS keeps only its I²C compass | horizontal velocity and height without GPS · 无 GPS 定位 |
-| Orange Pi Zero 3W (Allwinner A733) | FC UART3, MAVLink2; powered from Vx | MiniFly brain, local 3D map, safety shield; route B height · 大脑、地图、安全层 |
+| Matek F405-WMO, ArduCopter 4.7.0 (custom "flowgate" build, 11-30: optical flow zeroed near the ground) | — | attitude / position control; EKF3: velocity from flow, height from the rangefinder, yaw from the gyro only (`EK3_SRC1_YAW 0`); GPS off · 姿态位置控制、EKF |
+| MicoAir MTF-01 (optical flow + rangefinder, facing down) | FC SERIAL4 (MAVLink) | horizontal velocity and height without GPS · 无 GPS 定位 |
+| HGLRC M100 Pro (GPS + compass) | FC | GPS disabled (`GPS1_TYPE 0`); only the compass is enabled, for the arming check · GPS 关闭，只启用罗盘（用于解锁检查） |
+| Orange Pi Zero 3W (Allwinner A733) | FC UART3, MAVLink2 (Pi `/dev/ttyS2`, pins 11 / 13, GND 6 + 14); powered from Vx | MiniFly brain, local 3D map, safety shield · 大脑、地图、安全层 |
 | 2 × VL53L7CX 8×8 ToF (60° × 60°), front + rear | Orange Pi I²C TWI0 / TWI1, 3.3 V | obstacle ranging → map → shield · 避障测距 |
-| USB UVC camera: ELP OV7725 120° or Waveshare OV9281 (global shutter), chosen after a bench test | Orange Pi USB-C | the brain's eyes · 大脑的视觉输入 |
-| 3D-printed PETG parts: 3901-L0X mount, Orange Pi cover + battery deck, GPS mast | airframe | mounting · 结构件 |
+| USB UVC camera: ELP OV7725 120° (640×480, 30 fps) | Orange Pi USB-C | the brain's eyes · 大脑的视觉输入 |
+| 3D-printed PETG parts: flow-sensor mount (as-fitted version to be confirmed · 实装版本待确认), Orange Pi cover + battery deck, GPS mast, ToF mounts | airframe | mounting · 结构件 |
 
 How the parts talk to each other on the real drone, and what stands in for them in simulation (dashed).
 各部件之间的连接，以及仿真中替代它们的部分（虚线）。
@@ -45,7 +65,7 @@ flowchart LR
   subgraph SENS["Sensors"]
     CAM["USB UVC camera<br/>640x480, 30 fps"]
     TOF["2 × VL53L7CX 8×8<br/>front + rear, 15 Hz"]
-    DOWN["Matek 3901-L0X<br/>flow + down ToF"]
+    DOWN["MicoAir MTF-01<br/>flow + rangefinder"]
   end
   subgraph OPI["Orange Pi Zero 3W"]
     COMP["ecps_companion.py<br/>20 Hz: retina, MiniFly, decoder,<br/>local map, shield, governor"]
@@ -61,7 +81,7 @@ flowchart LR
   end
   CAM -->|"USB"| COMP
   TOF -->|"I²C TWI0 / TWI1"| COMP
-  DOWN -->|"MSP, UART4"| FC
+  DOWN -->|"MAVLink, SERIAL4"| FC
   COMP <-->|"UDP 14560"| MR
   MR <-->|"MAVLink2, UART3"| FC
   RC -->|"CRSF"| FC
@@ -121,6 +141,11 @@ flowchart LR
 The sections below are the lab notebook: setup, commands and raw tables in the order the work was done.
 以下各节是实验记录：按时间顺序记录的环境、命令和原始表格。
 
+> **Later update (2026-12-04):** the notebook describes the pre-field configuration (3901-L0X, route B). The real drone
+> now uses an MTF-01 with `EK3_SRC1_POSZ 2` and `GPS1_TYPE 0`; see [flight_tests/](flight_tests/README.md).
+> **后续更新（2026-12-04）：** 以下记录对应现场测试前的配置；实机已换 MTF-01、测距定高、GPS 关闭，见
+> [flight_tests/](flight_tests/README.md)。
+
 ## Layers
 
 | Layer | What | Files |
@@ -149,7 +174,7 @@ flowchart TD
     P4B["Orange Pi: ecps_companion.py --pil<br/>real CPU, RealDrone backend, watchdogs"]
   end
   subgraph M5["Real drone"]
-    R5["real: Orange Pi, camera, VL53L7CX,<br/>F405-WMO, 3901-L0X"]
+    R5["real: Orange Pi, camera, VL53L7CX,<br/>F405-WMO, MTF-01"]
   end
   CODE --> T1
   CODE -->|"mavlink_twin.py only"| S2

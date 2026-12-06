@@ -36,7 +36,7 @@ Terms, stage names and configuration names used across the reports, the lab note
 | SafetyGovernor | upstream command limits: clamps, slew, ceiling, geofence, battery, brain watchdog |
 | StructGuard | S1–S3 structural rules (`ecps_struct.py`) |
 | RangeShield | velocity-level control-barrier-function filter on ToF ranges (S4) |
-| LocalMap | S7 local 3D occupancy map from the two 8×8 ToF boards (`ecps_map.py`, pending push) |
+| LocalMap | S7 local 3D occupancy map from the two 8×8 ToF boards (`ecps_map.py`) |
 | MavlinkTwin / `mavlink_twin.py` | ECPS MAVLink backend: route B, companion heartbeat, stream requests, simulated ToF |
 | fast twin | `rl/twin.py`, the kinematic simulator used for screening and CMA-ES |
 | gates / anchors | `rl.gates`: sensory gate, smoke tests and bit-identical result hashes across machines |
@@ -45,11 +45,11 @@ Terms, stage names and configuration names used across the reports, the lab note
 
 | Term | Meaning |
 |---|---|
-| route B | the companion sends height above the *floor* as ExtNav z (`VISION_POSITION_ESTIMATE`); fixes the low-box height corruption |
+| route B | the companion sends height above the *floor* as ExtNav z (`VISION_POSITION_ESTIMATE`); fixes the low-box height corruption (simulation; the real drone has used the rangefinder, `EK3_SRC1_POSZ 2`, since 11-30) |
 | ExtNav | ArduPilot external navigation source (`EK3_SRC1_POSZ 6`, `VISO_TYPE 1`) |
-| EKF3 | ArduPilot's state estimator; here fused optical flow + ToF + ExtNav z + IMU + compass |
+| EKF3 | ArduPilot's state estimator; on the real drone it fuses optical flow + rangefinder + IMU, with gyro-only yaw (simulation: ExtNav z and compass yaw) |
 | GUIDED | ArduPilot mode that accepts velocity targets from the companion |
-| MSP | MultiWii Serial Protocol; how the 3901-L0X talks to the FC |
+| MSP | MultiWii Serial Protocol; used by the earlier 3901-L0X; the MTF-01 now fitted uses MAVLink |
 | CRSF | ELRS receiver protocol |
 | companion failsafe | FC treats the companion (sysid 254) as a GCS; heartbeat lost 2 s → land |
 | SITL | ArduPilot software-in-the-loop |

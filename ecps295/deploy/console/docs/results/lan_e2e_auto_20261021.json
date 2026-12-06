@@ -73,7 +73,7 @@
     "escape: brake, saccade left",
     "link lost",
     "mode HOLD (console link lost)",
-    "console_e2e connected from 192.168.86.245",
+    "console_e2e connected from <mac-ip>",
     "link restored"
    ]
   },
@@ -348,7 +348,7 @@
   [
    0.06,
    "console",
-   "console_e2e connected from 192.168.86.245"
+   "console_e2e connected from <mac-ip>"
   ],
   [
    0.06,
@@ -518,7 +518,7 @@
   [
    105.87,
    "console",
-   "console_e2e connected from 192.168.86.245"
+   "console_e2e connected from <mac-ip>"
   ],
   [
    105.87,

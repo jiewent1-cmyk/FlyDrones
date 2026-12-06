@@ -1,3 +1,5 @@
+> 中文原文 · [English version](report.en.md)
+
 # 用 GPS 和罗盘改善悬停漂移：仿真研究报告
 
 日期：2026-11-23
