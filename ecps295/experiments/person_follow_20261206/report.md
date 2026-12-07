@@ -2,8 +2,8 @@
 
 Status: written, tested offline (closed loop with a stand-in detector, Monte Carlo of 3000 flights, the real network
 on the 12-03 recordings, the companion on the Mac with replayed frames) and in Gazebo with the real network in the
-loop (130 flights and 360 still frames with rendered people, 12-06 and 12-07). The Gazebo flights found three
-defects of the follow layer, all fixed and flown again there; what is open is under "What is left". The layer is
+loop (169 flights and 360 still frames with rendered people, 12-06 and 12-07). The Gazebo flights found five
+defects of the follow layer and one of the range shield with people, all fixed and flown again there; what is open is under "What is left". The layer is
 meant for one person in the camera's view (decision of 12-07). The Pi's time per frame was measured on 12-07
 beside the running companion: 110 ms at 320 (see "On the Pi"). **Not flown, and switched off on the Pi.** Branch
 `feat/person-follow`.
@@ -176,15 +176,17 @@ Run on the simulation PC on 12-06, after the first commit of this study. Files: 
 lists, tables, figures), `ecps295/person_gz.py`, `ecps295/person_scn.py`, `ecps295/gazebo/gen_person_world.py`,
 `person_mover.py`, `person_static.py`, `person_static_eval.py`, `ecps295/scripts/person/`.
 
-**Results in short** (130 flights, 127 with people):
+**Results in short** (169 flights, 166 with people):
 
-- Locked in 127 of 127 flights, always first on the person of the scenario. A standing person is faced within 0.3 deg
+- Locked in 166 of 166 flights, always first on the person of the scenario. A standing person is faced within 0.3 deg
   and kept at the standoff by the layer's own reading; a person walking past at 1 m/s is followed 85 % to 92 % of the
   time at 5 Hz, 62 % at 3 Hz.
 - **No forward command from the person layer with a person within 1.5 m ahead, in any flight.** In 3 of the 12
-  flights with a forced escape the range shield, which acts after the layer, moved the drone toward the person for
-  0.05 s, 0.1 s and 0.95 s at up to 0.08 m/s: it was backing off a box 0.1 m to 0.2 m behind the drone (see "After an
-  escape of the brain"). No lock in three flights with nobody there. No contact with the nets or the boxes.
+  forced-escape flights before the change of 12-07 b the range shield, which acts after the layer, moved the drone
+  toward the person for 0.05 s, 0.1 s and 0.95 s at up to 0.08 m/s, backing off a box behind the drone. People are
+  constraints of the shield now: in the 23 forced-escape and approach flights since, no velocity toward a person
+  (one tick with forward +0.04 had lateral +0.13 away from them). No lock in three flights with nobody there. No
+  contact with the nets or the boxes.
 - Distance: a 1.9 m person reads 11 % to 21 % near, a 1.2 m person 31 % to 42 % far by body height. The feet rule,
   added for this, brings the short person to 1 % to 4 % near on still frames and 11 % to 15 % near in flight.
 - **Defect 1, fixed:** somebody who walked across 0.9 m in front of the followed person took the lock, in 6 of 6
@@ -195,9 +197,11 @@ lists, tables, figures), `ecps295/person_gz.py`, `ecps295/person_scn.py`, `ecps2
   layer read the box cut by the frame's edge as the person's place, 10 deg at the median and up to 27 deg toward the
   middle, and turned the wrong way or stopped short of them. After the fix: 12 forced escapes, the drone faced the
   person again within 1.7 s after every one (before: 8.0 s at worst, over 1.7 s after 7 of 12).
-- **Open:** the brain's escapes turn the drone away from a person standing close, and the range shield can push it
-  toward them (both in the pilot stack, left as they are for now); a person who walks off fast from 0.6 m is lost
-  in 12 of 27 such walk-offs, for about 5 s in 11 of them; a person coming from behind is not seen. With two people in view, after a
+- **Defects 4 and 5, fixed on 12-07:** a person walking off fast from 0.6 m was lost in 12 of 27 walk-offs (the
+  distance reading steps past the gate), and a person matched again after an escape kept a stale distance and was
+  lost again. After the fixes: 35 of 35 walk-offs kept (arms m and q).
+- **Open:** the brain's escapes turn the drone away from a person standing close (pilot stack, left as it is for
+  now); a person coming from behind is not seen. With two people in view, after a
   search the layer follows whoever it finds first (4 of 10 `pair` flights ended on the other person): outside the
   intended use.
 
@@ -262,14 +266,15 @@ colour weight doubled), 16 flights with the rule for a person in front alone (ar
 with the final code (`k5`, `kg`, `k3`): the two-people and the approach scenarios again, and one flight each of six
 one-person scenarios against regressions.
 
-**12-07**: 28 flights (list `v4`). 12 with a forced escape (scenario `approach_kick`: `approach_fast`, and each
+**12-07**: 28 flights (list `v4`), then 23 (list `v5`, arm `m`: people in the range shield and the walk-off
+re-anchor) and 16 (list `v6`, arm `q`: and the re-anchor after an occlusion); see "12-07 b and c". 12 with a forced escape (scenario `approach_kick`: `approach_fast`, and each
 time the person comes within 1.7 m the harness replaces the pilot's command by an escape at the full yaw rate for
 2.0 s, to the right the first time and to the left the second), 3 Hz and 5 Hz, three flights each with the code of
 12-06 (`o3`, `o5`) and with the code of 12-07 (`n3`, `n5`). And 16 flights with the code of 12-07 against
 regressions: the approach scenarios, `cross`, `walk_by`, `orbit_in`, `stand_in`, `stand_short`, `pair`, `leave`,
 `behind`.
 
-130 flights, two at a time; all 130 gave a result. Tables per arm: `python3 gazebo/tables.py`; one row per flight:
+169 flights, two or three at a time; all 169 gave a result. Tables per arm: `python3 gazebo/tables.py`; one row per flight:
 `gazebo/flights.csv`; the job lists: `gazebo/lists/`. The sections "One person" and "People who come close" are the
 first batch; what the later flights changed is in the two sections after them.
 
@@ -281,8 +286,8 @@ first batch; what the later flights changed is in the two sections after them.
   0.49 s old when the layer used it.
 - A step that looks through two windows (a window that cut a box is followed by the whole frame) takes two delays,
   as it will on the Pi. In the 3 Hz arm the 95th percentile of the frame interval is 0.67 s.
-- The mover sent 314542 poses, none failed. The detector raised no error.
-- No contact with the nets or the boxes in 130 flights. EKF position error at most 0.27 m. The drone hovers with
+- The mover sent 403539 poses, none failed. The detector raised no error.
+- No contact with the nets or the boxes in 169 flights. EKF position error at most 0.27 m. The drone hovers with
   0.2 m between its prop tips and the nearest box in most scenarios; the smallest gap was 0.07 m in the first 102
   flights and 3 mm in one forced-escape flight with the code of 12-06 (the brain's own escapes, backward, after the
   forced one).
@@ -493,7 +498,7 @@ Offline: 0 s turned away in 32 of 32 flights, and two checks in `person_follow_t
 code: in 5 of 6 approach flights the nose stayed on the person the whole time they were near, with one lock from
 start to end, and the drone backed off for 5.0 s to 9.1 s per flight (before: 1.8 s to 9.1 s).
 
-**What is left** (3 Hz, `approach_fast`, the sixth flight):
+**What is left** (3 Hz, `approach_fast`, the sixth flight; status of 12-07 at the end of each item):
 
 - **The brain's escapes turn the drone away from a person standing close.** Left as it is for now (decision of
   12-07). In this flight two escapes fell on the
@@ -506,7 +511,8 @@ start to end, and the drone backed off for 5.0 s to 9.1 s per flight (before: 1.
 - **A fast walk-off from very near drops the lock**, at 3 Hz and, as the flights of 12-07 showed, at 5 Hz too. The
   reading steps from the feet rule (30 % to 40 % near at under 1.3 m, the box cut at the top) to the body-height
   rule: 0.49 m to 0.62 m in one frame against a gate of 0.43 m. LOST, then SEARCH, and the same person is locked
-  again about 5 s later, standing in front of the drone. No safety effect. Counts in the next section.
+  again about 5 s later, standing in front of the drone. No safety effect. Counts in the next section; fixed on
+  12-07 (section "12-07 b and c").
 
 ### After an escape of the brain: the layer turned the wrong way
 
@@ -609,6 +615,46 @@ from-behind scenarios: as before.
   with the person lost already or off the nose.
 
 
+### 12-07 b and c: people in the range shield, and two more ways the lock was lost
+
+Three changes after the forced-escape flights, each found in Gazebo, made, checked offline and flown again.
+
+1. **People are constraints of the range shield** (`ecps_struct.RangeShield`, `person.layer.range_shield`, true).
+   Every person the layer knows of within `person_m` (1.5 m: the followed person's prediction, anybody seen in the
+   last `shield_s`) gives the shield "no velocity toward them", in escapes too. People are kept first, then the
+   obstacle bounds nearest first; zero when nothing else is feasible. The safety governor stops the horizontal
+   motion if its axis limits would turn the result toward a person. Without people the shield's output is
+   unchanged (3797 recorded ticks replayed). Unit check of the Gazebo case (box 0.1 m at -130 deg, person 0.67 m
+   ahead, escape backward): before forward +0.18 lateral +0.24, now forward 0.00 lateral +0.39.
+2. **Walk-off from close** (`_match`): after a top-cut feet reading, a single box in the frame beyond the gate on
+   the far side, within 6 deg in bearing and colour similarity 0.5 or more, on two frames in a row, re-anchors the
+   distance and gives no speed. Replays of the 12 losses of the earlier flights: all kept.
+3. **Matched again after an occlusion** (`_match`, `reacq_anchor`): flown with change 2, a person who walked off
+   while an escape had turned the camera away was seen again at 2.1 m; the match moved the estimate only half way
+   (0.82 m to 1.26 m), the next frames' readings of 2.3 m to 3.0 m were beyond the gate, LOST again and a search of
+   21 s. A match after `occl_s` (2 s) without one now sets the distance to the reading. Replays of all flights:
+   losses 73 to 70 (one person, 109 flights) and 62 to 57 (two people, 44), time on the other person unchanged.
+
+Changes 1 and 2 were written by Codex workers (gpt-6.2-sol) and reviewed; change 3 in the main session.
+
+| Code | Walk-offs from 0.6 m at 1 m/s, layer following and facing: kept | Forced escapes: facing the person again, median / worst | Lost after an escape | Velocity toward a person within 1.5 m |
+|---|---|---|---|---|
+| 12-07 (n) | 7 of 15 | 1.50 s / 1.70 s | 6 of 12 | 0.95 s in 1 of 6 flights (shield) |
+| 12-07 b (m: 1 + 2) | 17 of 17 | 1.55 s / 1.95 s | 4 of 12 | none |
+| 12-07 c (q: 1 + 2 + 3) | 18 of 18 | 1.50 s / 1.60 s | 3 of 12 | none |
+
+Regressions, arms m and q (39 flights): `cross` 5 flights 99.6 % to 99.8 % on the followed person; `pair` 86 % and
+96 %; `walk_by` 95 % / 96 % at 5 Hz, 63 % / 64 % at 3 Hz (as before); `behind`, `stand_in`, `leave`, `orbit_in`,
+`approach_short`, `approach_slow` as before. With the brain's escapes left as they are, the nose is still more than
+45 deg off a person within 1 m for 2 s to 4 s in the forced-escape flights (two escapes of 2 s each) and in two
+`approach_fast` flights with several escapes of the brain.
+
+Tests: `person_follow_test.py` 76 of 76. Monte Carlo of 3000 flights with all three changes (`sim/logic_mc.md`):
+good follow within 1 point on every arm (jitter 0.15: 54.2 % to 56.7 %), flights with an advance 2.0 % to 1.5 %
+in the base arm. Two-person episodes ending on the other person: unchanged at 5 Hz (4 of 49) and 3 Hz (6 of 49),
+more at 2 Hz (10 to 15 of 49) and 1 Hz (10 to 12): with change 3 a slow detector re-anchors on whoever it sees
+after an occlusion. Outside the intended use (one person in view).
+
 ### The short person and the feet rule
 
 | 1.22 m person, 5 Hz | Feet rule on (`feet_deg` 12) | Body-height rule alone |
@@ -684,9 +730,7 @@ times for the same minutes come from its `ticks.csv` (same monotonic clock). Scr
 - Left as they are by the decision of 12-07: the brain's escapes with a person close (pilot stack), and whom the
   layer locks on after a search (no memory of who was followed): the layer is used with one person in the camera's
   view.
-- Open after the flights of 12-07: the range shield against a person in front when an obstacle is behind the drone
-  (pilot stack; the shield does not know about people), and the walk-off from close (the step of the distance
-  reading from the feet rule to the body-height rule).
+- The range shield's person constraints, the walk-off and the occlusion re-anchor: Gazebo and offline only.
 - Camera pitch, and a check of the distance against a tape measure (the feet rule's bias with it).
 - Flight frames in colour at full resolution: detection and false-alarm rates.
 - Merge with `feat/net-detect`: `ecps_companion.py` and `companion.yaml` conflict (adjacent sections), the rest
@@ -705,7 +749,7 @@ python3 ecps295/experiments/person_follow_20261206/make_figures.py
 python3 ecps295/gazebo/gen_person_world.py <worlds dir> <models dir> <out dir> cage20 --still   # cage world with four people, and the still-frame world
 bash ecps295/scripts/person/still.sh ecps295_cage20_pp_still c20b "-25,0,25"     # 360 still frames and their table (paths of the simulation PC inside)
 source ecps295/experiments/person_follow_20261206/gazebo/env.sh                  # the flight configuration of every batch (gazebo/run.sh wraps the next line)
-bash ecps295/scripts/person/run_matrix_par_person.sh <list> <log> 2              # one flight per line of gazebo/lists/*.txt, two at a time (v4.txt: the flights of 12-07)
+bash ecps295/scripts/person/run_matrix_par_person.sh <list> <log> 2              # one flight per line of gazebo/lists/*.txt, two at a time (v4.txt, v5.txt, v6.txt: the flights of 12-07)
 python3 ecps295/experiments/person_follow_20261206/gazebo/collect.py <runs dir> flights.csv gazebo/lists/*.txt
 python3 ecps295/experiments/person_follow_20261206/gazebo/tables.py              # tables per arm
 python3 ecps295/experiments/person_follow_20261206/gazebo/make_figures.py        # fig3, fig4

@@ -21,14 +21,15 @@ ARMS = [("d5", "5 Hz / 0.15 s"), ("d3", "3 Hz / 0.30 s"), ("d2", "2 Hz / 0.45 s"
         ("o5", "5 Hz, code of 12-06, forced escape"), ("o3", "3 Hz, code of 12-06, forced escape"),
         ("n5", "5 Hz, code of 12-07 (side-cut rule, lead limits)"), ("n3", "3 Hz, code of 12-07 (side-cut rule, lead limits)"),
         ("m5", "5 Hz, code of 12-07 b (people in the range shield, distance re-anchor on a walk-off)"),
-        ("m3", "3 Hz, code of 12-07 b (people in the range shield, distance re-anchor on a walk-off)")]
+        ("m3", "3 Hz, code of 12-07 b (people in the range shield, distance re-anchor on a walk-off)"),
+        ("q5", "5 Hz, code of 12-07 c (b + re-anchor after an occlusion)"), ("q3", "3 Hz, code of 12-07 c (b + re-anchor after an occlusion)")]
 
 
 def num(s):
     return None if s in ("", "None", None) else float(s)
 
 
-CODE = {"o": "12-06", "n": "12-07", "m": "12-07 b"}
+CODE = {"o": "12-06", "n": "12-07", "m": "12-07 b", "q": "12-07 c"}
 
 
 def arm_of(r):
@@ -89,7 +90,7 @@ if ap:
     print("| Code | Flights | Nose more than 45 deg off them: flights, s | The layer turning away from them: flights, s | An escape of the brain meanwhile: flights | More than one lock |")
     print("|---|---|---|---|---|---|")
     for name, arms in (("12-06, as committed (d, h) and with the in-front rule alone (f)", ("d5", "d3", "d2", "h5", "f5", "f3")),
-                       ("12-06, final (k)", ("k5", "k3")), ("12-07 (n)", ("n5", "n3")), ("12-07 b (m)", ("m5", "m3"))):
+                       ("12-06, final (k)", ("k5", "k3")), ("12-07 (n)", ("n5", "n3")), ("12-07 b (m)", ("m5", "m3")), ("12-07 c (q)", ("q5", "q3"))):
         g = [r for r in ap if arm_of(r) in arms]
         if not g:
             continue
@@ -97,7 +98,7 @@ if ap:
         print(f"| {name} | {len(g)} | {sum(x > 0 for x in aw)}, {' / '.join(f'{x:.1f}' for x in sorted(aw) if x > 0) or '-'} | "
               f"{sum(x > 0 for x in wr)}, {' / '.join(f'{x:.2f}' for x in sorted(wr) if x > 0) or '-'} | "
               f"{sum(num(r['ps_near1_escape_s']) > 0 for r in g)} | {sum(int(num(r['ps_locks'])) > 1 for r in g)} |")
-kk = sorted((r for r in ok if r["scenario"] == "approach_kick"), key=lambda r: (arm_of(r)[1], "onm".index(arm_of(r)[0]), r["tag"]))
+kk = sorted((r for r in ok if r["scenario"] == "approach_kick"), key=lambda r: (arm_of(r)[1], "onmq".index(arm_of(r)[0]), r["tag"]))
 if kk:
     print("\n### After a forced escape (approach_kick: two per flight, 2.0 s at the full yaw rate, the person walking up)\n")
     print("| Flight | Code | Hz | Escape lasted s (with the brain's own) | Nose off them at most deg | Facing them again after s | Layer turning the wrong way s | "
