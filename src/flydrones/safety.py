@@ -59,7 +59,7 @@ class SafetyGovernor:
         if not self.events or self.events[-1] != msg:
             self.events.append(msg)
 
-    def filter(self, cmd: FlightCommand, tel: Telemetry, dt: float, brain_age_s: float = 0.0) -> FlightCommand:
+    def filter(self, cmd: FlightCommand, tel: Telemetry, dt: float, brain_age_s: float = 0.0, *, person_dirs=()) -> FlightCommand:
         now = tel.t
         if self._start is None:
             self._start = now
@@ -111,6 +111,10 @@ class SafetyGovernor:
             if abs(v) > abs(prev) or v * prev < 0:  # copysign(1, 0.0) == +1 made negative -> 0 a "sign change" (slow)
                 v = max(prev - max_step, min(prev + max_step, v))
             out[a] = max(-self.max[a], min(self.max[a], v)) if math.isfinite(v) else 0.0
+        # Independent axis limits can turn a safe diagonal into motion toward a person.
+        if any(out["forward"] * ux + out["lateral"] * uy > 1e-12 for ux, uy in person_dirs):
+            out["forward"] = out["lateral"] = 0.0
+            notes.append("person: horizontal stop")
         safe = FlightCommand(**out, escape=cmd.escape, note="; ".join([cmd.note] + notes).strip("; "))
         for n in notes:
             self._event(n)

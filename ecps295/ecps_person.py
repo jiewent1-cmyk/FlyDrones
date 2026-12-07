@@ -703,7 +703,10 @@ class PersonFollow(TargetTrack):
         # a box cut by the left or the right edge of the frame (or of the detector's window) shows a part of the person:
         # its centre is nearer the middle of the frame than theirs, by half a shoulder width at most (see _match). 0: off
         self.side_cut_m = float(c.get("side_cut_m", 0.225))
+        self.reacq_anchor = bool(c.get("reacq_anchor", True))  # matched again after occl_s: the estimate goes to the reading (see _match)
         self.near_m = float(c.get("near_m", 1.2))  # a person nearer than this is reported
+        self.range_shield = bool(c.get("range_shield", True))
+        self.person_m = float(c.get("person_m", 1.5))
         self.height_m = float(c.get("height_m", 1.7))
         self.cam_up = float(c.get("camera_up_m", 0.0))  # camera above the altitude reference
         self.vel = (0.0, 0.0)
@@ -716,9 +719,11 @@ class PersonFollow(TargetTrack):
         self._search_dir = 1.0
         self._near = False
         self._ahead: list[tuple[float, float, float]] = []  # people seen lately: north, east (map), frame time
+        self._frame_people: list[tuple[float, float, float]] = []
         self._r_t = 0.0  # frame time of the followed person's last measured distance
         self._front_t = -1e9  # frame time of the last sighting of somebody else in front of the followed person
         self._front_r = 0.0  # ... and their distance in it
+        self._far: tuple[float, float] | None = None  # stamp and range of a pending far-side match
         self._lock_r: float | None = None  # the followed person's last distance reading
         self._xy: tuple[float, float] | None = None  # the drone's place at the last update
         self._fix_ne: tuple[float, float] | None = None  # the estimate at the last match
@@ -730,6 +735,7 @@ class PersonFollow(TargetTrack):
     def start(self, t: float = 0.0) -> None:
         self._unlock()
         self._ahead = []
+        self._frame_people = []
         self._search_dir = 1.0
         super().start(t)
 
@@ -743,6 +749,7 @@ class PersonFollow(TargetTrack):
         self.est, self.vel, self.goal, self.last_det = None, (0.0, 0.0), None, None
         self._locked, self._cand, self._tmpl, self._holding_still, self._near = False, None, None, False, False
         self._front_t, self._lock_r, self._fix_ne = -1e9, None, None
+        self._far = None
 
     def console_det(self, now: float | None = None) -> PersonObs | None:
         """The followed person's last observation while it is fresh (the console's "seen" line and box)."""
@@ -806,16 +813,43 @@ class PersonFollow(TargetTrack):
         # counts; a bound only adds (the window around the followed person shows a slice of a bystander, and what
         # that slice allows is farther than where the whole frame put them)
         keep = [a for a in self._ahead if stamp - a[2] < self.shield_s]
+        self._frame_people = []
         for o, wb, r in seen:
             rb = r if r is not None else (None if o.max_m is None else max(self.min_range, o.max_m))
             if rb is None or rb > self.standoff + 1.5:
                 continue
             pn, pe = x + rb * math.cos(wb), y + rb * math.sin(wb)
+            self._frame_people.append((pn, pe, stamp))
             if r is not None:
                 keep = [a for a in keep if math.hypot(a[0] - pn, a[1] - pe) > 0.7]
             keep.append((pn, pe, stamp))
         self._ahead = keep[-24:]
         return self._match(seen, x, y, stamp) if self._locked else self._acquire(seen, x, y, stamp)
+
+    def shield_directions(self, tel) -> tuple[tuple[float, float], ...]:
+        """Body-frame directions to nearby tracks and ranged boxes, including during escapes."""
+        if not self.active or not self.range_shield or self.person_m <= 0:
+            return ()
+        x, y, yaw = tel.x_m, tel.y_m, tel.yaw_deg
+        if x is None or y is None or yaw is None:
+            return ()
+        now = tel.t if getattr(tel, "t", None) is not None else time.monotonic()
+        # Keep every box in the latest frame even if two nearby detections merged in _ahead.
+        points = {(n, e): None for n, e, stamp in (*self._ahead, *self._frame_people)
+                  if now - stamp <= self.shield_s}
+        if self._locked and self.est is not None:
+            points[self._predict(now)] = None
+        h = math.radians(yaw)
+        ch, sh = math.cos(h), math.sin(h)
+        directions = []
+        for n, e in points:
+            dx, dy = n - x, e - y
+            dist = math.hypot(dx, dy)
+            if dist == 0.0:
+                return ((1.0, 0.0), (-1.0, 0.0), (0.0, 1.0), (0.0, -1.0))
+            if dist <= self.person_m:
+                directions.append(((dx * ch + dy * sh) / dist, (dy * ch - dx * sh) / dist))
+        return tuple(directions)
 
     def _keep_off(self, pilot, tel, now: float, fwd: float, note: str) -> tuple[float, str, bool]:
         """The rule for people ahead, in every state: -> (forward command, note, somebody is in the way). A person
@@ -903,7 +937,12 @@ class PersonFollow(TargetTrack):
         # (Gazebo 12-06, see _coast)
         back = math.hypot(self._fix_ne[0] - x, self._fix_ne[1] - y) - er if self._fix_ne is not None else 0.0
         front = self._lock_r is not None and stamp - self._front_t < self.front_s and dt <= self.occl_s
-        best = None
+        # A top-cut feet reading can be 30–40% short. As the person walks away, either rule can step
+        # beyond the far gate. Confirm the correction on two consecutive frames with one aligned box.
+        last = self.last_det
+        walkoff = (self.state == "FOLLOW" and len(seen) == 1 and last is not None
+                   and last.how == "feet" and "t" in last.cut)
+        best = far = None
         for o, wb, r in seen:
             if r is None and o.max_m is not None and o.max_m < er:
                 r = max(self.min_range, o.max_m)  # cut by the edges: not farther than this, which is news already
@@ -915,16 +954,32 @@ class PersonFollow(TargetTrack):
             g = gr if lr >= 0.0 else (max(gn, 0.6 * er + 0.5) if s is not None else gn)
             if lr * back > 0.0:
                 g += abs(back)
-            if db > gb or abs(lr) > g:
-                continue
             if (front and o.range_m is not None and (s is None or s < self.front_sim)
                     and abs(o.range_m - self._front_r) < abs(o.range_m - self._lock_r)):
                 continue  # the person in front, or one box around both
+            if db > gb or abs(lr) > g:
+                if walkoff and lr > g and db <= min(gb, math.radians(6.0)) and s is not None and s >= 0.5:
+                    far = (0.0, o, wb, r, s)
+                continue
             cost = (db / gb) ** 2 + (lr / g) ** 2 + (self.w_feat * (1.0 - s) if s is not None else 0.0)
             if best is None or cost < best[0]:
                 best = (cost, o, wb, r, s)
+        anchored = False
+        if far is not None and self._far is not None:
+            prev_t, prev_r = self._far
+            # The detector can skip an interval without delivering a frame.
+            if 0.0 < stamp - prev_t <= 2.1 * self._period and far[3] >= prev_r - 0.3:
+                best, anchored = far, True
+        self._far = (stamp, far[3]) if far is not None and not anchored else None
+        # matched again after occl_s without a match (out of view in an escape, hidden): the estimate is that old, and
+        # the person may have walked anywhere in the time. Taken only partly (alpha_los), the estimate stayed short of
+        # a person who had walked off, the narrow gate of the next frames rejected every box, and the lock was lost
+        # again (Gazebo 12-07: read 2.1 to 3.0 m, estimate held at 1.26 m, LOST, a search of 21 s)
+        if self.reacq_anchor and best is not None and best[1].range_m is not None and dt > self.occl_s:  # a reading, not a bound
+            anchored = True
         if best is not None and best[1].range_m is not None:
-            self._lock_r = best[1].range_m if self._lock_r is None else 0.5 * (self._lock_r + best[1].range_m)
+            measured_range = best[1].range_m
+            self._lock_r = measured_range if anchored or self._lock_r is None else 0.5 * (self._lock_r + measured_range)
         # somebody else near the followed person's direction and clearly nearer than them
         if self._lock_r is not None:
             gf, near = max(self.front_gate_m, self.front_gate * self._lock_r), None
@@ -953,10 +1008,11 @@ class PersonFollow(TargetTrack):
         side = [e for e in "lr" if e in o.cut + o.wcut]
         if len(side) == 1 and self.side_cut_m > 0.0:
             c = min(0.0, c + self.side_cut_m) if side[0] == "r" and c < 0.0 else max(0.0, c - self.side_cut_m) if side[0] == "l" and c > 0.0 else c
-        ka = 0.0 if r is None else self.a_los  # no distance in this frame: the bearing still counts
+        ka = 0.0 if r is None else (1.0 if anchored else self.a_los)  # no distance in this frame: the bearing still counts
         self.est = (pn + ka * a * ln - self.a_perp * c * le, pe + ka * a * le + self.a_perp * c * ln)
         if dt > 0.05:
-            ga, gc = (0.0 if r is None else self.b_los / dt), self.b_perp / dt
+            # The range correction reflects a measurement bias and carries no speed information.
+            ga, gc = (0.0 if r is None or anchored else self.b_los / dt), self.b_perp / dt
             vn, ve = self.vel[0] + ga * a * ln - gc * c * le, self.vel[1] + ga * a * le + gc * c * ln
             v = math.hypot(vn, ve)
             k = self.v_max / v if v > self.v_max else 1.0

@@ -19,11 +19,17 @@ ARMS = [("d5", "5 Hz / 0.15 s"), ("d3", "3 Hz / 0.30 s"), ("d2", "2 Hz / 0.45 s"
         ("w5", "5 Hz, colour weight 2.0 in the match (feat_weight)"), ("f5", "5 Hz, with the in-front rule alone"), ("fg", "5 Hz, gray frames, with the in-front rule alone"),
         ("f3", "3 Hz, with the in-front rule alone"), ("k5", "5 Hz, final code of 12-06"), ("kg", "5 Hz, gray frames, final code of 12-06"), ("k3", "3 Hz, final code of 12-06"),
         ("o5", "5 Hz, code of 12-06, forced escape"), ("o3", "3 Hz, code of 12-06, forced escape"),
-        ("n5", "5 Hz, code of 12-07 (side-cut rule, lead limits)"), ("n3", "3 Hz, code of 12-07 (side-cut rule, lead limits)")]
+        ("n5", "5 Hz, code of 12-07 (side-cut rule, lead limits)"), ("n3", "3 Hz, code of 12-07 (side-cut rule, lead limits)"),
+        ("m5", "5 Hz, code of 12-07 b (people in the range shield, distance re-anchor on a walk-off)"),
+        ("m3", "3 Hz, code of 12-07 b (people in the range shield, distance re-anchor on a walk-off)"),
+        ("q5", "5 Hz, code of 12-07 c (b + re-anchor after an occlusion)"), ("q3", "3 Hz, code of 12-07 c (b + re-anchor after an occlusion)")]
 
 
 def num(s):
     return None if s in ("", "None", None) else float(s)
+
+
+CODE = {"o": "12-06", "n": "12-07", "m": "12-07 b", "q": "12-07 c"}
 
 
 def arm_of(r):
@@ -84,7 +90,7 @@ if ap:
     print("| Code | Flights | Nose more than 45 deg off them: flights, s | The layer turning away from them: flights, s | An escape of the brain meanwhile: flights | More than one lock |")
     print("|---|---|---|---|---|---|")
     for name, arms in (("12-06, as committed (d, h) and with the in-front rule alone (f)", ("d5", "d3", "d2", "h5", "f5", "f3")),
-                       ("12-06, final (k)", ("k5", "k3")), ("12-07 (n)", ("n5", "n3"))):
+                       ("12-06, final (k)", ("k5", "k3")), ("12-07 (n)", ("n5", "n3")), ("12-07 b (m)", ("m5", "m3")), ("12-07 c (q)", ("q5", "q3"))):
         g = [r for r in ap if arm_of(r) in arms]
         if not g:
             continue
@@ -92,16 +98,25 @@ if ap:
         print(f"| {name} | {len(g)} | {sum(x > 0 for x in aw)}, {' / '.join(f'{x:.1f}' for x in sorted(aw) if x > 0) or '-'} | "
               f"{sum(x > 0 for x in wr)}, {' / '.join(f'{x:.2f}' for x in sorted(wr) if x > 0) or '-'} | "
               f"{sum(num(r['ps_near1_escape_s']) > 0 for r in g)} | {sum(int(num(r['ps_locks'])) > 1 for r in g)} |")
-kk = sorted((r for r in ok if r["scenario"] == "approach_kick"), key=lambda r: (arm_of(r)[1], arm_of(r)[0] != "o", r["tag"]))
+kk = sorted((r for r in ok if r["scenario"] == "approach_kick"), key=lambda r: (arm_of(r)[1], "onmq".index(arm_of(r)[0]), r["tag"]))
 if kk:
-    print("\n### After a forced escape (approach_kick: two per flight, 1.2 s at the full yaw rate, the person walking up)\n")
-    print("| Flight | Code | Hz | Escapes | Farthest off them at its end deg | Facing them again after s | Layer turning the wrong way s | Lost them after it | Locks | "
-          "Nose more than 45 deg off within 1 m s | Nearest m | Advance s |")
-    print("|---|---|---|---|---|---|---|---|---|---|---|---|")
+    print("\n### After a forced escape (approach_kick: two per flight, 2.0 s at the full yaw rate, the person walking up)\n")
+    print("| Flight | Code | Hz | Escape lasted s (with the brain's own) | Nose off them at most deg | Facing them again after s | Layer turning the wrong way s | "
+          "Lost them after it | Locks | Nearest m | Advance s |")
+    print("|---|---|---|---|---|---|---|---|---|---|---|")
+    sp = lambda v: str(v).replace("/", " / ")  # noqa: E731
     for r in kk:
-        print(f"| {r['tag'][3:]} | {'12-06' if arm_of(r)[0] == 'o' else '12-07'} | {float(r['ps_hz']):g} | {r['ps_kick_n']} | {r['ps_kick_off_deg']} | "
-              f"{r['ps_kick_back_s'].replace('/', ' / ')} | {r['ps_kick_wrong_s']} | {r['ps_kick_lost']} of {r['ps_kick_n']} | {r['ps_locks']} | "
-              f"{r['ps_near1_away_s']} | {r['ps_near_min_m']} | {r['ps_adv_s']} |")
+        print(f"| {r['tag'][3:]} | {CODE[arm_of(r)[0]]} | {float(r['ps_hz']):g} | {sp(r['ps_kick_esc_s'])} | {sp(r['ps_kick_off_deg'])} | "
+              f"{sp(r['ps_kick_back_s'])} | {sp(r['ps_kick_wrong_s'])} | {r['ps_kick_lost']} of {r['ps_kick_n']} | {r['ps_locks']} | "
+              f"{r['ps_near_min_m']} | {r['ps_adv_s']} |")
+    for tag, code in CODE.items():
+        g = [r for r in kk if arm_of(r)[0] == tag]
+        bk = [float(x) for r in g for x in r["ps_kick_back_s"].split("/") if x]
+        wr = [float(x) for r in g for x in r["ps_kick_wrong_s"].split("/") if x]
+        if bk:
+            print(f"\n{code}: {len(bk)} escapes in {len(g)} flights; facing them again after median {statistics.median(bk):.2f} s, worst {max(bk):.2f} s;"
+                  f" the layer turning the wrong way after {sum(w > 0 for w in wr)} of them, {sum(wr):.2f} s in all; lost them after"
+                  f" {sum(int(r['ps_kick_lost']) for r in g)}; flights with more than one lock {sum(int(num(r['ps_locks'])) > 1 for r in g)}")
 
 emp = [r for r in ok if r["scenario"] == "empty"]
 if emp:

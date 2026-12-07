@@ -10,7 +10,9 @@ import math, sys, types
 sys.path[:0] = ["ecps295", "src"]
 import numpy as np
 from flydrones.motor import FlightCommand
+from flydrones.safety import SafetyGovernor, Telemetry
 import ecps_person as P
+from ecps_struct import RangeShield
 from person_sim import H, LENS, V_MAX, W, YAW_DPS, Person, Scene, StandIn, after, events, fly, make_pilot
 
 n_ok = n_all = 0
@@ -206,6 +208,69 @@ check("D3 the lead term: none inside 1 m (the estimate 40 deg to the left is fac
       y_near < -0.9 and abs(y_cap - 0.7) < 1e-6 and abs(y_far - math.degrees(1.0 / 2.5) / 60.0) < 1e-6,
       f"yaw command {y_near:+.2f} at 0.6 m (as it was: +0.22, away from the person), {y_cap:+.2f} at 1.6 m and 2 m/s, {y_far:+.2f} at 2.5 m and 1 m/s")
 
+
+
+# a box cut by the frame's left edge says "their centre is here or farther left": the estimate 0.6 m ahead is not pulled
+# to a box centre 15 deg (0.16 m) to its right, is pulled to one on its left as by any box, and an uncut box is read as before
+def pulled(cut, off_deg, cfg=None):  # -> how far one box moves the estimate across the line of sight (m), and the speed it gives it
+    tg = make_pilot(cfg).target
+    tg.state, tg._locked, tg.est, tg.vel, tg._est_t, tg._r_t, tg._fix_ne, tg._lock_r = "FOLLOW", True, (0.6, 0.0), (0.0, 0.0), 10.0, 10.0, (0.6, 0.0), 0.6
+    o = P.PersonObs(stamp=10.3, bearing_deg=off_deg, top_deg=30.0, bot_deg=-50.0, width_deg=30.0, score=0.8, box=(0, 0, 0.3, 1), cut=cut, range_m=0.6, how="feet")
+    assert tg._match([(o, math.radians(off_deg), 0.6)], 0.0, 0.0, 10.3)
+    return tg.est[1], tg.vel[1]
+
+
+(e_cut, v_cut), (e_out, _), (e_free, v_free), (e_old, v_old) = pulled("l", 15.0), pulled("l", -15.0), pulled("", 15.0), pulled("l", 15.0, AS_BEFORE)
+check("D3 a box cut by the frame's side edge is a bound on the person's place, not a reading of it",
+      abs(e_cut) < 0.01 and abs(v_cut) < 0.01 and abs(e_out + e_free) < 1e-6 and abs(e_free - e_old) < 1e-9 and e_free > 0.08 and pulled("r", -15.0)[0] > -0.01,
+      f"estimate moved {e_cut:+.3f} m toward the middle of the frame, speed {v_cut:+.2f} m/s (as it was: {e_old:+.3f} m, {v_old:+.2f} m/s); away from it {e_out:+.3f} m")
+
+# Q: the first post-occlusion height reading jumps outside the range gate after a top-cut feet reading.
+def walkoff_matches(*, cut="t", bearing=0.0, same_colour=True, crowded=False, gap=0.2):
+    tg = make_pilot().target
+    tg.state, tg._locked = "FOLLOW", True
+    tg.est = tg._fix_ne = (0.87, 0.0)
+    tg._est_t = tg._r_t = 10.0
+    tg._lock_r = 0.82
+    tmpl = np.eye(2, dtype=np.float32)
+    tg._tmpl = tmpl[0]
+    tg.last_det = P.PersonObs(10.0, 0, 33, -40, 25, 0.8, (0, 0, 0.3, 1), cut=cut,
+                               feat=tmpl[0], range_m=0.82, how="feet")
+    matches = []
+    for stamp, rng in ((10.2, 1.45), (10.2 + gap, 1.6)):
+        obs = P.PersonObs(stamp, bearing, 33, -40, 25, 0.8, (0, 0, 0.3, 1),
+                          feat=tmpl[0 if same_colour else 1], range_m=rng, how="height")
+        seen = [(obs, math.radians(bearing), rng)]
+        if crowded:
+            other = P.PersonObs(stamp, 0, 33, -40, 25, 0.8, (0, 0, 0.3, 1), feat=tmpl[1], range_m=0.5)
+            seen.append((other, 0.0, other.range_m))
+        matches.append(tg._match(seen, 0.0, 0.0, stamp))
+    return matches, math.hypot(*tg.est), tg.vel
+
+
+matches, rng, vel = walkoff_matches()
+check("Q close walk-off: two aligned far readings restore the range without a speed jump",
+      matches == [False, True] and abs(rng - 1.6) < 0.01 and vel == (0.0, 0.0),
+      f"matched {matches}, estimated range {rng:.2f} m, velocity {vel}")
+check("Q walk-off recovery requires a recent top-cut feet reading and one consistent box",
+      all(walkoff_matches(**kwargs)[0] == [False, False] for kwargs in (
+          {"cut": ""}, {"bearing": 25.0}, {"same_colour": False}, {"crowded": True}, {"gap": 1.0})))
+
+# matched again after an occlusion longer than occl_s: the estimate goes to the reading. Taken partly, it stayed at 1.26 m
+# of a person read at 2.1 m to 3.0 m, the next frames' gate rejected them all and the lock was lost again (Gazebo 12-07)
+def reacquired(cfg=None):
+    tg = make_pilot(cfg).target
+    tg.state, tg._locked, tg.est, tg.vel, tg._est_t, tg._r_t, tg._fix_ne, tg._lock_r = "LOST", True, (0.82, 0.0), (0.0, 0.0), 10.0, 10.0, (0.82, 0.0), 0.82
+    o = P.PersonObs(stamp=13.0, bearing_deg=0.0, top_deg=20.0, bot_deg=-25.0, width_deg=12.0, score=0.8, box=(0, 0, 0.1, 1), cut="", range_m=2.13, how="height")
+    ok = tg._match([(o, 0.0, 2.13)], 0.0, 0.0, 13.0)
+    return ok, tg.est[0], tg.vel[0]
+
+
+(ok_on, r_on, v_on), (ok_off, r_off, _) = reacquired(), reacquired({"reacq_anchor": False})
+check("D3 matched again after an occlusion: the estimate goes to the reading, no speed from the jump",
+      ok_on and ok_off and abs(r_on - 2.13) < 1e-9 and abs(v_on) < 1e-9 and r_off < 1.6,
+      f"estimate {r_on:.2f} m, speed {v_on:+.2f} m/s (partly, as before: {r_off:.2f} m)")
+
 # E: a person outside the fence (the pilot beyond the net): faced from inside the fence margin
 p, tr, th = fly([Person((4.5, 1.0))], 50, fence=2.0)
 rmax = max(math.hypot(a.x, a.y) for a in tr)
@@ -357,6 +422,36 @@ check("O detector dead: lost -> search -> failed, hover", st[-1] == "FAILED" and
 p, tr, th = fly([Person((3.0, 0.5))], 20, fence=3.0)
 p.track_stop(20.0)
 check("P stop: off, no hint, no lock", p.target.state == "OFF" and th._hint is None and p.target.est is None)
+
+# A rear beam limits backing before the close diagonal box steers the escape.
+tel = Telemetry(t=1.0, x_m=0.0, y_m=0.0, yaw_deg=0.0)
+person = P.PersonFollow()
+person.start()
+person.est, person._locked = (0.67, 0.0), True
+drone = types.SimpleNamespace(v_max=0.5, ranges=lambda *args, **kwargs: (0.26, 0.10))
+shield = RangeShield({"beams": (180.0, -130.0), "nearest_last": True})
+escape = FlightCommand(forward=-0.5, escape=True)
+legacy = shield.filter(escape, drone, tel.t, tel)
+guarded = shield.filter(escape, drone, tel.t, tel, person.shield_directions(tel))
+box_speed = 0.5 * (guarded.forward * math.cos(math.radians(-130)) + guarded.lateral * math.sin(math.radians(-130)))
+check("Q person shield: backward escape retreats sideways from the box",
+      legacy.forward > 0 and guarded.forward == 0 and box_speed <= -0.15 + 1e-12 and guarded.escape,
+      f"forward/lateral {legacy.forward:+.3f}/{legacy.lateral:+.3f} -> {guarded.forward:+.3f}/{guarded.lateral:+.3f}")
+
+person._frame_people = [(-0.75, 0.0, 1.0), (0.0, 0.75, 1.0), (0.0, -0.75, 1.0)]
+guarded = shield.filter(escape, drone, tel.t, tel, person.shield_directions(tel))
+check("Q person shield: nearby bystanders can leave only hover", guarded.forward == guarded.lateral == 0)
+person.stop()
+check("Q person shield: stopping tracking removes constraints", person.shield_directions(tel) == ())
+off = P.PersonFollow({"range_shield": False})
+off.start()
+off._frame_people = [(0.67, 0.0, 1.0)]
+check("Q person shield: config disables constraints", off.shield_directions(tel) == ())
+
+safe = SafetyGovernor({"safety": {"max_forward": 0.4, "max_lateral": 0.1, "slew_per_s": 100}})
+diagonal = FlightCommand(forward=0.3, lateral=-0.3)
+sent = safe.filter(diagonal, tel, 0.05, person_dirs=((math.sqrt(0.5), math.sqrt(0.5)),))
+check("Q person shield: governor limits cannot reintroduce approach", sent.forward == sent.lateral == 0)
 
 print(f"\n{n_ok}/{n_all} passed")
 sys.exit(0 if n_ok == n_all else 1)

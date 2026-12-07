@@ -55,8 +55,8 @@ def scenario(name: str) -> dict:
         s = {"people": [{"name": P0, "at": _at(2.9, 70), "do": [["wait", 25], ["at_drone", v, 0.6, 12], ["wait", 5], ["away", 0.8, 2.5],
                                                                ["wait", 8], ["at_drone", v, 0.6, 12], ["wait", 5], ["away", 0.8, 2.5]]}],
              "follow": P0}
-        if name.endswith("kick"):  # as approach_fast, and each time they come within 1.7 m an escape turns the drone for 1.2 s
-            s["kick"] = {"within": 1.7, "rearm": 1.9, "s": 1.2}  # (person_gz.GzPerson._kick_step)
+        if name.endswith("kick"):  # as approach_fast, and each time they come within 1.7 m an escape turns the drone for 2 s:
+            s["kick"] = {"within": 1.7, "rearm": 1.9, "s": 2.0}  # 60 to 75 deg at 40 deg/s (person_gz.GzPerson._kick_step)
     elif name == "cross":  # a second person walks through between the drone and the followed one, again and again
         # the followed one on bearing 165 (clear of the boxes); the other crosses the line of sight 0.9 m in front of them
         c, u = _at(1.9, 165), (math.cos(math.radians(75)), math.sin(math.radians(75)))
@@ -162,26 +162,40 @@ SLEW_S = 0.5  # the yaw command's slew takes 0.4 s from the full rate to zero
 
 
 def score_kick(rows: list[dict], dt: float = 0.05, watch_s: float = 8.0) -> dict:
-    """After each forced escape (column kick, scenario approach_kick): seconds until the nose is within 20 deg of the
-    followed person again, seconds of yaw command the wrong way meanwhile (after the command's slew), and whether the
-    layer lost them (LOST or SEARCH) within watch_s. rows: t, kick, escape, true_bearing, cmd_yaw, trk."""
-    ends = [i for i in range(1, len(rows)) if int(_num(rows[i - 1].get("kick")) or 0) and not int(_num(rows[i].get("kick")) or 0)]
-    back, wrong, lost, off = [], [], 0, []
+    """After each forced escape (column kick, scenario approach_kick), from the tick the escape is over (the brain's own
+    escape may run on after the forced one): how far the nose was off the followed person at most, seconds until it is
+    within 20 deg of them again, seconds of yaw command the wrong way meanwhile (after the command's slew), and whether
+    the layer lost them (LOST or SEARCH) within watch_s. rows: t, kick, escape, true_bearing, cmd_yaw, trk."""
+    flag = lambda r, k: int(_num(r.get(k)) or 0)  # noqa: E731
+    ends = [i for i in range(1, len(rows)) if flag(rows[i - 1], "kick") and not flag(rows[i], "kick")]
+    back, wrong, lost, off, dur = [], [], 0, [], []
     for i in ends:
+        k0 = next(k for k in range(i - 1, -1, -1) if not flag(rows[k], "kick")) + 1  # first tick of the forced escape
+        while i < len(rows) and flag(rows[i], "escape"):
+            i += 1
+        if i >= len(rows):
+            continue
         t0 = float(rows[i]["t"])
         seg = [r for r in rows[i:] if float(r["t"]) - t0 <= watch_s and _num(r.get("true_bearing")) is not None]
         if not seg:
             continue
-        off.append(abs(_num(seg[0]["true_bearing"])))
         k = next((float(r["t"]) - t0 for r in seg if abs(_num(r["true_bearing"])) < 20.0), None)
-        back.append(watch_s if k is None else k)
         till = [r for r in seg if k is None or float(r["t"]) - t0 < k]
-        wrong.append(dt * sum(1 for r in till if float(r["t"]) - t0 > SLEW_S and not int(_num(r.get("escape")) or 0)
-                              and abs(_num(r.get("cmd_yaw")) or 0.0) > 0.05 and (_num(r.get("cmd_yaw")) or 0.0) * _num(r["true_bearing"]) < 0.0))
+        dur.append(t0 - float(rows[k0]["t"]))
+        off.append(max([abs(_num(r["true_bearing"])) for r in till] or [abs(_num(seg[0]["true_bearing"]))]))
+        back.append(watch_s if k is None else k)
+        t_esc, w = t0, 0
+        for r in till:
+            t, yc = float(r["t"]), _num(r.get("cmd_yaw")) or 0.0
+            if flag(r, "escape"):
+                t_esc = t
+            elif t - t_esc > SLEW_S and abs(yc) > 0.05 and yc * _num(r["true_bearing"]) < 0.0:
+                w += 1
+        wrong.append(w * dt)
         lost += any(r.get("trk") in ("LOST", "SEARCH") for r in seg)
-    return {"ps_kick_n": len(back), "ps_kick_off_deg": round(max(off), 1) if off else None,
+    return {"ps_kick_n": len(back), "ps_kick_esc_s": "/".join(f"{d:.1f}" for d in dur), "ps_kick_off_deg": "/".join(f"{o:.0f}" for o in off),
             "ps_kick_back_s": "/".join(f"{b:.2f}" for b in back), "ps_kick_back_max_s": round(max(back), 2) if back else None,
-            "ps_kick_wrong_s": round(sum(wrong), 2), "ps_kick_lost": lost}
+            "ps_kick_wrong_s": "/".join(f"{w:.2f}" for w in wrong), "ps_kick_wrong_sum_s": round(sum(wrong), 2), "ps_kick_lost": lost}
 
 
 NAMES = ["empty", "stand_in", "stand_out", "stand_far", "stand_f", "stand_short", "approach_short", "orbit_out", "orbit_in", "walk_by", "approach_slow",

@@ -85,9 +85,10 @@ def fig3():
     plt.close(fig)
 
 
-# (tag, legend, colour, row offset, filled). Hollow: the same detector after the fixes that the first batch led to
-ARMS = [("d5", "5 Hz, 0.15 s late", BLUE, -0.27, True), ("k5", "5 Hz, after the fixes", BLUE, -0.09, False),
-        ("d3", "3 Hz, 0.30 s", ORANGE, 0.09, True), ("k3", "3 Hz, after the fixes", ORANGE, 0.09, False), ("d2", "2 Hz, 0.45 s", GREEN, 0.27, True)]
+# (tags, legend, colour, row offset, filled). Hollow: the same detector after the fixes that the first batch led to
+# (k: the code at the end of 12-06, n: the code of 12-07; the forced-escape flights are not in this figure)
+ARMS = [(("d5",), "5 Hz, 0.15 s late", BLUE, -0.27, True), (("k5", "n5"), "5 Hz, after the fixes", BLUE, -0.09, False),
+        (("d3",), "3 Hz, 0.30 s", ORANGE, 0.09, True), (("k3", "n3"), "3 Hz, after the fixes", ORANGE, 0.09, False), (("d2",), "2 Hz, 0.45 s", GREEN, 0.27, True)]
 
 
 def fig4():
@@ -105,7 +106,7 @@ def fig4():
         for arm, lab, colour, off, filled in ARMS:
             xs, ys = [], []
             for r in rows:
-                if not r["tag"].startswith(f"pp_{arm}_") or num(r.get(col)) is None:
+                if r["tag"].split("_")[1] not in arm or r["scenario"] not in order or num(r.get(col)) is None:
                     continue
                 xs.append(num(r[col]) * scale)
                 ys.append(order.index(r["scenario"]) + off)
