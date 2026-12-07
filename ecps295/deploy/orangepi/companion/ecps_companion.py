@@ -229,6 +229,19 @@ if mk_cfg.get("enabled") and cam is not None and hasattr(pilot, "target"):
         pilot.landmark.source = marker
 elif lm_on:
     print("ecps_companion: landmark.enabled but no marker detector (marker.enabled, camera): no position fix", flush=True)
+net = None
+net_cfg = dict(hw.get("net_guard") or {})
+if net_cfg.get("enabled") and cam is not None and hasattr(pilot, "net"):  # 2026-12-04 cage net seen by the camera (ecps_net.py)
+    from ecps_net import NetGuard, NetThread
+
+    pilot.net = NetGuard(net_cfg)
+    pilot.net.ctl = False  # until the control loop sees the hand-over
+    # the brain's own gray frame, or (net_guard.width set to another size) the full camera frame, resized by the thread
+    net_full = int(net_cfg.get("width", 0) or 0) not in (0, int(getattr(cam, "out", (0, 0))[0]))
+    net = NetThread((lambda: (cam.last_bgr, cam.stamp)) if net_full else (lambda: (cam.img, cam.stamp)), net_cfg).start()
+    pilot.net.source = net
+    print(f"ecps_companion: net guard on ({'acts' if pilot.net.act else 'observe only'}; report at {net.detector.trigger_m} m, "
+          f"{'full camera frame -> ' + str(net.width) + ' px' if net_full else 'brain frame'}, {net.hz:g} Hz)", flush=True)
 HZ = float(cfg["control"]["hz"])
 DT = 1.0 / HZ
 # Brain dt bound (2026-10-16): the brain simulates the wall time since the last tick, so one overrun makes the next tick
@@ -435,6 +448,7 @@ try:
         else:
             control_s += dt
         pilot.wp_active = inc  # waypoints only advance under our control; the pilot's flying pauses the mission
+        pilot.net.ctl = inc  # net layer: a turn is only started and kept under our control (reports are logged either way)
         if getattr(pilot, "wp_on", False) or (marker is not None and pilot.target.active) or getattr(pilot, "rtl_state", "OFF") != "OFF":
             for ev in pilot.watchdog_events[wp_seen[0]:]:
                 if ev[1].startswith(("waypoint", "target", "rtl")):  # tell the pilot (Mission Planner / OSD)
@@ -498,6 +512,10 @@ try:
             # applies (slewed landmark / GPS offset), whether the 0.4 m clamp cut it (blank target = no position hold;
             # read with in_control: the target of the last hold stays until the next one); oscillation monitor state
             **_hold_cols(drone),
+            **({"net": pilot.net.state(), "net_cells": round(net.obs.cells, 1) if net.obs is not None else "",
+                "net_all": round(net.obs.all_cells, 1) if net.obs is not None else "",
+                "net_d": round(net.obs.dist_m, 2) if net.obs is not None and net.obs.dist_m is not None else ""}
+               if net is not None else {}),
             **({"lm_dn": round(pilot.landmark.offset[0], 3), "lm_de": round(pilot.landmark.offset[1], 3), "lm_fixes": pilot.landmark.fixes}
                if lm_on else {}),
             **({"ga_dn": round(pilot.gps_anchor.offset[0], 3), "ga_de": round(pilot.gps_anchor.offset[1], 3),
@@ -546,7 +564,7 @@ finally:
         pass
     if isinstance(drone, RealDrone):
         drone.stop_heartbeat()  # let FS_GCS_TIMEOUT take effect after shutdown
-    sensors = [x for x in [marker, cam, *tofs.values()] if x is not None]
+    sensors = [x for x in [marker, net, cam, *tofs.values()] if x is not None]
     for s in sensors:  # signal every thread first so their join timeouts overlap (systemd TimeoutStopSec)
         ev = getattr(s, "_stop", None)
         if ev is not None:
@@ -607,6 +625,8 @@ summary = {
     "marker": {"frames": marker.frames, "hits": marker.hits, "errors": marker.errors, "status": marker.status,
                "det_ms": pct(marker.det_ms), "fixes": pilot.target.fixes, "state": pilot.target.state,
                "est": pilot.target.est, "log": pilot.target.log[-100:]} if marker is not None else None,
+    "net": {"frames": net.frames, "hits": net.hits, "errors": net.errors, "status": net.status, "det_ms": pct(net.det_ms),
+            "act": pilot.net.act, "reports": pilot.net.reports, "ticks": pilot.net.ticks, "log": pilot.net.log[-100:]} if net is not None else None,
     "landmark": pilot.landmark.summary() if lm_on else None,
     "gps_anchor": pilot.gps_anchor.summary() if ga_on else None,
     "rtl": [e for e in pilot.watchdog_events if e[1].startswith("rtl")][-50:],

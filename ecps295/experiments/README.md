@@ -24,6 +24,7 @@ have English translations (`*.en.md`). Real-drone test data and analyses are in 
 | `gps_hover_20261123` | `~/sim/gps_hover` | GPS + compass hover study (2026-11-23, 2250 SITL runs): scripts, job lists, result tables, `report.md` ([EN](gps_hover_20261123/report.en.md)); basis of `ecps295/ecps_gps_anchor.py` |
 | `x5_20261124` | `~/sim/x5` | five-day Gazebo campaign (2026-11-24 .. 11-28, 3188 flights): control arms with the shield on, N5 acceptance, N4 stress tests, geofence drift fix, classical baseline; `runs.csv`, `twin.csv`, Chinese report `report.zh.md` ([EN](x5_20261124/report.en.md)) |
 | `bench_20261118` | Mac | bench-day tools (`s7_watch.py`, `tof_view.py`, `flow_check.py`) and FC parameters before / after |
+| `net_detect_20261204` | Mac | cage-net detection from the forward camera (`ecps295/ecps_net.py`), measured on the console recordings of 2026-12-03: `eval_recordings.py`, result tables, the camera frames the tests use (`frames_20261203_*.npy`), `report.md` |
 | `rl_h2` | `~/sim/rl_h2` | Gazebo matrices, chain scripts and patch scripts of the hover / hold / PIL work (`hv`, `n3a`, `s5gz`-`s7gz`) |
 | `rl_trk` | `~/sim/rl_trk` | TargetTrack matrix scripts not already under `ecps295/gazebo` |
 | `rl_exp` | `~/sim/rl_exp` | files of the 2026-10-04 RL snapshot that never reached the main tree |

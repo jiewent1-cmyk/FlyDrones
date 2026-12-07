@@ -124,6 +124,22 @@ marker:                       # ArUco target tracking (ecps295/ecps_target.py, 2
   hz: 10                      # ~26 ms per 640x480 frame on one A55 core (2026-10-18)
   cpus: "0-5"                 # A55; the brain keeps the A76 cores
 
+net_guard:                    # 2026-12-04 the cage net seen by the forward camera (ecps295/ecps_net.py). The ToF sensors do not
+                              # see the net: 2026-12-03 the drone flew into it at 0.25 m/s, 1.6 m from the take-off point
+  enabled: true               # detector thread on (10 Hz, A55 cores); every report is logged and shown on the console
+  act: false                  # NOT FLOWN YET. true: while a net is reported the pilot stops the forward motion and turns
+                              # back toward the take-off point (EcpsPilot, after the fence turn). Switch on after one flight
+                              # with false has shown reports at the nets and none elsewhere
+  trigger_m: 0.86             # report a net nearer than this to the camera. On the 2026-12-03 recordings: reported 0.5 m
+                              # (2.4 s) before the contact, 5 of 5 times near a net, no report in the other 12 minutes
+  scale_m: 0.0357             # mesh size x focal length / image width, fitted on the 12-03 approach (mesh and lens were
+                              # not measured). Another net or camera: fit it again on a recorded approach
+  hz: 10
+  cpus: "0-5"                 # A55; the brain keeps the A76 cores
+  # width: 320                # analyse the full camera frame, resized to this width, instead of the brain's 192 px frame.
+                              # The mesh is then resolved from farther away (trigger_m could grow), but no frame of that
+                              # size has been recorded near a net yet: unchecked, leave off
+
 landmark:                     # 2026-10-22 position fix from fixed ArUco markers (ecps295/ecps_landmark.py); needs marker.enabled
   enabled: false              # BENCH: print the markers at marker.size_m, fix them to walls / boxes, then turn on
   ids: all                    # or a list; the tracking target (marker.marker_id) only if it stays put

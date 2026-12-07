@@ -1377,6 +1377,10 @@ class ConsoleLink:
             d["sh"] = [nd, nb, nv, int("shield" in (cmd.note or ""))]
         if ring:
             d["ring"] = [[round(math.degrees(math.atan2(u[1], u[0]))), round(di * 100)] for u, di in ring]
+        ng = getattr(self.pilot, "net", None)
+        if ng is not None and ng.enabled and ng.source is not None:  # 2026-12-04 cage net: [state 0 / 1 ahead / 2 turning back,
+            o = ng.source.latest()[1]                                 #  camera distance m, lattice cells of the last frame]
+            d["net"] = [ng.state(), _r(o.dist_m if o is not None else None, 2), _r(o.cells if o is not None else 0.0, 1)]
         if self.ops.trk:
             d.update(self._track_json())
         return d
