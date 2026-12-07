@@ -722,6 +722,7 @@ class PersonFollow(TargetTrack):
         self._r_t = 0.0  # frame time of the followed person's last measured distance
         self._front_t = -1e9  # frame time of the last sighting of somebody else in front of the followed person
         self._front_r = 0.0  # ... and their distance in it
+        self._far: tuple[float, float] | None = None  # stamp and range of a pending far-side match
         self._lock_r: float | None = None  # the followed person's last distance reading
         self._xy: tuple[float, float] | None = None  # the drone's place at the last update
         self._fix_ne: tuple[float, float] | None = None  # the estimate at the last match
@@ -747,6 +748,7 @@ class PersonFollow(TargetTrack):
         self.est, self.vel, self.goal, self.last_det = None, (0.0, 0.0), None, None
         self._locked, self._cand, self._tmpl, self._holding_still, self._near = False, None, None, False, False
         self._front_t, self._lock_r, self._fix_ne = -1e9, None, None
+        self._far = None
 
     def console_det(self, now: float | None = None) -> PersonObs | None:
         """The followed person's last observation while it is fresh (the console's "seen" line and box)."""
@@ -934,7 +936,12 @@ class PersonFollow(TargetTrack):
         # (Gazebo 12-06, see _coast)
         back = math.hypot(self._fix_ne[0] - x, self._fix_ne[1] - y) - er if self._fix_ne is not None else 0.0
         front = self._lock_r is not None and stamp - self._front_t < self.front_s and dt <= self.occl_s
-        best = None
+        # A top-cut feet reading can be 30–40% short. As the person walks away, either rule can step
+        # beyond the far gate. Confirm the correction on two consecutive frames with one aligned box.
+        last = self.last_det
+        walkoff = (self.state == "FOLLOW" and len(seen) == 1 and last is not None
+                   and last.how == "feet" and "t" in last.cut)
+        best = far = None
         for o, wb, r in seen:
             if r is None and o.max_m is not None and o.max_m < er:
                 r = max(self.min_range, o.max_m)  # cut by the edges: not farther than this, which is news already
@@ -946,16 +953,26 @@ class PersonFollow(TargetTrack):
             g = gr if lr >= 0.0 else (max(gn, 0.6 * er + 0.5) if s is not None else gn)
             if lr * back > 0.0:
                 g += abs(back)
-            if db > gb or abs(lr) > g:
-                continue
             if (front and o.range_m is not None and (s is None or s < self.front_sim)
                     and abs(o.range_m - self._front_r) < abs(o.range_m - self._lock_r)):
                 continue  # the person in front, or one box around both
+            if db > gb or abs(lr) > g:
+                if walkoff and lr > g and db <= min(gb, math.radians(6.0)) and s is not None and s >= 0.5:
+                    far = (0.0, o, wb, r, s)
+                continue
             cost = (db / gb) ** 2 + (lr / g) ** 2 + (self.w_feat * (1.0 - s) if s is not None else 0.0)
             if best is None or cost < best[0]:
                 best = (cost, o, wb, r, s)
+        anchored = False
+        if far is not None and self._far is not None:
+            prev_t, prev_r = self._far
+            # The detector can skip an interval without delivering a frame.
+            if 0.0 < stamp - prev_t <= 2.1 * self._period and far[3] >= prev_r - 0.3:
+                best, anchored = far, True
+        self._far = (stamp, far[3]) if far is not None and not anchored else None
         if best is not None and best[1].range_m is not None:
-            self._lock_r = best[1].range_m if self._lock_r is None else 0.5 * (self._lock_r + best[1].range_m)
+            measured_range = best[1].range_m
+            self._lock_r = measured_range if anchored or self._lock_r is None else 0.5 * (self._lock_r + measured_range)
         # somebody else near the followed person's direction and clearly nearer than them
         if self._lock_r is not None:
             gf, near = max(self.front_gate_m, self.front_gate * self._lock_r), None
@@ -984,10 +1001,11 @@ class PersonFollow(TargetTrack):
         side = [e for e in "lr" if e in o.cut + o.wcut]
         if len(side) == 1 and self.side_cut_m > 0.0:
             c = min(0.0, c + self.side_cut_m) if side[0] == "r" and c < 0.0 else max(0.0, c - self.side_cut_m) if side[0] == "l" and c > 0.0 else c
-        ka = 0.0 if r is None else self.a_los  # no distance in this frame: the bearing still counts
+        ka = 0.0 if r is None else (1.0 if anchored else self.a_los)  # no distance in this frame: the bearing still counts
         self.est = (pn + ka * a * ln - self.a_perp * c * le, pe + ka * a * le + self.a_perp * c * ln)
         if dt > 0.05:
-            ga, gc = (0.0 if r is None else self.b_los / dt), self.b_perp / dt
+            # The range correction reflects a measurement bias and carries no speed information.
+            ga, gc = (0.0 if r is None or anchored else self.b_los / dt), self.b_perp / dt
             vn, ve = self.vel[0] + ga * a * ln - gc * c * le, self.vel[1] + ga * a * le + gc * c * ln
             v = math.hypot(vn, ve)
             k = self.v_max / v if v > self.v_max else 1.0
