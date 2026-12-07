@@ -42,12 +42,22 @@ Limits  Measured on the console recordings of 2026-12-03 (192 x 144 JPEG, 20 fps
 
 The detector needs numpy only. NetThread (camera frames on their own thread, as ecps_target.MarkerThread) uses OpenCV
 for resizing when `width` differs from the frame it is given.
+
+Speed   On the Orange Pi (A55 core) one frame cost 55 ms, of which 41 ms were the two hot stages (along_line 20 ms,
+        cells_along_rows 21 ms): numpy's per-call overhead on small arrays, not the arithmetic. Both stages are now
+        also written in C (ecps295/_net_kernel.c, loaded by ecps295/_net_c.py) and give the same numbers bit for bit.
+        The detector can also run in a child process (net_guard.process): its python then never competes with the
+        control loop for the interpreter lock.
 """
 
 from __future__ import annotations
 
+import json
 import math
 import os
+import struct
+import subprocess
+import sys
 import threading
 import time
 from collections import deque
@@ -62,7 +72,11 @@ DEFAULTS = {
     "act": True,  # False: detect and log only, the pilot does not act on it
     "width": 0,  # analysis width in pixels; 0 = the frame as it is (the 192 px frame the brain gets)
     "hz": 10.0,
+    "process": False,  # the detector in a child process (its python does not hold the interpreter lock)
     "cpus": "0-5",  # NetThread affinity (Orange Pi: A55 cores, the brain keeps the A76 cores)
+    "timeout_s": 2.0,  # child process: how long a frame may take
+    "restart_s": 5.0,  # child process: at most one restart in this time
+    "start_s": 30.0,  # child process: how long the start (numpy, the C kernels) may take
     "expose_to": 230.0,  # a frame whose 95th percentile is below this gray level is scaled up to it; 0 = off
     "expose_max": 4.0,  # largest such gain
     "line_len": 13,  # pixels along the strand over which the contrast is averaged
@@ -91,8 +105,38 @@ DEFAULTS = {
 }
 
 
+_KERNEL = None
+_KERNEL_TRIED = False
+
+
+def _kernel():
+    """the C kernels (ecps295/_net_c.py), or None: they are optional and must give the same numbers as the numpy
+    stages. ECPS_NET_C=0 keeps the numpy code."""
+    global _KERNEL, _KERNEL_TRIED
+    if not _KERNEL_TRIED:
+        _KERNEL_TRIED = True
+        try:
+            import importlib.util
+
+            p = os.path.join(os.path.dirname(os.path.abspath(__file__)), "_net_c.py")
+            spec = importlib.util.spec_from_file_location("ecps_net_c", p)
+            mod = importlib.util.module_from_spec(spec)
+            spec.loader.exec_module(mod)
+            _KERNEL = mod.kernel()
+        except Exception as e:  # noqa: BLE001 - the C kernels are optional
+            print(f"ecps_net: C kernels not used ({type(e).__name__}: {e})", file=sys.stderr, flush=True)
+            _KERNEL = None
+    return _KERNEL
+
+
 def _box_median(a: np.ndarray, b: int = 16) -> np.ndarray:
     """median of every b x b block, expanded back to the size of a (edge blocks reuse the last full block)"""
+    k = _kernel()
+    if k is not None and a.dtype == np.float32 and a.flags.c_contiguous:
+        try:
+            return k.box_median(a, b)
+        except ValueError:
+            pass  # a frame smaller than the block: numpy below
     H, W = a.shape
     hb, wb = max(1, H // b), max(1, W // b)
     blocks = a[: hb * b, : wb * b].reshape(hb, b, wb, b).transpose(0, 2, 1, 3).reshape(hb, wb, b * b)
@@ -104,12 +148,18 @@ def _box_median(a: np.ndarray, b: int = 16) -> np.ndarray:
 
 def thin_dark(g: np.ndarray, w: int = 2) -> np.ndarray:
     """contrast of thin dark vertical lines: how much darker a pixel is than both pixels w to its left and right"""
+    k = _kernel()
+    if k is not None and g.dtype == np.float32 and g.flags.c_contiguous:
+        return k.thin_dark(g, w)
     p = np.pad(g, ((0, 0), (w, w)), mode="edge")
     return np.maximum(np.minimum(p[:, : -2 * w], p[:, 2 * w :]) - g, 0.0)
 
 
 def along_line(r: np.ndarray, length: int = 13, slopes=SLOPES) -> np.ndarray:
     """mean of r over `length` pixels along near-vertical lines through each pixel, best of the slopes"""
+    k = _kernel()
+    if k is not None and r.dtype == np.float32 and r.flags.c_contiguous:
+        return k.along_line(r, length, slopes)
     H, W = r.shape
     h = length // 2
     m = int(math.ceil(max(abs(s) for s in slopes) * h)) + 1
@@ -147,6 +197,10 @@ def _grow_rows(m: np.ndarray, r: int) -> np.ndarray:
 def cells_along_rows(m: np.ndarray, similar: float) -> tuple[np.ndarray, np.ndarray]:
     """m: mask of vertical strands. Per pixel: the width of its cell (distance between the strands left and right of it,
     0 = none) and how many cells of similar width stand side by side there, itself included (two looked at on each side)."""
+    k = _kernel()
+    if k is not None and m.dtype == np.bool_ and m.flags.c_contiguous:
+        w, n = k.cells_along_rows(m.view(np.uint8), similar)
+        return w, n
     H, W = m.shape
     start = m.copy()
     start[:, 1:] &= ~m[:, :-1]  # one mark per strand and row
@@ -292,17 +346,134 @@ class NetWatch:
         return self.near
 
 
+class NetChild:
+    """The detector in a child process: `python ecps_net.py --serve ...`, one gray frame in, one record out.
+
+    The child's python (and the C kernels it builds) then never competes with the control loop for the interpreter
+    lock: on the Orange Pi the detector thread made the 20 Hz loop's compute time go from 23 ms to 36 ms (limit 50 ms).
+
+    The child sets its own CPU affinity before it starts working. It says "ready" (count -2) once the detector is
+    built and has run once; the first frame waits up to start_s for that (python starts slowly from an SD card),
+    later ones timeout_s for their answer. A child that died or stopped answering is started again, at most every
+    restart_s.
+
+    Protocol   parent -> child: H*W bytes (the gray frame, row by row)
+               child -> parent: int32 status (-2 ready, 0 the answer, -1 the frame failed), then for status 0 the
+                                record: 6 float64 (cells, all_cells, period_px, dist_m, side, ms) and 1 byte (hit).
+                                dist_m is NaN when there is none.
+    """
+
+    READY = -2
+    STATUS = struct.Struct("<i")
+    REC = struct.Struct("<6d?")
+
+    def __init__(self, cfg: dict, size: tuple[int, int], cpus: str = "", timeout_s: float = 2.0,
+                 restart_s: float = 5.0, start_s: float = 30.0):
+        self.cfg = dict(cfg)
+        self.size = (int(size[0]), int(size[1]))  # (H, W) of the frames
+        self.timeout_s, self.restart_s, self.start_s = float(timeout_s), float(restart_s), float(start_s)
+        self.cpus = str(cpus or "")
+        self.ms: list[float] = []
+        self.restarts = -1
+        self.p: subprocess.Popen | None = None
+        self._last_start = -1e9
+        self._ready = False
+        self._start()
+
+    def _start(self) -> None:
+        self.close()
+        self._last_start = time.monotonic()
+        self._ready = False
+        self.restarts += 1
+        h, w = self.size
+        self.cmd = [sys.executable, os.path.abspath(__file__), "--serve", "--cfg", json.dumps(self.cfg),
+                    "--height", str(h), "--width", str(w), "--cpus", self.cpus]
+        # the child imports this module as a script: give it the import paths this process found its modules on
+        env = dict(os.environ, PYTHONPATH=os.pathsep.join([p for p in sys.path if p] + [os.environ.get("PYTHONPATH", "")]).strip(os.pathsep))
+        self.p = subprocess.Popen(self.cmd, stdin=subprocess.PIPE, stdout=subprocess.PIPE, bufsize=0, env=env)
+
+    def _read(self, n: int, deadline: float) -> bytes:
+        import select
+
+        if self.p is None:
+            raise ConnectionError("net detector child is not running")
+        buf = b""
+        fd = self.p.stdout.fileno()
+        while len(buf) < n:
+            left = deadline - time.monotonic()
+            if left <= 0 or not select.select([fd], [], [], left)[0]:
+                raise TimeoutError("net detector child did not answer")
+            chunk = os.read(fd, n - len(buf))
+            if not chunk:
+                raise ConnectionError("net detector child closed its output")
+            buf += chunk
+        return buf
+
+    def analyse(self, gray: np.ndarray) -> tuple[float, float, float, float | None, float, bool, float]:
+        """one gray frame -> (cells, all_cells, period_px, dist_m, side, hit, ms)"""
+        if self.p is None or self.p.poll() is not None:
+            if time.monotonic() - self._last_start < self.restart_s:
+                raise ConnectionError("net detector child is not running")
+            self._start()
+        if gray.shape != self.size:
+            raise ValueError(f"net detector child expects {self.size}, got {gray.shape}")
+        try:
+            if not self._ready:  # nothing is written before the child reads: a child stuck at start cannot block us
+                (n,) = self.STATUS.unpack(self._read(self.STATUS.size, self._last_start + self.start_s))
+                if n != self.READY:
+                    raise ConnectionError(f"net detector child said {n} at start")
+                self._ready = True
+            data = np.ascontiguousarray(gray, np.uint8).tobytes()
+            mv = memoryview(data)
+            while mv:  # a pipe write can be partial
+                mv = mv[self.p.stdin.write(mv) :]
+            self.p.stdin.flush()
+            deadline = time.monotonic() + self.timeout_s
+            (st,) = self.STATUS.unpack(self._read(self.STATUS.size, deadline))
+            if st != 0:
+                raise RuntimeError("net detector child reported an error")
+            rec = self.REC.unpack(self._read(self.REC.size, deadline))
+        except (OSError, TimeoutError, ConnectionError):
+            self.close()  # out of step with the child: the next call starts a new one
+            raise
+        cells, all_cells, period_px, dist_m, side, ms, hit = rec
+        d = None if dist_m != dist_m else dist_m  # NaN: no distance
+        if len(self.ms) < 50000:
+            self.ms.append(ms)
+        return cells, all_cells, period_px, d, side, bool(hit), ms
+
+    def close(self) -> None:
+        if self.p is not None:
+            try:
+                self.p.stdin.close()
+            except Exception:  # noqa: BLE001 - shutting down
+                pass
+            try:
+                self.p.kill()
+                self.p.wait(timeout=2)
+            except Exception:  # noqa: BLE001 - shutting down
+                pass
+            self.p = None
+
+
 class NetThread:
-    """Detector on its own thread. grab() -> (image, stamp); latest() -> (near, NetObs or None, stamp of its frame)."""
+    """Detector on its own thread. grab() -> (image, stamp); latest() -> (near, NetObs or None, stamp of its frame).
+
+    With process true the detector runs in a child process (NetChild): this thread only grabs the frame, writes it
+    and waits for the answer, so it never holds the interpreter lock while the detector works.
+    """
 
     def __init__(self, grab, cfg: dict | None = None):
         c = {**DEFAULTS, **(cfg or {})}
         self.grab = grab
+        self.cfg = c
         self.detector = NetDetector(c)
         self.watch = NetWatch(c)
         self.hz = float(c["hz"])
         self.cpus = str(c["cpus"] or "")
         self.width = int(c["width"])
+        self.process = bool(c["process"])
+        self.child: NetChild | None = None
         self.obs: NetObs | None = None
         self.near = False
         self.stamp = 0.0
@@ -327,6 +498,8 @@ class NetThread:
 
     def stop(self) -> None:
         self._stop.set()
+        if self.child is not None:
+            self.child.close()  # a thread that waits for an answer ends at once
         if self._th is not None:
             self._th.join(timeout=2)
 
@@ -345,7 +518,11 @@ class NetThread:
 
     def step(self, img: np.ndarray, stamp: float) -> NetObs:
         """one frame (the thread's body; tests and replays call it directly)"""
-        o = self.detector.analyse(self.prepare(img), stamp)
+        gray = self.prepare(img)
+        if self.process:
+            o = self._step_child(gray, stamp)
+        else:
+            o = self.detector.analyse(gray, stamp)
         near = self.watch.update(o)
         with self._lock:
             self.obs, self.near, self.stamp = o, near, stamp
@@ -355,8 +532,24 @@ class NetThread:
             self.det_ms.append(o.ms)
         return o
 
+    def _child_for(self, gray: np.ndarray) -> NetChild:
+        """the child process for this frame size (a new one when the camera changes its resolution)"""
+        size = (int(gray.shape[0]), int(gray.shape[1]))
+        if self.child is None or self.child.size != size:
+            if self.child is not None:
+                self.child.close()
+            self.child = NetChild(self.cfg, size, cpus=self.cpus, timeout_s=float(self.cfg["timeout_s"]),
+                                   restart_s=float(self.cfg["restart_s"]), start_s=float(self.cfg["start_s"]))
+        return self.child
+
+    def _step_child(self, gray: np.ndarray, stamp: float) -> NetObs:
+        cells, all_cells, period_px, dist_m, side, hit, ms = self._child_for(gray).analyse(gray)
+        return NetObs(stamp=stamp, cells=cells, all_cells=all_cells, period_px=period_px, dist_m=dist_m,
+                      side=side, hit=hit, ms=ms)
+
     def _run(self) -> None:
-        if self.cpus and hasattr(os, "sched_setaffinity"):  # this thread only (Linux: pid 0 = the calling thread)
+        if not self.process and self.cpus and hasattr(os, "sched_setaffinity"):
+            # this thread only (Linux: pid 0 = the calling thread); with process true the child sets its own
             want = set()
             for part in self.cpus.split(","):
                 lo, _, hi = part.partition("-")
@@ -367,7 +560,7 @@ class NetThread:
                 self.status = f"affinity {self.cpus}: {e}"
         nxt = time.monotonic()
         if self.status == "init":
-            self.status = "running"
+            self.status = "running (child)" if self.process else "running"
         while not self._stop.is_set():
             nxt += 1.0 / self.hz
             self._stop.wait(max(0.0, nxt - time.monotonic()))
@@ -380,7 +573,8 @@ class NetThread:
                 self.step(img, stamp)
             except Exception as e:  # noqa: BLE001 - a bad frame must not end the thread; the pilot sees the stamp go stale
                 self.errors += 1
-                self.status = f"error: {type(e).__name__}: {e}"[:120]
+                what = f"{type(e).__name__}: {e}"
+                self.status = f"child: {what}"[:120] if self.process else f"error: {what}"[:120]
 
 
 class NetGuard:
@@ -477,3 +671,53 @@ class NetGuard:
             self.ticks += 1
         return type(cmd)(throttle=cmd.throttle, yaw=yaw_cmd, forward=fwd, lateral=getattr(cmd, "lateral", 0.0),
                          escape=cmd.escape, note=note)
+
+
+# -------------------------------------------------------------------------------------------------- child process
+def _serve(argv: list[str]) -> int:
+    """Child process of NetChild: H*W bytes of gray frame in, one record out."""
+    import argparse
+
+    ap = argparse.ArgumentParser()
+    ap.add_argument("--serve", action="store_true")
+    ap.add_argument("--cfg", default="{}")
+    ap.add_argument("--height", type=int, required=True)
+    ap.add_argument("--width", type=int, required=True)
+    ap.add_argument("--cpus", default="")
+    a = ap.parse_args(argv)
+    if a.cpus and hasattr(os, "sched_setaffinity"):  # this process only (Linux: pid 0 = the calling process)
+        want = set()
+        for part in a.cpus.split(","):
+            lo, _, hi = part.partition("-")
+            want.update(range(int(lo), int(hi or lo) + 1))
+        try:
+            os.sched_setaffinity(0, want)
+        except OSError as e:
+            print(f"ecps_net child: affinity {a.cpus}: {e}", file=sys.stderr, flush=True)
+    det = NetDetector(json.loads(a.cfg))
+    h, w = a.height, a.width
+    n = h * w
+    fin, fout = sys.stdin.buffer, sys.stdout.buffer
+    det.analyse(np.zeros((h, w), np.uint8))  # the first run allocates: not on a flight frame
+    fout.write(NetChild.STATUS.pack(NetChild.READY))
+    fout.flush()
+    while True:
+        buf = fin.read(n)
+        if len(buf) < n:
+            return 0  # the parent closed the pipe
+        try:
+            o = det.analyse(np.frombuffer(buf, np.uint8).reshape(h, w))
+            d = float("nan") if o.dist_m is None else float(o.dist_m)
+            fout.write(NetChild.STATUS.pack(0) + NetChild.REC.pack(o.cells, o.all_cells, o.period_px, d, o.side,
+                                                                     o.ms, bool(o.hit)))
+        except Exception as e:  # noqa: BLE001 - tell the parent, keep serving
+            print(f"ecps_net child: {type(e).__name__}: {e}", file=sys.stderr, flush=True)
+            fout.write(NetChild.STATUS.pack(-1))
+        fout.flush()
+
+
+if __name__ == "__main__":  # the child process of NetChild
+    if "--serve" in sys.argv:
+        sys.exit(_serve(sys.argv[1:]))
+    print(__doc__)
+    sys.exit(0)
