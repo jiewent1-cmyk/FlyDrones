@@ -29,8 +29,10 @@ Runs per repeat (each one fresh SITL + companion, instance -I7..-I9 only):
               (--camera shm:<missing file>, as a UVC camera that is unplugged) / --camera off (no camera object at all).
   handback    T11 (2026-12-01): flow-only set, console HOLD with ECPS_HOLD=pos; hover, LOITER ~1.5 m north and ~0.2 m down,
               GUIDED again: the companion must hover where the pilot left the drone (it flew back to the old anchor).
-  stall / stall_off  T12 (2026-12-02): the main loop hangs 10 s in GUIDED (SIGUSR2); stall: heartbeat off after
-              guard.loop_stale_s, FS_GCS lands; stall_off (loop_stale_s 0): the heartbeat goes on, no LAND (the old way).
+  stall / stall_off  T12 (2026-12-02): the main loop hangs 10 s in GUIDED (SIGUSR2; env ECPS_TEST_STALL_S sets the
+              length); stall: heartbeat off after guard.loop_stale_s, FS_GCS lands; stall_off (loop_stale_s 0): the
+              heartbeat goes on, the FC gets no height during the hang, the companion LANDs when its loop is back
+              (height gap > land_after_s; shorter hangs: no LAND). See run_stall.
 
     python sitl_hil_rog.py --out-dir ~/sim/hil_rog --repeats 3
 """
@@ -93,11 +95,26 @@ def _envs_dict(name: str) -> dict:
     return {}
 
 
+def _class_const(path: Path, cls: str, name: str):
+    """A literal class attribute, read without importing the module (real_drone.py pulls in the whole companion)."""
+    for node in ast.parse(path.read_text()).body:
+        if isinstance(node, ast.ClassDef) and node.name == cls:
+            for b in node.body:
+                if isinstance(b, ast.Assign) and any(getattr(t, "id", "") == name for t in b.targets):
+                    return ast.literal_eval(b.value)
+    raise KeyError(f"{cls}.{name} not in {path}")
+
+
+# T5: GUIDED -> first setpoint = the companion seeing the mode (one tick) + the hand-over height debounce
+HANDOVER_DEBOUNCE_S = float(_class_const(OPI / "companion/real_drone.py", "RealDrone", "HANDOVER_DEBOUNCE_S"))
 _model = yaml.safe_load((TREE / "ecps295/minifly" / HW0.get("model", "s7_w2map.yaml")).read_text()) or {}
 DYN = {k: _envs_dict("ECPS295_DYN")[k] for k in ("v_max", "vz_max", "yaw_rate_max_dps")}
 DYN.update(_model.get("ecps_drone", {}) or {})
 FENCE_R = float({**_envs_dict("ECPS295_SAFETY_20FT"), **(_model.get("safety") or {})}.get("geofence_radius_m", 2.0))
 V_MAX, YR_MAX = float(DYN["v_max"]), math.radians(float(DYN["yaw_rate_max_dps"]))
+# T12: no route-B height from a RANGEFINDER older than STALE_S; the pilot LANDs after land_after_s without a height
+EXT_STALE_S = float(_class_const(OPI / "companion/real_drone.py", "RealDrone", "STALE_S"))
+EXT_LAND_S = float(((_model.get("ecps_pilot") or {}).get("height_source") or {}).get("land_after_s", 3.0))
 
 SERIAL0 = 5760 + 10 * a.instance
 COMP_PORT = 14560 + a.instance
@@ -258,7 +275,8 @@ class Run:
                     obs["lpn"].append((now, m.x, m.y, -m.z))
                 elif k == "SIM_STATE":
                     obs["truth"].append((now, (m.lat_int * 1e-7 - ORIGIN[0]) * M_PER_DEG,
-                                         (m.lon_int * 1e-7 - ORIGIN[1]) * M_PER_DEG * math.cos(math.radians(ORIGIN[0]))))
+                                         (m.lon_int * 1e-7 - ORIGIN[1]) * M_PER_DEG * math.cos(math.radians(ORIGIN[0])),
+                                         m.alt))  # true altitude AMSL (T12 drift while the FC gets no height)
                 elif k == "STATUSTEXT":
                     obs["fc_text"].append((now, m.text))
 
@@ -482,7 +500,8 @@ def run_main(rep: int) -> dict:
     c5 = ctl(mark["T5"], mark["T6"])
     ph["T5_guided_resume"] = {"resume_latency_ms": round(1000 * (c5[0] - t_g), 1) if c5 and t_g else None,
                               "setpoint_hz": round(len(c5) / (mark["T6"] - c5[0]), 1) if c5 else 0.0,
-                              "pass": bool(c5) and t_g is not None and c5[0] - t_g < 0.3}
+                              "limit_ms": round(1000 * (HANDOVER_DEBOUNCE_S + 0.1)),
+                              "pass": bool(c5) and t_g is not None and c5[0] - t_g < HANDOVER_DEBOUNCE_S + 0.1}
     land = r.mode_time(mark["T6"], "LAND")
     last_hb = max([t for t in obs["hb254"] if t < mark["T6"] + 0.5], default=None)
     ph["T6_companion_killed"] = {"modes_after": [m for t, m, _ in obs["modes"] if t >= mark["T6"]],
@@ -769,10 +788,19 @@ def run_handback(rep: int) -> dict:
 
 
 def run_stall(rep: int, guard_on: bool) -> dict:
-    """T12 (2026-12-02): the companion's main loop hangs for 10 s (SIGUSR2, ECPS_TEST_SIGUSR2_STALL=1) while it holds
-    in GUIDED. The FC is set as on the drone (MAV_GCS_SYSID_HI 254: the test GCS heartbeats do not count, FS_GCS_TIMEOUT
-    5). guard_on (guard.loop_stale_s from the config): the heartbeat stops after loop_stale_s, FS_GCS lands.
-    stall_off (loop_stale_s 0, as before): the heartbeat thread keeps the FS quiet, no LAND."""
+    """T12 (2026-12-02): the companion's main loop hangs for hang_s (env ECPS_TEST_STALL_S, default 10 s; SIGUSR2,
+    ECPS_TEST_SIGUSR2_STALL=1) while it holds in GUIDED. The FC is set as on the drone (MAV_GCS_SYSID_HI 254: the test
+    GCS heartbeats do not count, FS_GCS_TIMEOUT 5). guard_on (guard.loop_stale_s from the config): the heartbeat stops
+    after loop_stale_s, FS_GCS lands. stall_off (loop_stale_s 0, as before): the heartbeat thread keeps the FS quiet.
+
+    2026-12-07: the route-B height stops too. Only the main loop reads MAVLink; the heartbeat thread sends no height from
+    a RANGEFINDER older than RealDrone.STALE_S, so the FC gets no height from STALE_S into the hang until the loop is
+    back (sweep 0.3-10 s: true height off by up to 0.28 m after a 1.6 s gap). When it is back, the pilot's height
+    watchdog (model height_source) hovers if that gap was > stale_s and LANDs if it was > land_after_s: the old
+    "stall_off: no LAND" was wrong for a 10 s hang (the FC flew 9.6 s without its height source). Expected per hang:
+      guard on and hang > loop_stale_s + FS_GCS_TIMEOUT: FS_GCS LAND at loop_stale_s + 3.8..7 s;
+      else height gap (hang - STALE_S) > land_after_s + 0.3: companion LAND on the first tick after the hang;
+      gap < land_after_s - 0.3: no LAND (in between: either)."""
     name = "stall" if guard_on else "stall_off"
     r = Run(name, rep, flow=True)
     res = r.res
@@ -784,6 +812,7 @@ def run_stall(rep: int, guard_on: bool) -> dict:
     if not guard_on:
         hw["guard"]["loop_stale_s"] = 0
     stale_s = float(hw["guard"].get("loop_stale_s", 1.5))
+    hang_s = float(os.environ.get("ECPS_TEST_STALL_S", "10"))  # hang length, passed on to the companion (default 10 s)
     try:
         r.start_sitl()
         r.start_companion(hw, ["--camera", "sim", "--tof", "sim"], env_extra={**PI_HOLD_ENV, "ECPS_TEST_SIGUSR2_STALL": "1"})
@@ -801,7 +830,7 @@ def run_stall(rep: int, guard_on: bool) -> dict:
         r.pump(4.0)
         r.mark["stall"] = time.monotonic()
         os.kill(r.comp.pid, signal.SIGUSR2)
-        r.pump(14.0)
+        r.pump(max(14.0, hang_s + 8.0))
         r.mark["end"] = time.monotonic()
     finally:
         r.stop()
@@ -810,17 +839,39 @@ def run_stall(rep: int, guard_on: bool) -> dict:
     hb = [t for t in r.obs["hb254"] if t >= ts - 2.0]
     gap = max((b - a for a, b in zip(hb, hb[1:])), default=None)
     lines = r.comp_lines("MAIN LOOP STALLED")
-    t12 = {"loop_stale_s": stale_s, "mode_at_stall": next((m for t, m, _ in reversed(r.obs["modes"]) if t <= ts), None),
+    t12 = {"loop_stale_s": stale_s, "hang_s": hang_s,
+           "mode_at_stall": next((m for t, m, _ in reversed(r.obs["modes"]) if t <= ts), None),
            "land_after_stall_s": round(land - ts, 2) if land else None,
            "max_heartbeat_gap_s": round(gap, 2) if gap is not None else None,
            "stalled_event": lines[-1].strip() if lines else None,
            "recovered_event": bool(r.comp_lines("main loop running again")),
            "fc_text": [x for t, x in r.obs["fc_text"] if t >= ts][:6],
            "fc_modes": [(round(t - ts, 2), m, ar) for t, m, ar in r.obs["modes"] if t >= r.mark["guided"]]}
-    if guard_on:  # LAND at loop_stale_s + FS_GCS_TIMEOUT (5) after the hang
-        t12["pass"] = bool(t12["mode_at_stall"] == "GUIDED" and land and stale_s + 4.0 <= land - ts <= stale_s + 7.0 and lines)
+    # what the FC got: the longest route-B height gap, and the true height / position change until LAND (or 3 s after)
+    vt = [t for t, _ in r.obs["viso"] if ts - 1.0 <= t <= ts + hang_s + 3.0]
+    t_to = land if land else ts + hang_s + 3.0
+    tr = [x for x in r.obs["truth"] if ts <= x[0] <= t_to]
+    t12.update(height_gap_s=round(max((b - a for a, b in zip(vt, vt[1:])), default=0.0), 2),
+               true_dz_m=[round(min(x[3] - tr[0][3] for x in tr), 2), round(max(x[3] - tr[0][3] for x in tr), 2)] if tr else None,
+               true_dxy_m=round(max(math.hypot(x[1] - tr[0][1], x[2] - tr[0][2]) for x in tr), 2) if tr else None,
+               height_stale_line=next((x.strip() for x in r.comp_lines("companion height stale")), None))
+    ok = t12["mode_at_stall"] == "GUIDED"
+    h_gap = hang_s - EXT_STALE_S  # the FC's height gap the companion's watchdog sees when the loop is back
+    if guard_on and hang_s > stale_s + 5.0:  # LAND at loop_stale_s + FS_GCS_TIMEOUT (5) after the hang
+        # the last 1 Hz heartbeat went out 0..1 s before the stall was noticed: LAND at loop_stale_s + 4..5 s (seen 5.54
+        # and 6.48 s with loop_stale_s 1.5), 0.2 s slack below, the old upper bound
+        t12["expect"] = "FS_GCS LAND"
+        t12["pass"] = bool(ok and land and stale_s + 3.8 <= land - ts <= stale_s + 7.0 and lines)
+    elif h_gap > EXT_LAND_S + 0.3:  # the FC flew > land_after_s without its height: LAND as soon as the loop is back
+        t12["expect"] = "companion LAND after the hang"
+        t12["pass"] = bool(ok and land and hang_s <= land - ts <= hang_s + 0.5 and t12["height_stale_line"]
+                           and gap is not None and (guard_on or gap < 1.6))
+    elif h_gap < EXT_LAND_S - 0.3:
+        t12["expect"] = "no LAND"
+        t12["pass"] = bool(ok and land is None and gap is not None and (guard_on or gap < 1.6))
     else:
-        t12["pass"] = bool(t12["mode_at_stall"] == "GUIDED" and land is None and gap is not None and gap < 1.6)
+        t12["expect"] = "either (gap near land_after_s)"
+        t12["pass"] = bool(ok)
     res["phases"] = {"T12_" + name: t12}
     return res
 
@@ -864,8 +915,14 @@ def run_t10(rep: int, case: str) -> dict:
     eligible = [x for x in win if x["fc_mode"] == "GUIDED" and int(x["armed"]) and (f(x["alt"]) or 0) >= HANDOVER_M]
     ctl = [x for x in win if int(x["in_control"])]
     txt = [x for t, x in r.obs["text254"] if t >= tg and "not taking control" in x]
-    refused = r.comp_lines("hand-over refused")
+    refused = r.comp_lines("hand-over waiting: refused:")  # real_drone.py in_control() -> _wait() guard event (99d6c18)
+    # refused = no setpoints: the FC's own GUIDED hold (zero-velocity target) must keep the drone where it was
+    lp = [x for x in r.obs["lpn"] if tg <= x[0] < r.mark["end"]]
+    hold_dz = max((abs(x[3] - lp[0][3]) for x in lp), default=None)
+    hold_dxy = max((math.hypot(x[1] - lp[0][1], x[2] - lp[0][2]) for x in lp), default=None)
     t10 = {"case": case, "eligible_s": round(len(eligible) / 20.0, 1), "control_ticks": len(ctl),
+           "hold_dz_max_m": None if hold_dz is None else round(hold_dz, 3),
+           "hold_dxy_max_m": None if hold_dxy is None else round(hold_dxy, 3),
            "statustext_not_taking_control": len(txt), "first_text": txt[0] if txt else None,
            "companion_refusal_line": refused[0].strip() if refused else None,
            "alt_m": to["alt_m"],
@@ -874,7 +931,8 @@ def run_t10(rep: int, case: str) -> dict:
         t10["taken"] = len(ctl) > 0
         t10["pass"] = None
     else:
-        t10["pass"] = bool(len(eligible) >= 60 and not ctl and txt and refused)
+        t10["pass"] = bool(len(eligible) >= 60 and not ctl and txt and refused and hold_dz is not None
+                           and hold_dz <= 0.15 and hold_dxy <= 0.3)
     r.res["phases"] = {f"T10_{case}": t10}
     return r.res
 
@@ -926,7 +984,7 @@ def key_numbers(name: str, p: dict) -> str:
     if ph == "T4":
         return f"release {g('release_latency_ms')} ms after LOITER"
     if ph == "T5":
-        return f"resume {g('resume_latency_ms')} ms, {g('setpoint_hz')} Hz"
+        return f"resume {g('resume_latency_ms')} ms (limit {g('limit_ms')} ms), {g('setpoint_hz')} Hz"
     if ph == "T6":
         return f"LAND {g('land_after_kill_s')} s after kill"
     if ph == "T7":
@@ -948,7 +1006,13 @@ def key_numbers(name: str, p: dict) -> str:
     if ph == "T10":
         modes = [f"{m}@{t}" for t, m, _ in (g("fc_modes_after_guided") or [])][:3]
         return (f"GUIDED+armed>={HANDOVER_M} m {g('eligible_s')} s, ctl ticks {g('control_ticks')}, "
-                f"texts {g('statustext_not_taking_control')} '{g('first_text')}'; FC {modes}")
+                f"texts {g('statustext_not_taking_control')} '{g('first_text')}'; hold dz {g('hold_dz_max_m')} m "
+                f"dxy {g('hold_dxy_max_m')} m; FC {modes}")
+    if ph == "T12":
+        modes = [f"{m}@{t}" for t, m, _ in (g("fc_modes") or []) if t >= 0][:3]
+        return (f"hang {g('hang_s')} s, loop_stale_s {g('loop_stale_s')}, expect {g('expect')}: LAND "
+                f"{g('land_after_stall_s')} s after the hang start, height gap {g('height_gap_s')} s, heartbeat gap max "
+                f"{g('max_heartbeat_gap_s')} s, true dz {g('true_dz_m')} m dxy {g('true_dxy_m')} m; FC {modes}")
     return ""
 
 

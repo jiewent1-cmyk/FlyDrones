@@ -142,10 +142,12 @@ signal.signal(signal.SIGINT, lambda *_: stop.update(flag=True))
 # tests that ask for it (--sitl and ECPS_TEST_SIGUSR1_TOF=1: scripts/sitl_hil_rog.py T9 / T10, front ToF frozen)
 if a.mode != "guided" or (a.sitl and os.environ.get("ECPS_TEST_SIGUSR1_TOF") == "1"):
     signal.signal(signal.SIGUSR1, lambda *_: [getattr(x, "_stop", None) and x._stop.set() for x in [tofs.get(0)] if x is not None])
-# SITL only (--sitl and ECPS_TEST_SIGUSR2_STALL=1, scripts/sitl_hil_rog.py T12): SIGUSR2 hangs the main loop for 10 s
+# SITL only (--sitl and ECPS_TEST_SIGUSR2_STALL=1, scripts/sitl_hil_rog.py T12): SIGUSR2 hangs the main loop for
+# ECPS_TEST_STALL_S seconds (default 10)
 stall_req = [0.0]
 if a.sitl and os.environ.get("ECPS_TEST_SIGUSR2_STALL") == "1":
-    signal.signal(signal.SIGUSR2, lambda *_: stall_req.__setitem__(0, 10.0))
+    _stall_s = float(os.environ.get("ECPS_TEST_STALL_S", "10"))
+    signal.signal(signal.SIGUSR2, lambda *_: stall_req.__setitem__(0, _stall_s))
 
 # ------------------------------------------------------------------ sensors
 link = None

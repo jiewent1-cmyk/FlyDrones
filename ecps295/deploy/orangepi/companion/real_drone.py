@@ -160,6 +160,8 @@ class RealDrone(_Sensors, Ecps295MavlinkDrone):
         self.loop_stale_s = float(g.get("loop_stale_s", 1.5))
         self._tick_t: float | None = None  # monotonic time of the last main-loop telemetry() call
         self.loop_stalled = False
+        self._ext_gap_s = 0.0  # route-B height gap that ended since the last ext_age_s() (2026-12-07, T12)
+        self._ext_seen: tuple[float, float] = (0.0, 0.0)  # (last send, age) as the last ext_age_s() saw them
         # 2026-12-02: roll / pitch oscillation of the FC's position loop (11-25 LOITER crash): warn the pilot
         self.osc = OscMonitor(g.get("osc_monitor"))
         self._osc_on = False
@@ -605,6 +607,29 @@ class RealDrone(_Sensors, Ecps295MavlinkDrone):
 
     def takeoff(self) -> None:
         raise RuntimeError("the companion never takes off: the pilot takes off and switches to GUIDED")
+
+    # 2026-12-07 (T12, SITL hang sweep, scripts/ext_gap_test.py): during a main-loop hang only the heartbeat thread
+    # calls send_ext_height(), and it sends nothing once the last RANGEFINDER read by the main loop is STALE_S old: the
+    # FC gets no height for the rest of the hang. When the loop was back, the pilot's height watchdog saw that gap only
+    # if no thread had sent a height yet in that tick: a 10 s hang LANDed ("companion height stale 9.6 s"), a 5 s hang
+    # (4.6 s without a height) carried on with no hover. The gap now stays visible to the next ext_age_s() call,
+    # whoever ended it (unless that call had already seen it, but for the last tick, while it was going on).
+    def send_ext_height(self) -> None:
+        prev = self._ext_sent
+        Ecps295MavlinkDrone.send_ext_height(self)
+        if prev and self._ext_sent != prev:
+            gap = self._ext_sent - prev
+            seen = self._ext_seen[1] if self._ext_seen[0] == prev else 0.0
+            if gap - seen > 0.1:
+                self._ext_gap_s = max(self._ext_gap_s, gap)
+
+    def ext_age_s(self) -> float:
+        """Seconds the FC has gone without a companion height: since the last one sent, or the longest gap that ended
+        since the previous call (the pilot calls this once per tick)."""
+        age = Ecps295MavlinkDrone.ext_age_s(self)
+        gap, self._ext_gap_s = self._ext_gap_s, 0.0
+        self._ext_seen = (self._ext_sent, age)
+        return max(age, gap)
 
     def telemetry(self) -> Telemetry:
         """Called once per tick by EcpsPilot whatever the command path: heartbeat and route-B height go out here, so
