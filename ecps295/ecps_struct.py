@@ -57,9 +57,9 @@ class StructGuard:
     def enabled(self) -> bool:
         return self.mem_on or self.rng_on or self.shield is not None
 
-    def filter(self, cmd, tel, decoder, drone, t: float):
+    def filter(self, cmd, tel, decoder, drone, t: float, person_dirs=()):
         if self.shield is not None and hasattr(drone, "ranges"):
-            cmd = self.shield.filter(cmd, drone, t, tel)
+            cmd = self.shield.filter(cmd, drone, t, tel, person_dirs)
         if tel.x_m is None or tel.y_m is None or tel.yaw_deg is None:
             return cmd
         x, y, h = tel.x_m, tel.y_m, math.radians(tel.yaw_deg)  # NED: x north, y east, yaw clockwise from north
@@ -158,7 +158,7 @@ class RangeShield:
         self.mem_ticks = self.path_ticks = 0
         self.dbg = (None, None, 0)  # debug only: nearest constraint reading, its bearing, constraints the request violates
 
-    def filter(self, cmd, drone, t: float, tel=None):
+    def filter(self, cmd, drone, t: float, tel=None, person_dirs=()):
         dt = 0.05 if self._t is None else max(0.0, t - self._t)
         self._t = t
         d = drone.ranges(self.beams, self.fov, self.rate, self.noise, **self.model) if self.beams else []
@@ -211,10 +211,13 @@ class RangeShield:
             if s > lim + 1e-9:
                 vx, vy = vx - (s - lim) * ux, vy - (s - lim) * uy
                 retreat |= lim < 0
+        if person_dirs:
+            vx, vy = self._project_with_people(vx, vy, vm, cons, person_dirs)
         fwd, lat = max(-1.0, min(1.0, vx / vm)), max(-1.0, min(1.0, vy / vm))
         if self.drift_on:
             self._cmd_sent = (fwd * vm, lat * vm)
-        if abs(fwd - cmd.forward) > 0.04 or abs(lat - cmd.lateral) > 0.04:
+        if (abs(fwd - cmd.forward) > 0.04 or abs(lat - cmd.lateral) > 0.04
+                or any(cmd.forward * ux + cmd.lateral * uy > 1e-12 for ux, uy in person_dirs)):
             self.clamp_ticks += 1
             self.retreat_ticks += retreat
             cmd = dataclasses.replace(cmd, forward=fwd, lateral=lat, note="struct: shield")
@@ -230,6 +233,56 @@ class RangeShield:
                 cmd = dataclasses.replace(cmd, yaw=1.0 if right >= left else -1.0, note="struct: shield unstick")
                 self.unsticks += 1
         return cmd
+
+    def _project_with_people(self, vx, vy, vm, cons, person_dirs):
+        """Project onto a bounded feasible region, keeping every person half-plane."""
+        def clip(poly, direction, limit):
+            ux, uy = direction
+            out = []
+            px, py = poly[-1]
+            prev = px * ux + py * uy - limit
+            for x, y in poly:
+                cur = x * ux + y * uy - limit
+                if (cur > 0) != (prev > 0):
+                    frac = prev / (prev - cur)
+                    out.append((px + frac * (x - px), py + frac * (y - py)))
+                if cur <= 0:
+                    out.append((x, y))
+                px, py, prev = x, y, cur
+            return out
+
+        poly = [(-vm, -vm), (vm, -vm), (vm, vm), (-vm, vm)]
+        for direction in person_dirs:
+            poly = clip(poly, direction, 0.0)
+            if not poly:
+                return 0.0, 0.0
+        bounds = [(direction, 0.0) for direction in person_dirs]
+        # A retreat may be impossible while respecting people. Keep the nearest compatible range bounds first.
+        for direction, dist in sorted(cons, key=lambda c: c[1]):
+            limit = self.alpha * (dist - self.d_safe)
+            clipped = clip(poly, direction, limit)
+            if clipped:
+                poly = clipped
+                bounds.append((direction, limit))
+        if max(abs(vx), abs(vy)) <= vm and all(vx * ux + vy * uy <= limit for (ux, uy), limit in bounds):
+            return vx, vy
+
+        best = poly[-1]
+        best_d = math.hypot(vx - best[0], vy - best[1])
+        px, py = best
+        for x, y in poly:
+            dx, dy = x - px, y - py
+            length_sq = dx * dx + dy * dy
+            if length_sq:
+                frac = max(0.0, min(1.0, ((vx - px) * dx + (vy - py) * dy) / length_sq))
+                qx, qy = px + frac * dx, py + frac * dy
+                dist = math.hypot(vx - qx, vy - qy)
+                if dist < best_d:
+                    best, best_d = (qx, qy), dist
+            px, py = x, y
+        if any(best[0] * ux + best[1] * uy > vm * 1e-12 for ux, uy in person_dirs):
+            return 0.0, 0.0
+        return best
 
     def _drift(self, tel, t: float, dt: float) -> tuple:
         """Drift estimate (see the module patch note), returned in the body frame (x forward, y right)."""

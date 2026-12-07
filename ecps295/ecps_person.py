@@ -704,6 +704,8 @@ class PersonFollow(TargetTrack):
         # its centre is nearer the middle of the frame than theirs, by half a shoulder width at most (see _match). 0: off
         self.side_cut_m = float(c.get("side_cut_m", 0.225))
         self.near_m = float(c.get("near_m", 1.2))  # a person nearer than this is reported
+        self.range_shield = bool(c.get("range_shield", True))
+        self.person_m = float(c.get("person_m", 1.5))
         self.height_m = float(c.get("height_m", 1.7))
         self.cam_up = float(c.get("camera_up_m", 0.0))  # camera above the altitude reference
         self.vel = (0.0, 0.0)
@@ -716,6 +718,7 @@ class PersonFollow(TargetTrack):
         self._search_dir = 1.0
         self._near = False
         self._ahead: list[tuple[float, float, float]] = []  # people seen lately: north, east (map), frame time
+        self._frame_people: list[tuple[float, float, float]] = []
         self._r_t = 0.0  # frame time of the followed person's last measured distance
         self._front_t = -1e9  # frame time of the last sighting of somebody else in front of the followed person
         self._front_r = 0.0  # ... and their distance in it
@@ -730,6 +733,7 @@ class PersonFollow(TargetTrack):
     def start(self, t: float = 0.0) -> None:
         self._unlock()
         self._ahead = []
+        self._frame_people = []
         self._search_dir = 1.0
         super().start(t)
 
@@ -806,16 +810,43 @@ class PersonFollow(TargetTrack):
         # counts; a bound only adds (the window around the followed person shows a slice of a bystander, and what
         # that slice allows is farther than where the whole frame put them)
         keep = [a for a in self._ahead if stamp - a[2] < self.shield_s]
+        self._frame_people = []
         for o, wb, r in seen:
             rb = r if r is not None else (None if o.max_m is None else max(self.min_range, o.max_m))
             if rb is None or rb > self.standoff + 1.5:
                 continue
             pn, pe = x + rb * math.cos(wb), y + rb * math.sin(wb)
+            self._frame_people.append((pn, pe, stamp))
             if r is not None:
                 keep = [a for a in keep if math.hypot(a[0] - pn, a[1] - pe) > 0.7]
             keep.append((pn, pe, stamp))
         self._ahead = keep[-24:]
         return self._match(seen, x, y, stamp) if self._locked else self._acquire(seen, x, y, stamp)
+
+    def shield_directions(self, tel) -> tuple[tuple[float, float], ...]:
+        """Body-frame directions to nearby tracks and ranged boxes, including during escapes."""
+        if not self.active or not self.range_shield or self.person_m <= 0:
+            return ()
+        x, y, yaw = tel.x_m, tel.y_m, tel.yaw_deg
+        if x is None or y is None or yaw is None:
+            return ()
+        now = tel.t if getattr(tel, "t", None) is not None else time.monotonic()
+        # Keep every box in the latest frame even if two nearby detections merged in _ahead.
+        points = {(n, e): None for n, e, stamp in (*self._ahead, *self._frame_people)
+                  if now - stamp <= self.shield_s}
+        if self._locked and self.est is not None:
+            points[self._predict(now)] = None
+        h = math.radians(yaw)
+        ch, sh = math.cos(h), math.sin(h)
+        directions = []
+        for n, e in points:
+            dx, dy = n - x, e - y
+            dist = math.hypot(dx, dy)
+            if dist == 0.0:
+                return ((1.0, 0.0), (-1.0, 0.0), (0.0, 1.0), (0.0, -1.0))
+            if dist <= self.person_m:
+                directions.append(((dx * ch + dy * sh) / dist, (dy * ch - dx * sh) / dist))
+        return tuple(directions)
 
     def _keep_off(self, pilot, tel, now: float, fwd: float, note: str) -> tuple[float, str, bool]:
         """The rule for people ahead, in every state: -> (forward command, note, somebody is in the way). A person
