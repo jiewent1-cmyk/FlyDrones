@@ -134,26 +134,28 @@ check("at most one frame per wake-up, no gap longer than one period + 3 ticks (m
       " ".join(f"{hz}:{hi * 1000:.0f}ms" for hz, _, _, _, _, hi in rows))
 
 # ---------------------------------------------------------------- 2 the level caps 20 fps
+# the caps are console_link.LEVELS cam_max: 10 / 5 / 3 fps since 859f24e (2026-10-21, the video never stops; before:
+# 3 / 1 / 0)
 caps = {}
 for lvl in (2, 1, 0):
     link = make()
     run(link, [client(9, lvl, 20)], S, rng)
     caps[lvl] = fps(link, 9, 1000.0, 1000.0 + S)
     link.sock.close()
-check("lower levels cap a 20 fps setting: level 2 -> 3, level 1 -> 1, level 0 -> none",
-      abs(caps[2] - 3) <= 0.06 and abs(caps[1] - 1) <= 0.02 and caps[0] == 0, f"{caps}")
+check("lower levels cap a 20 fps setting: level 2 -> 10, level 1 -> 5, level 0 -> 3 (the camera never stops)",
+      abs(caps[2] - 10) <= 0.2 and abs(caps[1] - 5) <= 0.1 and abs(caps[0] - 3) <= 0.06, f"{caps}")
 
 # ---------------------------------------------------------------- 3 two consoles, the lowest level applies to both
 link = make()
 a, b = client(9, 3, 20), client(10, 3, 5)
 run(link, [a, b], S, rng)
 fa, fb = fps(link, 9, 1000.0, 1000.0 + S), fps(link, 10, 1000.0, 1000.0 + S)
-b.lvl = 2  # the second console drops to level 2: both are capped at 3 fps
+b.lvl = 2  # the second console drops to level 2: both are capped at 10 fps, the 5 fps one keeps 5
 t1 = run(link, [a, b], S, rng, t0=1000.0 + S)
 fa2, fb2 = fps(link, 9, 1000.0 + S, t1), fps(link, 10, 1000.0 + S, t1)
 link.sock.close()
-check("two consoles keep their own rates; at level 2 both get 3 fps",
-      abs(fa - 20) <= 0.4 and abs(fb - 5) <= 0.1 and abs(fa2 - 3) <= 0.06 and abs(fb2 - 3) <= 0.06,
+check("two consoles keep their own rates; at level 2 both are capped at 10 fps",
+      abs(fa - 20) <= 0.4 and abs(fb - 5) <= 0.1 and abs(fa2 - 10) <= 0.2 and abs(fb2 - 5) <= 0.1,
       f"20 fps -> {fa:.2f}, 5 fps -> {fb:.2f}; level 2: {fa2:.2f} / {fb2:.2f}")
 
 # ---------------------------------------------------------------- 4 a level change: no burst, the new rate at once
@@ -168,11 +170,23 @@ check("level 2 -> 3 at 20 fps: no burst, a frame on every tick the sender woke f
       after == wakes(link, t1, t2), f"{after} frames, {wakes(link, t1, t2)} wake-ups in the 10 s after the change")
 
 # ---------------------------------------------------------------- 5 the HELLO cap (real datagram handler)
+def signed(link, dgram: bytes, _seq=[0]) -> bytes:
+    """One datagram as an authenticated console sends it (ECL1 HMAC: _handle drops unsigned ones since f2a7d3e)."""
+    import hashlib
+    import hmac
+    import time
+    _seq[0] += 1
+    head = bytearray(dgram)
+    head[5] |= console_link.F_AUTH
+    body = bytes(head) + console_link.AUTH_FIELDS.pack(_seq[0], int(time.time() * 1000))
+    return body + hmac.new(link.auth_key, body, hashlib.sha256).digest()
+
+
 link = make()
 got = []
 for hz in (30, 20, 12.5, -1):
-    link._handle(link.pk.json(console_link.T_HELLO, {"name": "test", "cam": "brain", "cam_hz": hz, "lvl": 3})[0],
-                 ("127.0.0.1", 9))
+    dg = link.pk.json(console_link.T_HELLO, {"name": "test", "cam": "brain", "cam_hz": hz, "lvl": 3})[0]
+    link._handle(signed(link, dg), ("127.0.0.1", 9))
     got.append(link.clients[("127.0.0.1", 9)].cam_hz)
 link.sock.close()
 check("HELLO cam_hz is capped to 0-20 fps", got == [20.0, 20.0, 12.5, 0.0], f"30, 20, 12.5, -1 -> {got}")

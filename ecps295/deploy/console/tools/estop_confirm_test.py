@@ -48,8 +48,8 @@ class FakeDrone:
 
     fc_sysid = 1
 
-    def __init__(self, timeline, acks=()):
-        self.timeline, self.acks, self.sent = timeline, list(acks), []
+    def __init__(self, timeline, acks=(), hb_age=0.0):
+        self.timeline, self.acks, self.sent, self.hb_age = timeline, list(acks), [], hb_age
         self.st = types.SimpleNamespace(messages={})
         mav = types.SimpleNamespace(command_long_send=lambda *a: self.sent.append((self._t(), "cmd", a[2])),
                                     statustext_send=lambda *a: None)
@@ -60,12 +60,16 @@ class FakeDrone:
     def _t():
         return round(clock["t"] - T0, 2)
 
-    def _now(self):
+    def receive(self):
+        """pymavlink's receive side: the ACKs due by now are in the message table whatever console_link reads (before,
+        they were filed only from fc_mode() / armed(), so a kill that never read those never saw its ACK)."""
         t = clock["t"] - T0 + 1e-9
         for ta, cmd, res in self.acks:
             if ta <= t:
                 self.st.messages["COMMAND_ACK"] = types.SimpleNamespace(command=cmd, result=res, _timestamp=T0 + ta + WALL)
-        return [row for row in self.timeline if row[0] <= t][-1]
+
+    def _now(self):
+        return [row for row in self.timeline if row[0] <= clock["t"] - T0 + 1e-9][-1]
 
     def fc_mode(self):
         return self._now()[1]
@@ -74,19 +78,21 @@ class FakeDrone:
         return self._now()[2]
 
     def fc_hb_age_s(self):
-        return 0.0  # the FC heartbeat is fresh (since the 10-22 security fix a stale one counts as "still armed")
+        return self.hb_age(clock["t"] - T0) if callable(self.hb_age) else self.hb_age  # 0: fresh; since the 10-22 security fix (f2a7d3e) a heartbeat > 2 s old counts as "still armed"
 
 
-def case(name, timeline, acks=(), level=1, until=1.5, sends=(1, 1), confirm=None):
+def case(name, timeline, acks=(), level=1, until=1.5, sends=(1, 1), confirm=None, hb_age=0.0):
     clock["t"] = T0
-    d = FakeDrone(timeline, acks)
+    d = FakeDrone(timeline, acks, hb_age)
     c = console_link.ConsoleLink.__new__(console_link.ConsoleLink)  # only the state _estop_action uses
     c.lock, c.drone, c.estop, c.estop_done, c._fc_sent, c._fc_wall0, c.fc_actions = threading.Lock(), d, level, False, 0.0, None, 0
     c.events = []
     c.event = lambda src, text: c.events.append((FakeDrone._t(), text))
+    d.receive()
     c._estop_action()  # as the ESTOP handler: latch, then act at once
     while clock["t"] - T0 < until:
         clock["t"] += 0.05
+        d.receive()
         c._estop_action()
     got = c.events[0] if c.events else None
     ok = sends[0] <= len(d.sent) <= sends[1] and (confirm is None and got is None or confirm is not None and got and confirm in got[1])
@@ -108,6 +114,15 @@ results = [
     case("kill: no ACK, resend until the heartbeat says disarmed", [(0, G, True), (0.5, G, False)], level=2,
          sends=(2, 3), confirm="disarmed"),
     case("already disarmed at the press: nothing sent", [(0, A, False)], sends=(0, 0), confirm="disarmed"),
+    # FC heartbeat 5 s old (link down): its last armed / mode values are no evidence that the stop took (f2a7d3e)
+    case("kill, heartbeat lost, last seen disarmed: not confirmed, keep resending", [(0, G, False)], level=2, until=1.0,
+         sends=(4, 6), hb_age=5.0),
+    case("kill, heartbeat lost, force disarm ACKed after the press: confirmed", [(0, G, True)], acks=[(0.05, 400, 0)],
+         level=2, confirm="COMMAND_ACK", hb_age=5.0),
+    case("land, heartbeat lost, last seen in LAND: not confirmed, keep resending", [(0, L, True)], until=1.0, sends=(4, 5),
+         hb_age=5.0),
+    case("land, heartbeat back at 0.5 s and in LAND: confirmed then", [(0, L, True)], sends=(2, 2), confirm="(LAND)",
+         hb_age=lambda t: 5.0 + t if t < 0.5 else 0.0),
 ]
 print("ALL PASS" if all(results) else "SOME FAILED")
 sys.exit(0 if all(results) else 1)
