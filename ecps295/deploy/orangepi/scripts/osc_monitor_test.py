@@ -143,6 +143,7 @@ def t_realdrone_wiring():
     for mode, expect in (("LOITER", True), ("ALT_HOLD", False)):
         d = object.__new__(RealDrone)
         d.osc, d._osc_on, d.guard_events, d._last_text, d.mute = OscMonitor(CFG), False, [], 0.0, False
+        d._gevent_key, d._gevent_t, d._text_t = "", {}, {}  # guard event + text dedup (RealDrone.__init__, 2026-12-02)
         d.fc_mode, d.armed = (lambda m=mode: m), (lambda: True)
         att = SimpleNamespace(time_boot_ms=0, roll=0.0, pitch=0.0)
         d.m = SimpleNamespace(messages={"ATTITUDE": att}, mav=SimpleNamespace(statustext_send=lambda sev, b: texts.append(b)))

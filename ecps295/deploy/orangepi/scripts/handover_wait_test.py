@@ -57,6 +57,7 @@ def stand_in(alt=0.5, allow_cmd=True, guided=True, sensors=""):
     d._gevent = lambda what: RealDrone._gevent(d, what)
     d._text = lambda msg, every_s=5.0, key=None: RealDrone._text(d, msg, every_s, key)
     d._wait = lambda why, text: RealDrone._wait(d, why, text)
+    d.reset_hold = lambda: None  # hover hold anchor reset on release (mavlink_twin, 2026-12-01)
     return d
 
 
