@@ -21,12 +21,12 @@ from collections import deque
 from pathlib import Path
 
 import numpy as np
-
 from ecps_person import DetectorChild, Lens, PersonDetector, PersonFollow, PersonThread, feat_sim
-from flydrones.motor import FlightCommand
 from person_scn import scenario as _scenario
 from person_scn import score_identity, score_kick
 from shm_frames import ShmFrame
+
+from flydrones.motor import FlightCommand
 
 GZ_LENS = {"f_frac": 0.4775, "k": 0.001, "pitch_deg": 12.0}  # model.sdf front_camera
 NEAR_ADV, CONE = 1.5, 45.0  # as sim/logic_mc.py: a person this near and this far off the nose or less

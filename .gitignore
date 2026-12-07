@@ -25,4 +25,5 @@ ecps295/gazebo/models/aruco/
 
 # real-drone test data is part of the reports (upstream ignored every data/ folder)
 !ecps295/flight_tests/**/data/
+!ecps295/experiments/person_follow_20261206/gazebo/flights.csv
 !ecps295/flight_tests/**/data/*.csv

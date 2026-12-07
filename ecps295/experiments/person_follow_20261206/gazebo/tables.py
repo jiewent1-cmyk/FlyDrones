@@ -94,14 +94,23 @@ if ap:
               f"{sum(num(r['ps_near1_escape_s']) > 0 for r in g)} | {sum(int(num(r['ps_locks'])) > 1 for r in g)} |")
 kk = sorted((r for r in ok if r["scenario"] == "approach_kick"), key=lambda r: (arm_of(r)[1], arm_of(r)[0] != "o", r["tag"]))
 if kk:
-    print("\n### After a forced escape (approach_kick: two per flight, 1.2 s at the full yaw rate, the person walking up)\n")
-    print("| Flight | Code | Hz | Escapes | Farthest off them at its end deg | Facing them again after s | Layer turning the wrong way s | Lost them after it | Locks | "
-          "Nose more than 45 deg off within 1 m s | Nearest m | Advance s |")
-    print("|---|---|---|---|---|---|---|---|---|---|---|---|")
+    print("\n### After a forced escape (approach_kick: two per flight, 2.0 s at the full yaw rate, the person walking up)\n")
+    print("| Flight | Code | Hz | Escape lasted s (with the brain's own) | Nose off them at most deg | Facing them again after s | Layer turning the wrong way s | "
+          "Lost them after it | Locks | Nearest m | Advance s |")
+    print("|---|---|---|---|---|---|---|---|---|---|---|")
+    sp = lambda v: str(v).replace("/", " / ")  # noqa: E731
     for r in kk:
-        print(f"| {r['tag'][3:]} | {'12-06' if arm_of(r)[0] == 'o' else '12-07'} | {float(r['ps_hz']):g} | {r['ps_kick_n']} | {r['ps_kick_off_deg']} | "
-              f"{r['ps_kick_back_s'].replace('/', ' / ')} | {r['ps_kick_wrong_s']} | {r['ps_kick_lost']} of {r['ps_kick_n']} | {r['ps_locks']} | "
-              f"{r['ps_near1_away_s']} | {r['ps_near_min_m']} | {r['ps_adv_s']} |")
+        print(f"| {r['tag'][3:]} | {'12-06' if arm_of(r)[0] == 'o' else '12-07'} | {float(r['ps_hz']):g} | {sp(r['ps_kick_esc_s'])} | {sp(r['ps_kick_off_deg'])} | "
+              f"{sp(r['ps_kick_back_s'])} | {sp(r['ps_kick_wrong_s'])} | {r['ps_kick_lost']} of {r['ps_kick_n']} | {r['ps_locks']} | "
+              f"{r['ps_near_min_m']} | {r['ps_adv_s']} |")
+    for code, tag in (("12-06", "o"), ("12-07", "n")):
+        g = [r for r in kk if arm_of(r)[0] == tag]
+        bk = [float(x) for r in g for x in r["ps_kick_back_s"].split("/") if x]
+        wr = [float(x) for r in g for x in r["ps_kick_wrong_s"].split("/") if x]
+        if bk:
+            print(f"\n{code}: {len(bk)} escapes in {len(g)} flights; facing them again after median {statistics.median(bk):.2f} s, worst {max(bk):.2f} s;"
+                  f" the layer turning the wrong way after {sum(w > 0 for w in wr)} of them, {sum(wr):.2f} s in all; lost them after"
+                  f" {sum(int(r['ps_kick_lost']) for r in g)}; flights with more than one lock {sum(int(num(r['ps_locks'])) > 1 for r in g)}")
 
 emp = [r for r in ok if r["scenario"] == "empty"]
 if emp:

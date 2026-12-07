@@ -27,7 +27,7 @@ have English translations (`*.en.md`). Real-drone test data and analyses are in 
 | `rl_h2` | `~/sim/rl_h2` | Gazebo matrices, chain scripts and patch scripts of the hover / hold / PIL work (`hv`, `n3a`, `s5gz`-`s7gz`) |
 | `rl_trk` | `~/sim/rl_trk` | TargetTrack matrix scripts not already under `ecps295/gazebo` |
 | `rl_exp` | `~/sim/rl_exp` | files of the 2026-10-04 RL snapshot that never reached the main tree |
-| `person_follow_20261206` | (Mac), `~/sim/person` | person detection and following (2026-12-06): lens from the yaw turns of the 12-03 flights (`lens_from_turns.py`), the real detector on the recordings (`eval_recordings.py`), logic Monte Carlo of 3000 flights (`sim/logic_mc.py`, first version against final), Gazebo with the real network in the loop (`gazebo/`: 102 flights in `flights.csv`, 360 still frames in `static_c20.csv`, job lists, `collect.py`, `tables.py`), [report](person_follow_20261206/report.md). Not flown |
+| `person_follow_20261206` | (Mac), `~/sim/person` | person detection and following (2026-12-06): lens from the yaw turns of the 12-03 flights (`lens_from_turns.py`), the real detector on the recordings (`eval_recordings.py`), logic Monte Carlo of 3000 flights (`sim/logic_mc.py`, first version against final), Gazebo with the real network in the loop (`gazebo/`: 130 flights in `flights.csv`, 360 still frames in `static_c20.csv`, job lists, `collect.py`, `tables.py`), [report](person_follow_20261206/report.md). Not flown |
 | `gzc` | `~/sim/gzc2` | Gazebo console verification: plans, queue, planner on / off configs, result files `verify/pv_result.json` + `pv_truth.json`, `README.md` with figures |
 | `misc` | `~/sim` | `thermal_log.sh`, low-box matrix result lists |
 

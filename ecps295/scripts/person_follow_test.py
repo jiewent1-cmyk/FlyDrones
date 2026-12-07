@@ -206,6 +206,23 @@ check("D3 the lead term: none inside 1 m (the estimate 40 deg to the left is fac
       y_near < -0.9 and abs(y_cap - 0.7) < 1e-6 and abs(y_far - math.degrees(1.0 / 2.5) / 60.0) < 1e-6,
       f"yaw command {y_near:+.2f} at 0.6 m (as it was: +0.22, away from the person), {y_cap:+.2f} at 1.6 m and 2 m/s, {y_far:+.2f} at 2.5 m and 1 m/s")
 
+
+
+# a box cut by the frame's left edge says "their centre is here or farther left": the estimate 0.6 m ahead is not pulled
+# to a box centre 15 deg (0.16 m) to its right, is pulled to one on its left as by any box, and an uncut box is read as before
+def pulled(cut, off_deg, cfg=None):  # -> how far one box moves the estimate across the line of sight (m), and the speed it gives it
+    tg = make_pilot(cfg).target
+    tg.state, tg._locked, tg.est, tg.vel, tg._est_t, tg._r_t, tg._fix_ne, tg._lock_r = "FOLLOW", True, (0.6, 0.0), (0.0, 0.0), 10.0, 10.0, (0.6, 0.0), 0.6
+    o = P.PersonObs(stamp=10.3, bearing_deg=off_deg, top_deg=30.0, bot_deg=-50.0, width_deg=30.0, score=0.8, box=(0, 0, 0.3, 1), cut=cut, range_m=0.6, how="feet")
+    assert tg._match([(o, math.radians(off_deg), 0.6)], 0.0, 0.0, 10.3)
+    return tg.est[1], tg.vel[1]
+
+
+(e_cut, v_cut), (e_out, _), (e_free, v_free), (e_old, v_old) = pulled("l", 15.0), pulled("l", -15.0), pulled("", 15.0), pulled("l", 15.0, AS_BEFORE)
+check("D3 a box cut by the frame's side edge is a bound on the person's place, not a reading of it",
+      abs(e_cut) < 0.01 and abs(v_cut) < 0.01 and abs(e_out + e_free) < 1e-6 and abs(e_free - e_old) < 1e-9 and e_free > 0.08 and pulled("r", -15.0)[0] > -0.01,
+      f"estimate moved {e_cut:+.3f} m toward the middle of the frame, speed {v_cut:+.2f} m/s (as it was: {e_old:+.3f} m, {v_old:+.2f} m/s); away from it {e_out:+.3f} m")
+
 # E: a person outside the fence (the pilot beyond the net): faced from inside the fence margin
 p, tr, th = fly([Person((4.5, 1.0))], 50, fence=2.0)
 rmax = max(math.hypot(a.x, a.y) for a in tr)
