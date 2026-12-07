@@ -27,6 +27,10 @@ Runs per repeat (each one fresh SITL + companion, instance -I7..-I9 only):
               T10: flow-only set, ALT_HOLD take-off to 0.8 m, GUIDED for 10 s with the front ToF frozen before take-off
               (SIGUSR1) / the rear ToF removed from the config / a camera that never delivers a frame
               (--camera shm:<missing file>, as a UVC camera that is unplugged) / --camera off (no camera object at all).
+  handback    T11 (2026-12-01): flow-only set, console HOLD with ECPS_HOLD=pos; hover, LOITER ~1.5 m north and ~0.2 m down,
+              GUIDED again: the companion must hover where the pilot left the drone (it flew back to the old anchor).
+  stall / stall_off  T12 (2026-12-02): the main loop hangs 10 s in GUIDED (SIGUSR2); stall: heartbeat off after
+              guard.loop_stale_s, FS_GCS lands; stall_off (loop_stale_s 0): the heartbeat goes on, no LAND (the old way).
 
     python sitl_hil_rog.py --out-dir ~/sim/hil_rog --repeats 3
 """
@@ -681,6 +685,146 @@ def run_home(rep: int, home_frame: bool) -> dict:
     return res
 
 
+# the Pi's systemd environment (systemd/ecps-companion.service)
+PI_HOLD_ENV = {"ECPS_HOLD": "pos", "ECPS_HOLD_YAW_DPS": "30", "ECPS_HOLD_BRAKE_MPS": "0.1", "ECPS_HOLD_EPS_OUT_MPS": "0.06",
+               "ECPS_HOLD_DWELL_S": "0.5"}
+
+
+def run_handback(rep: int) -> dict:
+    """T11 (2026-12-01, hover research defect 1): console HOLD under ECPS_HOLD=pos (the Pi's systemd environment).
+    Hover A under the companion, the pilot takes over in LOITER, flies ~1.5 m north and ~0.2 m down, hands back (GUIDED).
+    Pass: the companion hovers where the pilot left the drone (B), height included. The defect: it flew back to A."""
+    r = Run("handback", rep, flow=True)
+    res = r.res
+    hw = hw_copy()
+    key = r.W / "console.key"
+    key.write_bytes(os.urandom(32))
+    key.chmod(0o600)
+    hw["console"].update(port=CONSOLE_PORT, key_file=str(key), handover="hold")
+    env = dict(PI_HOLD_ENV)
+
+    def mean_pos(t0, t1):
+        q = [x for x in r.obs["lpn"] if t0 <= x[0] <= t1]
+        return [round(sum(v[i] for v in q) / len(q), 3) for i in (1, 2, 3)] if q else None
+
+    try:
+        r.start_sitl()
+        r.start_companion(hw, ["--camera", "sim", "--tof", "sim"], env_extra=env)
+        r.wait_ekf_flow()
+        r.pump(5.0)
+        to = r.takeoff_althold(0.75, "LOITER")
+        if not to["armed"]:
+            to = r.takeoff_althold(0.75, "ALT_HOLD")
+        res["takeoff"] = to
+        r.mark["guided1"] = time.monotonic()
+        r.g.set_mode("GUIDED")
+        r.pump(a.hold_s)
+        r.mark["loiter"] = time.monotonic()
+        A = mean_pos(r.mark["loiter"] - 3.0, r.mark["loiter"])
+        r.g.set_mode("LOITER")
+        r.pump(2.0)
+        t0 = time.monotonic()
+        z_b = max(HANDOVER_M + 0.1, A[2] - 0.2)  # down: the FC fence ceiling (1.0 m) leaves no room above the take-off
+        while time.monotonic() - t0 < 25:  # the pilot: ~1.5 m north of A and ~0.2 m down
+            x, y = r.xy_now()
+            if x is None or (x >= A[0] + 1.5 and r.alt_now() <= z_b + 0.02):
+                break
+            d = 70 if x < A[0] + 1.5 else 0
+            psi = r.yaw_now()
+            thr = 1400 if r.alt_now() > z_b + 0.02 else 1500
+            r.rc["ch"] = (int(1500 - d * math.sin(psi)), int(1500 - d * math.cos(psi)), thr, 1500)
+            r.pump(0.2)
+        r.rc["ch"] = (1500, 1500, 1500, 1500)
+        r.pump(5.0)
+        r.mark["guided2"] = time.monotonic()
+        B = mean_pos(r.mark["guided2"] - 2.0, r.mark["guided2"])
+        r.g.set_mode("GUIDED")
+        r.pump(a.hold_s)
+        r.mark["end"] = time.monotonic()
+        r.g.set_mode("LOITER")
+        r.pump(1.0)
+    finally:
+        r.stop()
+    T = r.ticks()
+    c2 = [x for x in T if int(x["in_control"]) and float(x["mono"]) >= r.mark["guided2"]]
+    t_ho = float(c2[0]["mono"]) if c2 else None
+    after = [x for x in r.obs["lpn"] if t_ho and t_ho <= x[0] <= r.mark["end"]]
+    F = mean_pos(r.mark["end"] - 4.0, r.mark["end"])
+    hd = (lambda P, Q: round(math.hypot(P[0] - Q[0], P[1] - Q[1]), 3) if P and Q else None)
+    exc = max((math.hypot(x[1] - B[0], x[2] - B[1]) for x in after), default=None) if B else None
+    t11 = {
+        "hold_env": env, "anchor_A": A, "pilot_left_B": B, "final_F": F,
+        "pilot_moved_A_to_B_m": hd(A, B), "pilot_dz_A_to_B_m": round(B[2] - A[2], 3) if A and B else None,
+        "handover2_after_guided_s": round(t_ho - r.mark["guided2"], 2) if t_ho else None,
+        "F_from_B_m": hd(F, B), "F_from_A_m": hd(F, A), "F_dz_from_B_m": round(F[2] - B[2], 3) if F and B else None,
+        "max_excursion_from_B_m": round(exc, 3) if exc is not None else None,
+        "control_s_after_handback": round(len(c2) / 20.0, 1),
+        "fc_modes": [(round(t - r.mark["guided1"], 2), m, ar) for t, m, ar in r.obs["modes"] if t >= r.mark["guided1"]],
+    }
+    t11["pass"] = bool(t_ho and A and B and F and t11["pilot_moved_A_to_B_m"] >= 1.0 and t11["pilot_dz_A_to_B_m"] <= -0.1
+                       and t11["F_from_B_m"] <= 0.35 and abs(t11["F_dz_from_B_m"]) <= 0.1)
+    res["phases"] = {"T11_handback_hold": t11}
+    res["fc_text"] = [x for _, x in r.obs["fc_text"]][-30:]
+    return res
+
+
+def run_stall(rep: int, guard_on: bool) -> dict:
+    """T12 (2026-12-02): the companion's main loop hangs for 10 s (SIGUSR2, ECPS_TEST_SIGUSR2_STALL=1) while it holds
+    in GUIDED. The FC is set as on the drone (MAV_GCS_SYSID_HI 254: the test GCS heartbeats do not count, FS_GCS_TIMEOUT
+    5). guard_on (guard.loop_stale_s from the config): the heartbeat stops after loop_stale_s, FS_GCS lands.
+    stall_off (loop_stale_s 0, as before): the heartbeat thread keeps the FS quiet, no LAND."""
+    name = "stall" if guard_on else "stall_off"
+    r = Run(name, rep, flow=True)
+    res = r.res
+    hw = hw_copy()
+    key = r.W / "console.key"
+    key.write_bytes(os.urandom(32))
+    key.chmod(0o600)
+    hw["console"].update(port=CONSOLE_PORT, key_file=str(key), handover="hold")
+    if not guard_on:
+        hw["guard"]["loop_stale_s"] = 0
+    stale_s = float(hw["guard"].get("loop_stale_s", 1.5))
+    try:
+        r.start_sitl()
+        r.start_companion(hw, ["--camera", "sim", "--tof", "sim"], env_extra={**PI_HOLD_ENV, "ECPS_TEST_SIGUSR2_STALL": "1"})
+        r.wait_ekf_flow()
+        r.pump(5.0)
+        to = r.takeoff_althold(0.75, "LOITER")
+        if not to["armed"]:
+            to = r.takeoff_althold(0.75, "ALT_HOLD")
+        res["takeoff"] = to
+        r.mark["guided"] = time.monotonic()
+        r.g.set_mode("GUIDED")
+        r.pump(4.0)
+        r.set_param("MAV_GCS_SYSID_HI", 254)
+        r.set_param("FS_GCS_TIMEOUT", 5)
+        r.pump(4.0)
+        r.mark["stall"] = time.monotonic()
+        os.kill(r.comp.pid, signal.SIGUSR2)
+        r.pump(14.0)
+        r.mark["end"] = time.monotonic()
+    finally:
+        r.stop()
+    ts = r.mark["stall"]
+    land = r.mode_time(ts, "LAND")
+    hb = [t for t in r.obs["hb254"] if t >= ts - 2.0]
+    gap = max((b - a for a, b in zip(hb, hb[1:])), default=None)
+    lines = r.comp_lines("MAIN LOOP STALLED")
+    t12 = {"loop_stale_s": stale_s, "mode_at_stall": next((m for t, m, _ in reversed(r.obs["modes"]) if t <= ts), None),
+           "land_after_stall_s": round(land - ts, 2) if land else None,
+           "max_heartbeat_gap_s": round(gap, 2) if gap is not None else None,
+           "stalled_event": lines[-1].strip() if lines else None,
+           "recovered_event": bool(r.comp_lines("main loop running again")),
+           "fc_text": [x for t, x in r.obs["fc_text"] if t >= ts][:6],
+           "fc_modes": [(round(t - ts, 2), m, ar) for t, m, ar in r.obs["modes"] if t >= r.mark["guided"]]}
+    if guard_on:  # LAND at loop_stale_s + FS_GCS_TIMEOUT (5) after the hang
+        t12["pass"] = bool(t12["mode_at_stall"] == "GUIDED" and land and stale_s + 4.0 <= land - ts <= stale_s + 7.0 and lines)
+    else:
+        t12["pass"] = bool(t12["mode_at_stall"] == "GUIDED" and land is None and gap is not None and gap < 1.6)
+    res["phases"] = {"T12_" + name: t12}
+    return res
+
+
 # ====================================================================== T10
 def run_t10(rep: int, case: str) -> dict:
     r = Run(f"t10_{case}", rep, flow=True)
@@ -737,6 +881,7 @@ def run_t10(rep: int, case: str) -> dict:
 
 # ====================================================================== main
 RUNS = {"main": run_main, "home_true": lambda k: run_home(k, True), "home_false": lambda k: run_home(k, False),
+        "handback": run_handback, "stall": lambda k: run_stall(k, True), "stall_off": lambda k: run_stall(k, False),
         **{f"t10_{c}": (lambda c: lambda k: run_t10(k, c))(c) for c in ("tof_frozen", "tof_absent", "cam_absent", "cam_off")}}
 only = [s for s in a.only.split(",") if s] or list(RUNS)
 report_path = OUT / "report.json"

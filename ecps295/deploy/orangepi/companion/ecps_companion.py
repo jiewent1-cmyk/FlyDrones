@@ -138,6 +138,10 @@ signal.signal(signal.SIGINT, lambda *_: stop.update(flag=True))
 # tests that ask for it (--sitl and ECPS_TEST_SIGUSR1_TOF=1: scripts/sitl_hil_rog.py T9 / T10, front ToF frozen)
 if a.mode != "guided" or (a.sitl and os.environ.get("ECPS_TEST_SIGUSR1_TOF") == "1"):
     signal.signal(signal.SIGUSR1, lambda *_: [getattr(x, "_stop", None) and x._stop.set() for x in [tofs.get(0)] if x is not None])
+# SITL only (--sitl and ECPS_TEST_SIGUSR2_STALL=1, scripts/sitl_hil_rog.py T12): SIGUSR2 hangs the main loop for 10 s
+stall_req = [0.0]
+if a.sitl and os.environ.get("ECPS_TEST_SIGUSR2_STALL") == "1":
+    signal.signal(signal.SIGUSR2, lambda *_: stall_req.__setitem__(0, 10.0))
 
 # ------------------------------------------------------------------ sensors
 link = None
@@ -282,6 +286,18 @@ stamp = time.strftime("%Y%m%d_%H%M%S")
 out = Path(a.log_dir) / f"{stamp}_{a.mode}{'_' + a.tag if a.tag else ''}"
 out.mkdir(parents=True, exist_ok=True)
 fcsv = open(out / "ticks.csv", "w", newline="")
+
+
+def _hold_cols(d) -> dict:
+    ht = getattr(d, "hold_target", None)
+    oc = getattr(d, "_off_cmd", (0.0, 0.0))
+    osc = getattr(d, "osc", None)
+    return {"hold_n": round(ht[0], 3) if ht else "", "hold_e": round(ht[1], 3) if ht else "",
+            "hold_z": round(ht[2], 3) if ht else "", "hold_off_n": round(oc[0], 3), "hold_off_e": round(oc[1], 3),
+            "hold_clamp": int(bool(getattr(d, "hold_clamped", False)) and ht is not None),
+            "osc_hz": round(osc.freq_hz, 2) if osc is not None and osc.freq_hz else "",
+            "osc_deg": round(osc.amp_deg, 1) if osc is not None else "",
+            "osc_alarm": osc.alarm if osc is not None else ""}
 fsys = open(out / "system.csv", "w", newline="")
 wsys = None
 TZ = sorted(Path("/sys/class/thermal").glob("thermal_zone*"))
@@ -352,6 +368,10 @@ deadline_miss = 0
 dt_clamped = 0
 try:
     while not stop["flag"] and (a.seconds <= 0 or time.monotonic() - T0 < a.seconds) and not (link is not None and link.finished):
+        if stall_req[0] > 0:  # test: a hung main loop (the heartbeat thread goes on)
+            time.sleep(stall_req[0])
+            stall_req[0] = 0.0
+            nxt = time.monotonic()
         nxt += DT
         now = time.monotonic()
         dt = min(DT_MAX, max(1e-3, now - last))
@@ -432,6 +452,10 @@ try:
                 "trk_n": round(pilot.target.est[0], 3) if pilot.target.est is not None else "",
                 "trk_e": round(pilot.target.est[1], 3) if pilot.target.est is not None else ""} if marker is not None else {}),
             "rtl": getattr(pilot, "rtl_state", ""),
+            # 2026-12-02 hover hold (ECPS_HOLD=pos): the position target sent this tick (FC LOCAL_NED), the offset it
+            # applies (slewed landmark / GPS offset), whether the 0.4 m clamp cut it (blank target = no position hold;
+            # read with in_control: the target of the last hold stays until the next one); oscillation monitor state
+            **_hold_cols(drone),
             **({"lm_dn": round(pilot.landmark.offset[0], 3), "lm_de": round(pilot.landmark.offset[1], 3), "lm_fixes": pilot.landmark.fixes}
                if lm_on else {}),
             **({"ga_dn": round(pilot.gps_anchor.offset[0], 3), "ga_de": round(pilot.gps_anchor.offset[1], 3),

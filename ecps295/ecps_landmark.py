@@ -41,6 +41,12 @@ class LandmarkFix:
         self.gate = float(c.get("gate_m", 0.4))
         self.confirm_n = int(c.get("confirm_n", 5))
         self.max_offset = float(c.get("max_offset_m", 1.5))  # beyond this the offset is not trusted (reset)
+        # 2026-12-02 (hover research): no fix and no registration while the drone moves faster than freeze_mps or turns
+        # faster than freeze_yaw_dps over the last freeze_window_s of poses (blur, pose / frame timing). 0 = off
+        self.freeze_mps = float(c.get("freeze_mps", 0.0))
+        self.freeze_yaw = float(c.get("freeze_yaw_dps", 0.0))
+        self.freeze_window = float(c.get("freeze_window_s", 0.5))
+        self.frozen = 0  # detections skipped because the drone moved
         self.offset = (0.0, 0.0)  # EKF minus world, north / east
         self.fixes = 0
         self.rejected = 0
@@ -59,6 +65,20 @@ class LandmarkFix:
             if best is None or abs(p[0] - stamp) < abs(best[0] - stamp):
                 best = p
         return best if best is not None and abs(best[0] - stamp) < 0.25 else None
+
+    def _moving(self, now: float) -> bool:
+        """Faster than freeze_mps / freeze_yaw_dps between the newest pose and the one freeze_window_s before it."""
+        if (self.freeze_mps <= 0 and self.freeze_yaw <= 0) or len(self._poses) < 2:
+            return False
+        t1, x1, y1, w1 = self._poses[-1]
+        old = next((p for p in reversed(self._poses) if t1 - p[0] >= self.freeze_window), None)
+        if old is None:
+            return False
+        t0, x0, y0, w0 = old
+        dt = t1 - t0
+        if self.freeze_mps > 0 and math.hypot(x1 - x0, y1 - y0) / dt > self.freeze_mps:
+            return True
+        return self.freeze_yaw > 0 and abs((w1 - w0 + 180.0) % 360.0 - 180.0) / dt > self.freeze_yaw
 
     def _note(self, t: float, what: str, on_event=None) -> None:
         self.log.append((round(t, 2), what))
@@ -79,12 +99,16 @@ class LandmarkFix:
         get = getattr(self.source, "latest_all", None)
         dets, _ = get() if get is not None else ([self.source.latest()[0]] if self.source.latest()[0] else [], 0.0)
         moved = False
+        moving = self._moving(now)
         for d in dets or []:
             if d is None or (self.ids is not None and d.marker_id not in self.ids):
                 continue
             if d.stamp <= self._used.get(d.marker_id, 0.0) or now - d.stamp > 0.5:
                 continue
             self._used[d.marker_id] = d.stamp
+            if moving:
+                self.frozen += 1
+                continue
             if not (self.min_range <= d.range_m <= self.max_range and abs(d.bearing_deg) <= self.max_bearing
                     and getattr(d, "facing_deg", 0.0) <= self.max_facing):
                 self.rejected += 1

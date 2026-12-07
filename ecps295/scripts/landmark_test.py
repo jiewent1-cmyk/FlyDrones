@@ -82,4 +82,34 @@ check("E marker moved -> re-registered", any("moved" in x for _, x in lm.log) an
 # F: disabled: nothing changes
 lm = LandmarkFix({"enabled": False}); lm.source = Cam()
 check("F disabled", lm.update(0.0, 0.0, 0.0, 0.0, 0.0) is False and lm.offset == (0.0, 0.0), "")
+# G (2026-12-02): the Pi's config (alpha 0.03, freeze 0.15 m/s / 20 deg/s): hovering in a 1.4 cm/s drift is not
+# "moving", the fix still holds the drone
+PI = {"alpha": 0.03, "freeze_mps": 0.15, "freeze_yaw_dps": 20}
+lm, e = hover(cfg=PI)
+check("G Pi config hold", max(e[200:]) < 0.15 and lm.frozen == 0 and lm.fixes > 400,
+      f"max after 10 s {max(e[200:]):.3f} m end {e[-1]:.3f} m fixes={lm.fixes} frozen={lm.frozen}")
+
+
+# H: moving at 0.3 m/s, then turning at 40 deg/s: every detection is skipped (no fix, no registration); at rest: fixes
+def feed(lm, cam, poses):  # the marker at (1.5, 0) seen exactly from each pose
+    for t, x, y, w in poses:
+        b = (math.degrees(math.atan2(0.0 - y, 1.5 - x)) - w + 180) % 360 - 180
+        cam.dets, cam.stamp = [Detection(3, math.hypot(1.5 - x, y), b, 0.3, 10.0, 60.0, t)], t
+        lm.update(t, x, y, w, t)
+
+
+lm = LandmarkFix({"enabled": True, "positions": {3: [1.5, 0.0]}, **PI}); cam = Cam(); lm.source = cam
+feed(lm, cam, [(0.05 * i, 0.0, 0.0, 0.0) for i in range(12)])  # 0.6 s at rest first
+n0 = lm.fixes
+feed(lm, cam, [(0.6 + 0.05 * i, 0.3 * 0.05 * i, 0.0, 0.0) for i in range(40)])  # 2 s at 0.3 m/s
+f_move = (lm.fixes - n0, lm.frozen)
+n0 = lm.fixes
+feed(lm, cam, [(2.6 + 0.05 * i, 0.6, 0.0, 40.0 * 0.05 * i) for i in range(40)])  # 2 s turning at 40 deg/s
+f_turn = (lm.fixes - n0, lm.frozen)
+n0 = lm.fixes
+feed(lm, cam, [(4.6 + 0.05 * i, 0.6, 0.0, 78.0) for i in range(10)] +  # 2 s at rest, nose back on the marker
+     [(5.1 + 0.05 * i, 0.6, 0.0, 0.0) for i in range(30)])
+# the window (0.5 s) still spans the rest before the motion for its first ~0.25 s: a few fixes then
+check("H frozen while moving / turning", n0 > 0 and f_move[0] <= 6 and f_move[1] >= 34 and f_turn[0] <= 6
+      and lm.fixes - n0 >= 15, f"new fixes / frozen: move {f_move} turn {f_turn}, at rest {lm.fixes - n0} fixes")
 print("ALL OK" if ok else "SOME FAILED")
