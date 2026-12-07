@@ -1,6 +1,16 @@
 # ECPS295 companion hardware config (Orange Pi Zero 3W). Read by companion/ecps_companion.py --hw.
 model: s7_w2map.yaml          # ecps295/minifly/<model>: final hardware config (front + rear VL53L7CX + local 3D map)
 
+# 2026-12-02: FC battery profiles (config/fc_profiles/<N>s.parm, companion/battery_profile.py). At start, disarmed:
+# the pack's cell count from the FC voltage; the FC's profile (BATT_SERIAL_NUM) is checked, switched (auto_switch, tuned
+# profiles only) or arming is blocked (BATT_ARM_VOLT 20) until fixed with scripts/fc_profile.py.
+battery_profile:
+  enabled: true
+  auto_switch: true
+  window_s: 3.0               # the voltage must stay in one cell band this long
+  wait_s: 15.0                # give up waiting for a stable voltage after this long (-> blocked)
+  sitl: false                 # --sitl runs skip the check unless true
+  dir: ""                     # profile folder; "" = <ECPS_ROOT>/config/fc_profiles
 mavlink:
   url: udpin:127.0.0.1:14560  # mavlink-router endpoint "companion" (/etc/mavlink-router/main.conf)
   fc_sysid: 1

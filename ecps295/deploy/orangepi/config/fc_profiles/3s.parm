@@ -1,0 +1,28 @@
+# ECPS295 FC battery profile: 3S LiPo. Format: see 2s.parm.
+# UNTUNED STARTING POINT (2026-12-02, estimates, no 3S flight yet). The companion never switches to an untuned profile
+# by itself; apply it by hand (`fc_profile.py apply 3s --allow-untuned`) for the first props-off / tuning sessions.
+# Before "@status tuned": BATT_CAPACITY = the real pack, first hover log (MOT_THST_HOVER learned, no oscillation in
+# RATE / PIDR), FFT + harmonic notch, AutoTune; then `fc_profile.py capture 3s` and set "@status tuned" here.
+@cells 3
+@status untuned
+# same per-cell thresholds as 2S: 3.7 / 3.3 / 3.2 V
+BATT_ARM_VOLT     11.1
+BATT_LOW_VOLT     9.9
+BATT_CRT_VOLT     9.6
+# PLACEHOLDER: set the real 3S pack capacity [mAh]
+BATT_CAPACITY     1500
+MOT_BAT_VOLT_MAX  12.6
+MOT_BAT_VOLT_MIN  9.9
+# lower this (0.7-0.8) if the learned hover thrust ends below ~0.15 (ArduPilot clamps MOT_THST_HOVER at 0.125)
+MOT_SPIN_MAX      0.95
+# 2S gains x 0.45: same MOT_BAT_VOLT compensation ratio, max thrust ~ (11.4 / 7.6)^2 = 2.25x -> 1 / 2.25 [estimate]
+ATC_RAT_RLL_P     0.0311
+ATC_RAT_RLL_I     0.0311
+ATC_RAT_RLL_D     0.00088
+ATC_RAT_PIT_P     0.0617
+ATC_RAT_PIT_I     0.0617
+ATC_RAT_PIT_D     0.00148
+ATC_RAT_YAW_P     0.176
+ATC_RAT_YAW_I     0.0176
+# 0.2865 / 2.25 = 0.127 sits on the 0.125 clamp; start a little above, the FC learns it in the first hover
+@init MOT_THST_HOVER 0.15

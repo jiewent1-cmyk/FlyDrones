@@ -83,8 +83,43 @@ flowchart TD
 通过受信任的 SSH 连接将 key 安全复制到 Mac；在应用连接设置中粘贴 `base64 -i console.key` 输出，应用保存在钥匙串。
 ECL1 报文使用 HMAC-SHA256、30 秒时间窗和递增序号；更换控制 Mac 或重装前应安全备份 key。现场 Mac 与 Pi 都连手机热点，NetBird 用于远程管理。
 
-首次 Guided 启动会读回并比对 `fc_flight.parm` 中每个参数；不符或未响应时拒绝 Guided。参数文件列 2S 低压阈值 6.6/6.4 V（2026-11-25 复核），
-更换电池规格后重新确认。2026-11-30 起高度改为飞控直接用下视测距（`EK3_SRC1_POSZ 2`、`VISO_TYPE 0`），围栏关闭（FENCE_ENABLE 0）（`FENCE_ENABLE 0`）。参数文件不会由安装脚本自动写入飞控。FS_GCS_TIMEOUT 为 5 秒；应先无桨验证所有 failsafe 和围栏动作。
+首次 Guided 启动会读回并比对 `fc_flight.parm` 中每个参数；不符或未响应时拒绝 Guided。与电池有关的参数（低压阈值、解锁电压、电机电压补偿、
+角速度环 PID、悬停油门）从 2026-12-02 起不在这个文件里，见下面的「电池参数档」。2026-11-30 起高度改为飞控直接用下视测距（`EK3_SRC1_POSZ 2`、`VISO_TYPE 0`），围栏按 11-25 决定关闭（`FENCE_ENABLE 0`）。参数文件不会由安装脚本自动写入飞控。FS_GCS_TIMEOUT 为 5 秒；应先无桨验证所有 failsafe 和围栏动作。
+
+### 电池参数档（2S / 3S，2026-12-02）
+
+同一架机可以用 2S 或 3S 电池。与电压有关的飞控参数按电池分成两套：`config/fc_profiles/2s.parm`、`3s.parm`。
+飞控用 `BATT_SERIAL_NUM` 记录自己当前加载的是哪一套（2 / 3；-1 = 从未被纳管）。机载程序每次启动（shadow 和 guided，
+飞控上锁时）按 `companion/battery_profile.py` 处理：
+
+| 电池电压 | 飞控状态 | 机载程序的动作 |
+|-|-|-|
+| < 5 V（只插 USB） | — | 跳过 |
+| 6.0–8.75 V = 2S，9.0–13.1 V = 3S | 标记与电池一致，参数与参数档一致 | 正常 |
+| 同上 | 标记与电池一致，但参数被改过（例如在 MP 里调了 PID） | 禁止解锁 |
+| 同上 | 标记是另一套 | 目标参数档已调好（`@status tuned`）且 `auto_switch` 开 → 自动切换；否则禁止解锁 |
+| 同上 | 未纳管（-1），参数正好符合当前电池的参数档 | 正常（不写参数） |
+| 同上 | 未纳管，参数不符 | 禁止解锁 |
+| 8.75–9.0 V 或 > 13.1 V，或 15 s 内电压不稳定 | — | 禁止解锁 |
+
+"禁止解锁"的做法是把 `BATT_ARM_VOLT` 写成 20 V，飞控报 `Battery 1 below minimum arming voltage`，控制台电池栏显示
+"参数不符，禁止解锁"，同时发 STATUSTEXT。用 `fc_profile.py apply` 或 `capture` 修好后即恢复。切换时先写 20 V 阻止解锁，最后写标记，
+中途失败时飞控保持在禁止解锁状态。飞控已解锁时机载程序不写任何参数。运行中换成另一种电池（电压稳定落到另一档）会立刻禁止解锁，
+需要重启机载程序。Guided 启动时，如果电池参数档检查没通过，机载程序拒绝启动。
+
+人工工具（Pi 上，飞控上锁，连 mavlink-router 的 bench 端口，默认 `udpin:127.0.0.1:14570`，`--url` 可改）：
+
+```sh
+$PY $R/scripts/fc_profile.py status                     # 电池几 S、飞控标记、飞控与两套参数的差异、机载程序会怎么做
+$PY $R/scripts/fc_profile.py capture 2s                 # 第一次纳管 / 在 MP 里调参之后：把飞控当前值存进 2s.parm 并标记飞控
+$PY $R/scripts/fc_profile.py apply 3s --allow-untuned   # 3S 首次台架 / 调参：写入未调参的 3S 起始值
+```
+
+`capture` 改的是 Pi 上的 `/opt/ecps295/config/fc_profiles/`，要拷回仓库，否则下次部署会被覆盖。3s.parm 目前是估算的起始值
+（`@status untuned`，PID 为 2S × 0.45，`BATT_CAPACITY` 是占位值），机载程序不会自动切换到它。转成 `tuned` 之前要做：
+填实际电池容量，卸桨核对电压读数和失效保护，第一次 3S 悬停日志（学到的 `MOT_THST_HOVER`、RATE / PIDR 无振荡），FFT 后设谐波陷波，
+AutoTune，然后 `capture 3s`，把文件里的 `@status` 改成 `tuned`。3S 的 SITL 机体模型：`ecps295/sitl/ecps295_3s.json`（估算值）。
+测试：`scripts/batt_profile_test.py`（离线）、`scripts/sitl_batt_profile_rog.py`（ROG 上 ArduPilot SITL 端到端）。
 
 ```sh
 R=/opt/ecps295; PY=$R/venv/bin/python

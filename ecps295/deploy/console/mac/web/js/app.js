@@ -182,10 +182,15 @@ function battery(fc) {
   const b = fc.bat, el = $("bat");
   if (!b || b[0] == null) { el.querySelector(".v").textContent = "— V"; el.className = "bat"; return; }
   const v = b[0], pct = b[2];
-  const cells = v < 9 ? 2 : v < 13 ? 3 : 4, per = v / cells;
-  const low = (pct != null && pct >= 0 && pct < 35) || per < 3.7, crit = (pct != null && pct >= 0 && pct < 25) || per < 3.55;
+  // 2026-12-02: the companion's FC battery profile check ([state, FC profile, pack cells, V, reason]) when present
+  const t = freshTick(), bp = t && t.bp;
+  const cells = bp && bp[2] > 0 ? bp[2] : v < 9 ? 2 : v < 13 ? 3 : 4, per = v / cells;
+  const blocked = !!bp && (bp[0] === "blocked" || bp[0] === "changed");
+  const low = (pct != null && pct >= 0 && pct < 35) || per < 3.7, crit = blocked || (pct != null && pct >= 0 && pct < 25) || per < 3.55;
   el.className = "bat" + (crit ? " crit" : low ? " low" : "");
-  el.querySelector(".v").textContent = `${v.toFixed(2)} V${pct != null && pct >= 0 ? ` ${pct}%` : ""}${crit ? " ✕" : low ? " ▲" : ""}`;
+  const prof = bp ? (blocked ? L(" · 参数不符，禁止解锁", " · FC profile mismatch, arming blocked") : bp[1] ? ` · ${L("参数", "FC")} ${bp[1]}` : "") : "";
+  el.querySelector(".v").textContent = `${v.toFixed(2)} V ${cells}S${pct != null && pct >= 0 ? ` ${pct}%` : ""}${crit ? " ✕" : low ? " ▲" : ""}${prof}`;
+  el.title = bp ? `${bp[0]}: ${bp[4]}` : "";
 }
 
 function armTimer(fc) {
