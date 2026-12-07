@@ -196,3 +196,95 @@ def score_kick(rows: list[dict], dt: float = 0.05, watch_s: float = 8.0) -> dict
     return {"ps_kick_n": len(back), "ps_kick_esc_s": "/".join(f"{d:.1f}" for d in dur), "ps_kick_off_deg": "/".join(f"{o:.0f}" for o in off),
             "ps_kick_back_s": "/".join(f"{b:.2f}" for b in back), "ps_kick_back_max_s": round(max(back), 2) if back else None,
             "ps_kick_wrong_s": "/".join(f"{w:.2f}" for w in wrong), "ps_kick_wrong_sum_s": round(sum(wrong), 2), "ps_kick_lost": lost}
+
+
+NAMES = ["empty", "stand_in", "stand_out", "stand_far", "stand_f", "stand_short", "approach_short", "orbit_out", "orbit_in", "walk_by", "approach_slow",
+         "approach_fast", "cross", "pair", "leave", "behind", "approach_kick"]
+
+
+class Walker:
+    """One person: step(ts, dt, drone_n, drone_e) -> (n, e, heading rad clockwise from north, speed)."""
+
+    def __init__(self, spec: dict):
+        self.name = spec["name"]
+        self.n, self.e = (float(v) for v in spec["at"])
+        self.do = [list(x) for x in spec.get("do", [])]
+        self.face = spec.get("face")
+        self.k = 0
+        self.t_k = 0.0  # time spent in step k
+        self.left = None  # step state: seconds / metres / radians left
+        self.head = 0.0
+        self.v = 0.0
+
+    def step(self, ts: float, dt: float, dn: float, de: float):
+        self.v = 0.0
+        moved = False
+        if ts > 0.0 and dt > 0.0:
+            for _ in range(8):  # zero-length steps fall through
+                if self.k >= len(self.do):
+                    break
+                st = self.do[self.k]
+                kind = st[0]
+                done = False
+                if kind == "loop":
+                    self.k, self.t_k, self.left = int(st[1]), 0.0, None
+                    continue
+                if kind == "wait":
+                    self.t_k += dt
+                    done = self.t_k >= st[1]
+                elif kind == "to":
+                    gn, ge, sp = st[1], st[2], st[3]
+                    d = math.hypot(gn - self.n, ge - self.e)
+                    hop = sp * dt
+                    if d <= hop:
+                        self.n, self.e, done = gn, ge, True
+                    else:
+                        self.head = math.atan2(ge - self.e, gn - self.n)
+                        self.n += hop * math.cos(self.head)
+                        self.e += hop * math.sin(self.head)
+                        self.v, moved = sp, True
+                elif kind == "orbit":
+                    r = math.hypot(self.n, self.e)
+                    if self.left is None:
+                        self.left = abs(st[1]) * 2 * math.pi
+                    sgn = 1.0 if st[1] > 0 else -1.0
+                    da = min(self.left, st[2] * dt / max(r, 0.1))
+                    a = math.atan2(self.e, self.n) + sgn * da
+                    self.n, self.e = r * math.cos(a), r * math.sin(a)
+                    self.head = a + sgn * math.pi / 2
+                    self.left -= da
+                    self.v, moved = st[2], True
+                    done = self.left <= 1e-9
+                elif kind == "at_drone":
+                    sp, stop, max_s = st[1], st[2], st[3]
+                    self.t_k += dt
+                    d = math.hypot(dn - self.n, de - self.e)
+                    if d <= stop or self.t_k >= max_s:
+                        done = True
+                    else:
+                        self.head = math.atan2(de - self.e, dn - self.n)
+                        hop = min(sp * dt, d - stop)
+                        self.n += hop * math.cos(self.head)
+                        self.e += hop * math.sin(self.head)
+                        self.v, moved = sp, True
+                elif kind == "away":
+                    sp, dist = st[1], st[2]
+                    if self.left is None:
+                        self.left = dist
+                        self.head = math.atan2(self.e - de, self.n - dn)
+                    hop = min(sp * dt, self.left)
+                    self.n += hop * math.cos(self.head)
+                    self.e += hop * math.sin(self.head)
+                    self.left -= hop
+                    self.v, moved = sp, True
+                    done = self.left <= 1e-9
+                else:
+                    raise ValueError(kind)
+                if done:
+                    self.k, self.t_k, self.left = self.k + 1, 0.0, None
+                    if kind == "wait":
+                        continue
+                break
+        if not moved:  # standing: face the drone, or the given way
+            self.head = math.radians(self.face) if self.face is not None else math.atan2(de - self.e, dn - self.n)
+        return self.n, self.e, self.head, self.v
