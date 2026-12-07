@@ -256,6 +256,21 @@ check("Q walk-off recovery requires a recent top-cut feet reading and one consis
       all(walkoff_matches(**kwargs)[0] == [False, False] for kwargs in (
           {"cut": ""}, {"bearing": 25.0}, {"same_colour": False}, {"crowded": True}, {"gap": 1.0})))
 
+# matched again after an occlusion longer than occl_s: the estimate goes to the reading. Taken partly, it stayed at 1.26 m
+# of a person read at 2.1 m to 3.0 m, the next frames' gate rejected them all and the lock was lost again (Gazebo 12-07)
+def reacquired(cfg=None):
+    tg = make_pilot(cfg).target
+    tg.state, tg._locked, tg.est, tg.vel, tg._est_t, tg._r_t, tg._fix_ne, tg._lock_r = "LOST", True, (0.82, 0.0), (0.0, 0.0), 10.0, 10.0, (0.82, 0.0), 0.82
+    o = P.PersonObs(stamp=13.0, bearing_deg=0.0, top_deg=20.0, bot_deg=-25.0, width_deg=12.0, score=0.8, box=(0, 0, 0.1, 1), cut="", range_m=2.13, how="height")
+    ok = tg._match([(o, 0.0, 2.13)], 0.0, 0.0, 13.0)
+    return ok, tg.est[0], tg.vel[0]
+
+
+(ok_on, r_on, v_on), (ok_off, r_off, _) = reacquired(), reacquired({"reacq_anchor": False})
+check("D3 matched again after an occlusion: the estimate goes to the reading, no speed from the jump",
+      ok_on and ok_off and abs(r_on - 2.13) < 1e-9 and abs(v_on) < 1e-9 and r_off < 1.6,
+      f"estimate {r_on:.2f} m, speed {v_on:+.2f} m/s (partly, as before: {r_off:.2f} m)")
+
 # E: a person outside the fence (the pilot beyond the net): faced from inside the fence margin
 p, tr, th = fly([Person((4.5, 1.0))], 50, fence=2.0)
 rmax = max(math.hypot(a.x, a.y) for a in tr)

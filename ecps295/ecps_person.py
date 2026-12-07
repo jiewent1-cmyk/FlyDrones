@@ -703,6 +703,7 @@ class PersonFollow(TargetTrack):
         # a box cut by the left or the right edge of the frame (or of the detector's window) shows a part of the person:
         # its centre is nearer the middle of the frame than theirs, by half a shoulder width at most (see _match). 0: off
         self.side_cut_m = float(c.get("side_cut_m", 0.225))
+        self.reacq_anchor = bool(c.get("reacq_anchor", True))  # matched again after occl_s: the estimate goes to the reading (see _match)
         self.near_m = float(c.get("near_m", 1.2))  # a person nearer than this is reported
         self.range_shield = bool(c.get("range_shield", True))
         self.person_m = float(c.get("person_m", 1.5))
@@ -970,6 +971,12 @@ class PersonFollow(TargetTrack):
             if 0.0 < stamp - prev_t <= 2.1 * self._period and far[3] >= prev_r - 0.3:
                 best, anchored = far, True
         self._far = (stamp, far[3]) if far is not None and not anchored else None
+        # matched again after occl_s without a match (out of view in an escape, hidden): the estimate is that old, and
+        # the person may have walked anywhere in the time. Taken only partly (alpha_los), the estimate stayed short of
+        # a person who had walked off, the narrow gate of the next frames rejected every box, and the lock was lost
+        # again (Gazebo 12-07: read 2.1 to 3.0 m, estimate held at 1.26 m, LOST, a search of 21 s)
+        if self.reacq_anchor and best is not None and best[1].range_m is not None and dt > self.occl_s:  # a reading, not a bound
+            anchored = True
         if best is not None and best[1].range_m is not None:
             measured_range = best[1].range_m
             self._lock_r = measured_range if anchored or self._lock_r is None else 0.5 * (self._lock_r + measured_range)
