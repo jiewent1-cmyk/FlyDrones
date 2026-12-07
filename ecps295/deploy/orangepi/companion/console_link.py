@@ -77,7 +77,8 @@ Emergency stop: ESTOP land latches; the companion releases control at once (in_c
 itself, rate-limited, until the FC reports LAND (or disarmed) once or accepts our command (COMMAND_ACK); the console
 sends LAND straight through mavlink-router as well. ESTOP kill forces a disarm (MAV_CMD_COMPONENT_ARM_DISARM 0, 21196)
 until the FC reports disarmed or accepts it once. The confirmation is checked on every tick, not only at the resend
-cadence. After that confirmation nothing is re-sent: the pilot can still take over with the mode switch or re-arm
+cadence; a FC heartbeat over 2 s old reports neither LAND nor disarmed (the stop goes on being sent until the link
+returns), only a COMMAND_ACK newer than the press confirms then. After that confirmation nothing is re-sent: the pilot can still take over with the mode switch or re-arm
 (the RC transmitter keeps the last word), and a new press on the console (ESTOP "trig" changes) acts again.
 Heartbeat and route-B height keep going (LAND needs the height). The latch itself keeps the brain from taking control
 again until estop_reset (FC disarmed, or force from the console).
@@ -1219,10 +1220,13 @@ class ConsoleLink:
         # The confirmation is checked on every call, before the resend cadence below. Checked only at the cadence, the FC
         # could enter LAND and the pilot flip the mode switch within one 0.25 s interval: the companion then saw ALT_HOLD,
         # took it for "not in LAND yet" and forced LAND again over the pilot (LAN e2e 2026-10-18, P9b).
+        # As in _armed (f2a7d3e): a heartbeat over 2 s old is no evidence; its last mode LAND would confirm a stop the FC
+        # never got, and with the stop "done" nothing is resent when the link returns.
         how = None
+        fresh = getattr(self.drone, "fc_hb_age_s", lambda: float("inf"))() <= 2.0
         if not self._armed():
             how = "disarmed"
-        elif self.estop == 1 and self.drone.fc_mode() == "LAND":
+        elif self.estop == 1 and fresh and self.drone.fc_mode() == "LAND":
             how = "LAND"
         elif self._fc_acked((400,) if self.estop == 2 else (11, 176)):  # MAV_CMD_COMPONENT_ARM_DISARM / SET_MODE, DO_SET_MODE
             how = "COMMAND_ACK"
