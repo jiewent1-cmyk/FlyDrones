@@ -1,0 +1,1 @@
+pp_x1_cross_s1 cage20_pp s7_w2map 1 cross --mode patrol --cruise 0.5 --max-forward 0.5 --fence-turn --ext-height --track-at 6 --seconds 110 --person-hz 5 --person-delay 0.15

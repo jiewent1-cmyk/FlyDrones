@@ -32,9 +32,13 @@ class Person:
 class Scene:
     """Paints the people into a frame and remembers their boxes (frame pixels) for the stand-in network."""
 
-    def __init__(self, people, miss=0.1, jitter=0.03, min_in_px=22, false_boxes=None, seed=1, gray=False):
+    def __init__(self, people, miss=0.1, jitter=0.03, min_in_px=22, false_boxes=None, seed=1, gray=False, merge=None):
         self.people, self.miss, self.jitter, self.min_in_px, self.false_boxes = people, miss, jitter, min_in_px, false_boxes
         self.rng, self.gray = np.random.default_rng(seed), gray
+        # merge: two people whose boxes overlap by more than this share of the farther one's box come out as ONE box
+        # around both, as the real network gives them (Gazebo, 12-06). None: the farther one is only hidden when
+        # covered by more than 0.6
+        self.merge = merge
         self.truth: list = []
         self.t = 0.0
 
@@ -63,6 +67,9 @@ class Scene:
         for k, (d, cl, i, hid) in enumerate(boxes):
             for d2, c2, _, h2 in boxes[k + 1:]:  # hidden behind a nearer person?
                 ov = max(0.0, min(cl[2], c2[2]) - max(cl[0], c2[0])) * max(0.0, min(cl[3], c2[3]) - max(cl[1], c2[1]))
+                if self.merge is not None and not h2 and not hid and ov > self.merge * (cl[2] - cl[0]) * (cl[3] - cl[1]):
+                    c2[0], c2[1], c2[2], c2[3] = min(cl[0], c2[0]), min(cl[1], c2[1]), max(cl[2], c2[2]), max(cl[3], c2[3])
+                    hid = True  # one box around both, carried by the nearer person
                 hid = hid or (not h2 and ov > 0.6 * (cl[2] - cl[0]) * (cl[3] - cl[1]))
             if not self.people[i].hidden(t):
                 c = self.people[i].colour

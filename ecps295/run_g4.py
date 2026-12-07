@@ -79,6 +79,12 @@ ap.add_argument("--rtl-at", type=float, default=-1.0, help="2026-10-22: pilot.rt
 ap.add_argument("--landmark", default="", help="2026-10-22 landmark position fix: JSON config merged over {enabled: true}"
                 " ('{}' = defaults); detections from --track's GzMarker")
 ap.add_argument("--shm-rgb", default="/dev/shm/ecps295_cam_rgb", help="colour drone camera (cam_bridge rgb stream)")
+ap.add_argument("--person", default="", help="2026-12-06 person follow: the truth file gazebo/person_mover.py writes (person_gz.py);"
+                " starts at --track-at like --track")
+ap.add_argument("--person-hz", type=float, default=5.0, help="detector frames per second (the Pi: about 5 at a 320 input)")
+ap.add_argument("--person-delay", type=float, default=0.15, help="seconds the detector takes per frame")
+ap.add_argument("--person-gray", action="store_true", help="feed the detector gray frames (no colour signature)")
+ap.add_argument("--person-cfg", default="{}", help="JSON merged over the person config: model, size, score, lens {...}, layer {...}")
 a = ap.parse_args()
 
 cfg = load_config(a.config or None, {"safety": dict(ECPS295_SAFETY_20FT), "brain": {"seed": a.seed}})
@@ -139,6 +145,14 @@ if a.track:
 
     TRK = GzMarker(a.track, a.shm_rgb, cfg.get("marker", {}), out_dir=str(Path(a.out).resolve().parent))
     pilot.target.source = TRK
+if a.person:  # 2026-12-06: PersonFollow in the target slot, the real detector on the Gazebo camera
+    from person_gz import GzPerson
+
+    assert not a.track and a.pilot == "ecps", "--person needs --pilot ecps and no --track"
+    _pc = {**(cfg.get("person") or {}), **json.loads(a.person_cfg)}
+    TRK = GzPerson(a.person, a.shm_rgb, _pc, out_dir=str(Path(a.out).resolve().parent), hz=a.person_hz, delay_s=a.person_delay,
+                   gray=a.person_gray)
+    TRK.attach(pilot, _pc.get("layer"))
 if a.landmark:
     from ecps_landmark import LandmarkFix
 
@@ -300,8 +314,11 @@ def tick(t: float, dt: float, phase: str):
         print(f"fault injection: camera frozen at t={t:.1f} s", flush=True)
     if TRK is not None:
         if not TRK.started and t >= a.track_at:
-            pilot.track_start(t)
-            TRK.started, TRK.t_start = True, round(t, 2)
+            if hasattr(TRK, "start"):  # person_gz: also tells the mover that the scenario's clock runs
+                TRK.start(pilot, t)
+            else:
+                pilot.track_start(t)
+                TRK.started, TRK.t_start = True, round(t, 2)
         TRK.step(t, drone)
     if a.rtl_at >= 0 and not RTL_DONE[0] and t >= a.rtl_at:
         RTL_DONE[0] = pilot.rtl_start(f"test at {a.rtl_at:.0f} s", t)
@@ -782,6 +799,8 @@ if getattr(pilot, "wp_on", False):  # 2026-10-17 waypoint flight, scored on trut
     summary["wp_bias_s"] = round(pilot.wp_ticks / HZ, 1)
 if TRK is not None:
     summary.update(TRK.summary(pilot, rows, a.mode))
+    if hasattr(TRK, "stop"):
+        TRK.stop()
 if a.rtl_at >= 0:  # 2026-10-22 return home: start point = the truth at the first row
     r0 = rows[0]
     summary["rtl_log"] = [e for e in pilot.watchdog_events if e[1].startswith("rtl")]

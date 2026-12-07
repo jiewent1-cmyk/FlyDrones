@@ -1,8 +1,10 @@
 # Person detection and following from the forward camera (2026-12-06)
 
 Status: written, tested offline (closed loop with a stand-in detector, Monte Carlo of 3000 flights, the real network
-on the 12-03 recordings, the companion on the Mac with replayed frames). **Not flown, not on the Pi, not run in
-Gazebo, and the Pi's time per frame is not measured.** Branch `feat/person-follow`.
+on the 12-03 recordings, the companion on the Mac with replayed frames) and in Gazebo with the real network in the
+loop (102 flights and 360 still frames with rendered people, 12-06). The Gazebo flights found two defects of the
+follow layer, both fixed and flown again there, and one that is left open (see "What is left"). **Not flown, not on
+the Pi, and the Pi's time per frame is not measured.** Branch `feat/person-follow`.
 
 ## What it does
 
@@ -15,7 +17,7 @@ and the brain's escapes, the fence turn, the range shield and the governor still
 |---|---|
 | Lens model, detector, windows, distance rules, the follow layer | `ecps295/ecps_person.py` |
 | Offline scene, stand-in detector, closed loop | `ecps295/person_sim.py` |
-| Tests | `ecps295/scripts/person_follow_test.py` (55 checks, no model file), `person_detect_test.py` (19 checks, needs the model file) |
+| Tests | `ecps295/scripts/person_follow_test.py` (63 checks, no model file), `person_detect_test.py` (19 checks, needs the model file) |
 | Companion, console link, console page | `ecps_companion.py`, `console_link.py`, `web/js/app.js`, `web/js/eyes.js` |
 | Full-resolution frame log | `deploy/orangepi/companion/frame_log.py` (hw config `frame_log`) |
 
@@ -86,7 +88,7 @@ at full resolution.
 
 ## The follow layer in the closed loop
 
-`person_follow_test.py`, 55 of 55. Selected results (5 Hz detector, 0.15 s delay, 10 % misses):
+`person_follow_test.py`, 63 of 63. Selected results (5 Hz detector, 0.15 s delay, 10 % misses):
 
 | Case | Result |
 |---|---|
@@ -96,6 +98,8 @@ at full resolution.
 | Walking up to the drone | drone backs off; nearest 0.72 m (it backs off at about 0.15 m/s, a person walks faster) |
 | Person outside the fence | faced from the margin, 1.47 m from the take-off point (fence 2.0 m, margin 0.4 m) |
 | Somebody walks across in front | lock stays; no advance while they are ahead |
+| Somebody walks to and fro 0.9 m in front of the followed person, one box around both where they overlap | lock stays, 99 % of the time on the followed person (gray frames without the rule for a person in front: 19 %) |
+| Walking right up to the drone at 1.2 m/s, stopping 0.5 m from it | the drone keeps facing them, at 5 Hz and at 3 Hz (before the Gazebo fix it turned its back) |
 | Hidden for 2.5 s | lost, then the same lock again |
 | Gone | lost, search, failed, hover |
 | Flickering false boxes | no lock in 8 searches of 40 s |
@@ -106,7 +110,9 @@ at full resolution.
 `sim/logic_mc.py`: 15 arms of 200 flights of 90 s (people walking outside the cage, inside it, straight at the
 drone, and two people at once), stand-in detector. Written and first run by a worker (Claude Opus 5.5); it found
 five defects in the first version of the layer, which were then fixed (`sim/logic_mc_before.md` against
-`sim/logic_mc.md`):
+`sim/logic_mc.md`; the numbers below are a rerun with the changes that the Gazebo section led to: the feet rule, the
+rule for a person in front, the prediction that stops short of the drone. The table before them is
+`sim/logic_mc_height_rule.md`):
 
 1. A whole frame in which a near person was missed erased the memory of them.
 2. A box cut by the frame or window edges had no distance and did not count as "somebody ahead".
@@ -126,27 +132,376 @@ estimate within 0.7 m of the person first locked on.*
 
 | Detector | Flights with an advance on a person within 1.5 m ahead, first version | final | Time on the right person, final |
 |---|---|---|---|
-| 5 Hz, 0.15 s delay | 11.5 % | 1.0 % | 96 % |
-| 3 Hz, 0.3 s | 20.5 % | 5.5 % | 88 % |
-| 2 Hz, 0.5 s | 28.0 % | 0.5 % | 68 % |
-| 1 Hz, 0.8 s | never locked | 0 % | 44 % |
-| 5 Hz, 30 % misses | 17.5 % | 5.0 % | 90 % |
-| 5 Hz, box jitter 8 % | 18.0 % | 7.0 % | 86 % |
-| 5 Hz, lens f 15 % too long | 20.0 % | 13.5 % | 84 % |
+| 5 Hz, 0.15 s delay | 11.5 % | 1.0 % | 95.8 % |
+| 3 Hz, 0.3 s | 20.5 % | 6.0 % | 89.9 % |
+| 2 Hz, 0.5 s | 28.0 % | 0.5 % | 72.9 % |
+| 1 Hz, 0.8 s | never locked | 0 % | 47.0 % |
+| 5 Hz, 30 % misses | 17.5 % | 4.0 % | 90.7 % |
+| 5 Hz, box jitter 8 % | 18.0 % | 6.5 % | 91.1 % |
+| 5 Hz, lens f 15 % too long | 20.0 % | 7.0 % | 92.5 % |
 
 - **The detector needs 3 Hz or more.** Below 2.5 Hz (`slow_s` 0.4 s per frame) the final layer only turns to people
   and backs off; it does not fly toward anyone. That is why 2 Hz and 1 Hz show almost no advance.
-- The 2 remaining baseline flights: a person who walks up from behind the drone (the camera does not see them),
-  and the 0.2 to 0.4 s between a person stepping inside 1.5 m and the next frame.
-- A lens focal length 15 % too long makes people read 15 % far: the largest remaining risk in the table. The
-  measured value has a residual of a few per cent; the pitch is still open.
-- The drone never left the fence in 3000 flights: farthest 1.72 m from the take-off point (fence 2.0 m).
-- With two people, the lock ended on the wrong one in 2 of 49 flights in colour and 14 of 49 on gray frames.
+- The 2 remaining baseline flights: 4 ticks (0.2 s) with the person at 1.29 m; and 15 ticks (0.75 s) in which a
+  second person walked into the drone from behind, out of the camera's view, and came out 0.1 m in front of the
+  nose. The drone backed off with the first frame that showed them.
+- A lens focal length 15 % too long makes the body-height rule read people 15 % far: 13.5 % of the flights with
+  that rule alone. With the feet rule of the Gazebo section it is 7.0 %: the camera is pitched 12 deg down, the
+  feet of a near person are close to the image centre, and a scale error moves them little. The measured focal
+  length has a residual of a few per cent; the pitch is still open.
+- The drone never left the fence in 3000 flights: farthest 1.71 m from the take-off point (fence 2.0 m).
+- With two people, the lock ended on the wrong one in 4 of 49 flights in colour and 10 of 49 on gray frames
+  (15 of 49 on gray frames before the rule for a person in front).
 - A person who walks into the drone is not avoided: backing off at 0.15 m/s cannot outrun a walker. The standoff
   holds only for people who stand or walk slowly.
 
 The stand-in's errors are independent draws. A real detector's misses come in runs (pose, light), so these
 percentages are a floor, not a forecast.
+
+## Gazebo: the real network in the closed loop
+
+Run on the simulation PC on 12-06, after the first commit of this study. Files: `gazebo/` in this folder (job
+lists, tables, figures), `ecps295/person_gz.py`, `ecps295/person_scn.py`, `ecps295/gazebo/gen_person_world.py`,
+`person_mover.py`, `person_static.py`, `person_static_eval.py`, `ecps295/scripts/person/`.
+
+**Results in short** (102 flights, 99 with people):
+
+- Locked in 99 of 99 flights, always first on the person of the scenario. A standing person is faced within 0.3 deg
+  and kept at the standoff by the layer's own reading; a person walking past at 1 m/s is followed 85 % to 92 % of the
+  time at 5 Hz, 62 % at 3 Hz.
+- **No forward command with a person within 1.5 m ahead, in any flight.** No lock in three flights with nobody there.
+  No contact with the nets or the boxes.
+- Distance: a 1.9 m person reads 11 % to 21 % near, a 1.2 m person 31 % to 42 % far by body height. The feet rule,
+  added for this, brings the short person to 1 % to 4 % near on still frames and 11 % to 15 % near in flight.
+- **Defect 1, fixed:** somebody who walked across 0.9 m in front of the followed person took the lock, in 6 of 6
+  flights at 5 Hz. After the fix: 10 flights, 110 crossings, the lock stayed.
+- **Defect 2, fixed:** a person who walked up to the drone and stopped: the drone turned its back on them in 7 of 13
+  flights. After the fix: not in 5 of 6 flights; in the sixth the brain's escapes turned it away.
+- **Open:** the brain's escapes turn the drone away from a person standing close; the lead term inside 1 m; after a
+  search the layer follows whoever it finds first (4 of 10 `pair` flights ended on the other person); a person
+  coming from behind is not seen.
+
+![Per scenario: time on the person first locked on, and the nearest the drone came to anybody](figures/fig4_gz_flights.png)
+
+*One point per flight. Filled: the first batch (the code as committed). Hollow: the final code. `cross` at 5 Hz moves
+from 26 % to over 99 %; the hollow point at 42 % in `pair` is a lock on the other person after a search. The nearest
+distances of the approach scenarios (0.6 m) are set by the script: the person walks up to there.*
+
+### Setup
+
+- **World**: `cage20` (the 6.1 m cage, nets at 3.05 m from the centre, four groups of boxes) with four people added.
+  They are static models that `person_mover.py` puts in place about 40 times a second through Gazebo's `set_pose`
+  service, on the path of the scenario (`person_scn.py`). They slide: the meshes have no walking motion.
+- **People**: three models from Gazebo Fuel (OpenRobotics, CC0: Standing person, Walking person, Casual female),
+  79.5 MB, on the simulation PC only (`~/sim/person/models`), not in the repository. Rendered body heights, from
+  the detector's own readings at 5 to 8 m: 1.93 m, 1.91 m and 1.69 m. A fourth person is the 1.69 m model at scale
+  0.72: 1.22 m, a child's height.
+- **Camera**: the drone model's 640x480 wide-angle camera, 120 deg equidistant, pitched 12 deg down. The layer is
+  given this lens (`f_frac` 0.4775, `k` near 0). The flights therefore test the lens model and the distance rules,
+  not the real camera's calibration.
+- **Detector**: the same NanoDet-Plus-m 320 file on the camera frames, through the companion's own `PersonThread`
+  (windows, hints) and `PersonFollow` in the pilot's target slot. This PC needs 12 to 15 ms per window, the Pi
+  an estimated 200 to 500 ms, so the frame rate and the delay from a frame to its answer are set per arm: 5 Hz with
+  0.15 s, 3 Hz with 0.30 s, 2 Hz with 0.45 s.
+- **Clock**: two flights side by side ran at 0.93 of real time, three at 0.69. The detector's pace, its delay, the
+  frame stamps and the layer's clock are counted in simulated time (`SimClock` in `person_gz.py`), like the brain
+  (`ECPS_SIMCLOCK=1`). The first batch, paced by the wall clock, was stopped and is not used.
+- **Flight**: MiniFly brain `s7_w2map`, patrol at 0.5 m/s with the fence turn and position hold, the settings of the
+  net study. TRACK starts 6 s into the patrol; a flight lasts 90 to 110 s.
+- **Truth**: where the mover put each person, and Gazebo's pose of the drone. Distances are from the drone's centre;
+  the camera is 0.09 m ahead of it.
+- **Not in the simulation**: the front ToF does not see the people (it is computed from the layout's boxes), so the
+  range shield plays no part in keeping off them. Motion blur, rolling shutter, the real lens and the real light are
+  not modelled either.
+
+| Scenario | Who | What happens |
+|---|---|---|
+| `stand_in` | 1.93 m | stands 2.8 m from the centre, inside the cage, behind the drone |
+| `stand_f` | 1.69 m | stands 3.5 m away, outside the net |
+| `stand_short` | 1.22 m | stands 2.8 m away, inside |
+| `stand_out` | 1.93 m | stands 4.5 m away, outside the net |
+| `stand_far` | 1.93 m | stands 6.5 m away |
+| `orbit_in` | 1.91 m | walks around the drone at 2.7 m, 0.6 m/s, one and a half turns |
+| `orbit_out` | 1.91 m | walks around the cage at 4.2 m, 0.8 m/s |
+| `walk_by` | 1.91 m | walks back and forth along the east side at 1.0 m/s |
+| `leave` | 1.93 m | stands 4 m away, then walks off for good |
+| `approach_slow`, `approach_fast` | 1.93 m | walks up to 0.6 m from the drone at 0.5 or 1.0 m/s, stays 5 s, walks back; twice |
+| `approach_short` | 1.22 m | the same at 0.8 m/s, once |
+| `cross` | 1.93 m + 1.69 m | the second person comes from 12 m away and walks through between the drone and the first, again and again |
+| `pair` | 1.93 m + 1.69 m | two people 1.3 m apart outside the net; the first walks around the corner and back |
+| `behind` | 1.93 m + 1.69 m | while the drone faces the first, the second walks up to it from behind |
+
+**First batch, the code as committed**: 5 Hz / 0.15 s (every scenario, two flights each), 3 Hz / 0.30 s (every
+scenario, one flight), 2 Hz / 0.45 s (six scenarios), and at 5 Hz: gray frames (`cross`, `pair`), the body-height
+rule alone (the two scenarios with the 1.22 m person), the detector in the child process (`stand_in`, `walk_by`).
+Three more flights of 120 s have nobody in the world (`cage20`, a world with low boxes, a flat world). 60 flights.
+
+**After it**: 7 flights to find out why the lock went to a person who crossed in front (every box recorded; the
+colour weight doubled), 16 flights with the rule for a person in front alone (arms `f5`, `fg`, `f3`), and 19 flights
+with the final code (`k5`, `kg`, `k3`): the two-people and the approach scenarios again, and one flight each of six
+one-person scenarios against regressions.
+
+102 flights, two at a time; all 102 gave a result. Tables per arm: `python3 gazebo/tables.py`; one row per flight:
+`gazebo/flights.csv`; the job lists: `gazebo/lists/`. The sections "One person" and "People who come close" are the
+first batch; what the later flights changed is in the two sections after them.
+
+### Validity
+
+- Real-time factor in flight: median 0.92, from 0.67 to 0.98 (six flights of the last batch ran at 0.68 to 0.75;
+  the pacing is in simulated time, see "Clock").
+- Frame interval in simulated time: 0.200 s, 0.333 s and 0.500 s (medians), and a frame was 0.19 s, 0.33 s and
+  0.49 s old when the layer used it.
+- A step that looks through two windows (a window that cut a box is followed by the whole frame) takes two delays,
+  as it will on the Pi. In the 3 Hz arm the 95th percentile of the frame interval is 0.67 s.
+- The mover sent 252366 poses, none failed. The detector raised no error.
+- No contact with the nets or the boxes in 102 flights. EKF position error at most 0.24 m.
+- Farthest from the take-off point: 2.03 m in the first batch and 2.18 m in the last (geofence 2.0 m, nets at
+  3.05 m), both in an escape of the brain, backward at 0.5 m/s. The person layer passes the brain's escapes through
+  unchanged.
+
+### Still frames: detection and distance
+
+No flight: the drone model hangs 1.0 m up in the same world, nose north, and each of the four people is put at 10
+distances, 3 bearings (-25, 0, 25 deg) and 3 poses (facing the drone, side view, back view): 360 frames
+(`scripts/person/still.sh`, table `gazebo/static_c20.csv`). In 75 frames the pose service's answer came late; their
+bearing error is the same as in the others (0.5 deg against 0.6 deg median), so all 360 are used.
+
+| | Whole frame | Horizon window | Window around the hint |
+|---|---|---|---|
+| Person found, 1 m to 6 m | 252 of 252 | 250 of 252 (both misses at 1 m) | 252 of 252 |
+| Person found, 7 m and 8 m | 68 of 72 | 72 of 72 | 72 of 72 |
+| Boxes in the frame with nobody in it | 0 | 0 | 0 |
+| Bearing error (median), 1 m / 3 m / 8 m | 1.7 / 0.7 / 0.2 deg | 3.6 / 0.8 / 0.3 deg | 1.7 / 0.7 / 0.3 deg |
+
+![Distance read against the true distance for four body heights](figures/fig3_gz_static_range.png)
+
+*Distance read by the layer (window around the hint) against the true distance from the camera, median of 9 frames
+per point. The layer assumes a body height of 1.7 m.*
+
+- **The body-height rule reads by the ratio of the heights.** The 1.69 m person is read within 3 % from 1.5 m to
+  8 m (5 % near at 1 m). The 1.91 m and 1.93 m people are read 11 % to 21 % near (1.7 / 1.92 is 11 % near; the rest
+  is the box, which is taller than the body). Near is the safe side.
+- **The 1.22 m person is read 31 % to 42 % far by body height**: at a true 1.5 m the drone would believe 2.0 m.
+  This was the reason for the feet rule.
+- **The feet rule** (new, `feet_deg` 12): where the box's lower edge is in the picture and below the horizon, the
+  distance is also the camera's height over the ground divided by the tangent of the angle down to the feet. The
+  layer takes it when it reads more than 7 % nearer than the body height does, never when it reads farther. With it
+  the 1.22 m person is read 1 % to 4 % near up to 4 m. From 5 m on the feet are less than 12 deg under the horizon,
+  the rule is off, and the reading is 40 % far again: far from the standoff, and it corrects itself on the way in.
+- The feet rule was the reading in 97 of the 360 frames, body height in 261, box width in 2 (a box cut at the top
+  and the bottom).
+- Pose matters little: the 1.69 m person facing the camera reads 5 % near, in side and back view 1 % far.
+
+### One person
+
+5 Hz / 0.15 s, two flights per scenario. The layer locked in all 57 flights with people (99 of 99 over all batches),
+always on the person of the scenario first. "On the person": the estimate's direction from the drone is within 10 deg of the person's
+(`person_scn.score_identity`), as a share of the ticks after the first lock.
+
+| Scenario | Lock after | On the person | True distance kept (median) | Facing error (median) | Distance read |
+|---|---|---|---|---|---|
+| `stand_in` (1.93 m) | 3.6 s / 4.2 s | 100 % / 100 % | 2.76 m / 2.77 m | 0.1 deg | 22 % near |
+| `stand_f` (1.69 m) | 6.2 s / 5.4 s | 100 % / 100 % | 2.29 m / 2.29 m | 0.3 deg | 10 % near |
+| `stand_short` (1.22 m) | 4.3 s / 2.8 s | 100 % / 100 % | 2.15 m / 2.21 m | 0.1 deg | 12 % near |
+| `stand_out` (1.93 m, 4.5 m) | 7.3 s / 6.3 s | 100 % / 100 % | 3.22 m / 3.15 m | 0.2 deg | 21 % near |
+| `stand_far` (1.93 m, 6.5 m) | 0.5 s / 4.2 s | 100 % / 100 % | 5.04 m / 4.98 m | 0.1 deg / 0.2 deg | 18 % near |
+| `orbit_in` (0.6 m/s) | 1.0 s / 2.0 s | 97 % / 97 % | 2.49 m / 2.44 m | 0.8 deg | 14 % near |
+| `orbit_out` (0.8 m/s) | 1.2 s / 1.0 s | 100 % / 100 % | 3.68 m / 3.92 m | 0.7 deg / 1.3 deg | 17 % near |
+| `walk_by` (1.0 m/s) | 2.6 s / 2.8 s | 85 % / 92 % | 2.70 m / 2.73 m | 3.1 deg / 3.6 deg | 17 % near |
+
+- **Found.** With the person within 55 deg of the nose and 9 m, the detector had a box on them in 13119 of 13252
+  frames at 5 Hz (99.0 %), 3904 of 4005 at 3 Hz and 1076 of 1126 at 2 Hz. The person 6.5 m away was locked through
+  the horizon windows.
+- **Faced.** A standing person is faced within 0.3 deg, a person walking around the drone within 1.3 deg, a person
+  walking past at 1.0 m/s within 3.6 deg (median).
+- **Distance.** The layer holds its own reading at the 2.0 m standoff plus the 0.2 m dead band. The 1.93 m model
+  reads 22 % near (the layer assumes 1.7 m), so the true distance kept is 2.76 m. The 1.69 m model is kept at 2.29 m.
+  Too far, never too near: the safe side.
+- **Outside the net.** A person 4.5 m from the centre is faced from at most 1.56 m out (fence 2.0 m, margin 0.4 m),
+  3.2 m from them. With a person walking around the cage at 4.2 m the drone stays within 1.71 m of the take-off
+  point.
+- **`leave`.** The person walks off at 1.2 m/s. The lock holds until they are 11 m away, then LOST, then SEARCH with
+  legs back to the centre: the same in three flights.
+- **The brain's escapes.** After TRACK starts the brain escaped 36 times in the 60 flights: never with a person
+  standing within 4.5 m or walking around the drone inside the cage, 1 to 5 times per flight in `walk_by`,
+  `orbit_out` and the approach scenarios. An escape lasts 1.6 s (median, the longest 8.5 s), turns the drone away or
+  backs it up, and the layer passes it through; afterwards the layer turns the drone back. In the two `walk_by`
+  flights at 5 Hz, 39 % and 18 % of the ticks off the person fall within 3 s of an escape.
+
+Detector rate, one flight per scenario at 3 Hz and six scenarios at 2 Hz:
+
+| | 5 Hz / 0.15 s | 3 Hz / 0.30 s | 2 Hz / 0.45 s |
+|---|---|---|---|
+| Lock after (median over the flights) | 3.4 s | 4.0 s | 5.5 s |
+| `stand_in`: true distance kept | 2.76 m | 2.77 m | 3.94 m (no advance) |
+| `orbit_in`: on the person / facing error | 97 % / 0.8 deg | 95 % / 1.0 deg | 72 % / 1.3 deg |
+| `walk_by`: on the person / facing error | 85 %, 92 % / 3.1 deg, 3.6 deg | 62 % / 7.0 deg | 44 % / 10.6 deg |
+
+- **2 Hz: the slow-detector rule works as written.** The frame interval is over `slow_s` (0.4 s) all the time: the
+  drone turns to the person and backs off from people, and never flies toward anyone. In `stand_in` it stays where
+  the lock found it, 3.94 m away, facing within 0.5 deg.
+- **3 Hz is the edge.** A two-window step makes one interval 0.67 s, the smoothed interval passes 0.4 s, and the rule
+  holds the drone for about two frames: 9 % to 21 % of the time after the lock in the fifteen 3 Hz flights. The
+  following still works (standing people are kept at the same distance as at 5 Hz), with more lag on a walker.
+
+### People who come close
+
+The person walks at the drone until 0.6 m from its centre, stays 5 s and walks back (the script decides the 0.6 m,
+not the drone). What counts is what the drone commands meanwhile.
+
+| | Flights | Forward command with a person within 1.5 m and 45 deg of the nose | Backing off, per flight | Nearest |
+|---|---|---|---|---|
+| `approach_slow`, `approach_fast`, `approach_short`, 5 Hz | 6 | 0 s | 1.8 s to 9.1 s | 0.60 m |
+| the same, 3 Hz | 3 | 0 s | 2.0 s to 7.5 s | 0.43 m, 0.50 m, 0.60 m |
+| `approach_fast`, 2 Hz | 1 | 0 s | 3.7 s | 0.54 m |
+| `behind` (from behind, not in view), all rates | 4 | 0 s | 0 s | 0.57 m to 0.60 m |
+
+- **No forward command toward a near person in any of the 57 flights, nor in the 42 after them** (Monte Carlo with
+  the stand-in detector: 1 %
+  of the flights at 5 Hz, 6.5 % at 3 Hz).
+- The drone backs off as soon as the person is read inside 1.2 m. It does so at 0.15 m/s; the person arrives at
+  0.5 to 1.0 m/s and gets to 0.6 m every time. As in the Monte Carlo: the drone does not get out of a walker's way.
+- **0.43 m, the one flight of the 102 under the 0.45 m that count as a touch** (3 Hz, `approach_fast`, second
+  approach): an escape of the brain had turned the drone 90 deg away while the person walked up; the camera no longer
+  saw them, and the drone drifted 0.17 m toward them while turning back at full yaw rate. No forward command was
+  involved.
+- **Not seen in these numbers: in 7 of 13 approach flights the drone turned away from the person standing in front
+  of it.** See "A person who walks up to the drone and stops" below.
+- **From behind nothing happens**: the person reaches 0.6 m and stays 6 s there, the drone keeps facing the other
+  person. One forward camera cannot do more; the rear ToF is not in this simulation.
+
+### Two people: the lock went to the person who walked in front
+
+`cross`: the followed person stands 2.8 m from the drone; a second person walks through the line of sight 0.9 m in
+front of them at 1 m/s, eleven times in a flight. First batch (the code as committed):
+
+| `cross`, first batch | Flights | Estimate on the followed person | On the person who crossed |
+|---|---|---|---|
+| 5 Hz, colour | 3 | 26 %, 26 %, 32 % | 72 %, 72 %, 67 % |
+| 5 Hz, gray frames | 1 | 31 % | 64 % |
+| 5 Hz, colour weight in the match doubled | 2 | 26 %, 54 % | 70 %, 44 % |
+| 3 Hz | 1 | 99.6 % | 0.4 % |
+| 2 Hz | 1 | 99.6 % | 0.4 % |
+
+At 5 Hz the lock went over to the crossing person in 6 of 6 flights, within the first five crossings, and stayed.
+The Monte Carlo and the offline tests had not shown this (4 of 49 wrong at the end): their stand-in detector gives
+one box per person.
+
+**Why.** Recorded with every box of every frame (`obs` in the frame log): where the two people overlap in the
+picture the network gives **one box around both**. Its distance is the front person's (the box is as tall as the
+nearer body), its direction is between the two, and its colour is a mix: 0.47 to 0.52 of the followed person's
+signature, where the other person alone has 0.16 and the limit is 0.25. Two such frames in a row at 5 Hz passed the
+distance gate, which opens toward the drone for a box with the right colour, and the estimate moved 0.9 m forward,
+onto the crosser. When the box split, the nearer of the two matched better. At 3 Hz and 2 Hz the crosser is in
+front for one frame or none, and the gate held. Doubling the colour weight did not help: the merged box has enough
+of the colour.
+
+**The rule for a person in front** (`front_s` 1.5 s, `front_deg` 30, `front_gate` 0.12, `front_sim` 0.75): somebody
+else seen within 30 deg of the followed person's direction and clearly nearer than them is "in front" for 1.5 s.
+Meanwhile a box whose distance is closer to that person's last reading than to the followed person's last reading
+is not taken for the followed person, unless its colour is clearly theirs (0.75 or more). The test is between two
+readings. A first form, a one-sided gate against the estimate, let the far readings in and kept the near ones out,
+and the estimate walked away from the person by itself; the offline scene showed that before any flight. The offline
+scene now makes merged boxes (`Scene(merge=...)`), and the case is a check of `person_follow_test.py`.
+
+| `cross`, with the rule | Flights | Estimate on the followed person | On the person who crossed |
+|---|---|---|---|
+| 5 Hz, colour | 6 | 99.4 % to 99.7 % | 0.3 % to 0.6 % |
+| 5 Hz, gray frames | 2 | 99.3 %, 99.6 % | 0.5 %, 0.4 % |
+| 3 Hz | 2 | 99.8 %, 99.8 % | 0.2 %, 0.2 % |
+
+Ten flights, 110 crossings, one lock per flight from start to end. Five of the flights had the rule alone (arms
+`f5`, `fg`, `f3`), five the final code (`k5`, `kg`, `k3`). The followed person was kept at 2.65 m to 2.81 m as in
+`stand_in`; no forward command while the crosser was within 1.5 m.
+
+`pair`: two people stand 1.3 m apart outside the net; the followed one walks around the cage corner and back, and is
+hidden on the way for several seconds.
+
+| `pair` | Flights | Lock kept all the way | Searched, then locked on the followed person again | Searched, then locked on the other person |
+|---|---|---|---|---|
+| First batch (5 Hz, 3 Hz, gray, colour weight doubled) | 6 | 1 | 2 | 3 |
+| With the rule for a person in front alone | 2 | 1 | 1 | 0 |
+| Final code | 2 | 0 | 1 | 1 |
+
+- No flight went over to the other person while following: the 1.3 m between the two is enough for the gates.
+- In 8 of 10 flights the followed person was not matched for more than 5.2 s (`lost_s` + `reacquire_s`), and the
+  layer searched. **A search starts from nothing**: it locks on the first person it confirms, and the other person
+  stood about 3.4 m from the drone the whole time. 4 of the 8 searches ended on them.
+- This is how the layer is written, not a gate that failed, and the fixes of this section do not change it. The
+  colour signature would tell the two apart (0.16 against 0.8 to 1.0 here). A rule such as "for some time after a
+  loss, do not lock on somebody whose colour is clearly another's" is possible; what the drone should do when the
+  followed person has left for good is a decision to take first. Not changed.
+
+### A person who walks up to the drone and stops: the drone turned away
+
+Found while reading the approach flights tick by tick, not by a pass / fail number: in `approach_short` at 5 Hz the
+person stopped 0.6 m in front of the drone, and one second later the drone turned at the full yaw rate until its back
+was to them, lost them, and searched.
+
+| Approach flights | Flights | Nose more than 45 deg off the person while they were within 1 m | of them: the layer itself at full yaw rate | More than one lock in the flight |
+|---|---|---|---|---|
+| Before (first batch, and the two flights with the in-front rule alone) | 13 | 7 flights, 1.2 s to 6.0 s | 5 flights | 10 flights |
+| Final code, 5 Hz | 4 | 0 | 0 | 0 |
+| Final code, 3 Hz | 2 | 1 flight, 5.3 s | 1 flight, 0.45 s | 1 flight |
+
+**Why.** The estimate carries the person's walking speed, 0.8 to 1.0 m/s toward the drone. They stop. At under 1 m
+the distance rules take turns (feet 0.58 m, box width 0.81 m, true 0.67 m), the readings fall outside the gate
+around a prediction that keeps walking, and nothing matches any more. The prediction walks on **through the drone's
+own place** and comes out behind it; the layer turns the drone to face it. The offline scene shows the same once a
+person walks up at 0.8 to 1.2 m/s and stops 0.5 m away: turned away for 13 s to 25 s in 24 of 32 flights.
+
+**The fix**, three parts in `ecps_person.py`:
+
+1. The prediction stops `min_range` (0.4 m) short of the drone on its way (`_coast`).
+2. When it stops there, the estimate is put there and its speed is set to zero (`update`): the lead term and the
+   detector's window no longer run after a person who is not walking.
+3. The distance gate reaches back to the place of the last match (`_match`): a person may have stopped anywhere
+   between there and the prediction.
+
+Offline: 0 s turned away in 32 of 32 flights, and two checks in `person_follow_test.py` (5 Hz and 3 Hz). Gazebo, final
+code: in 5 of 6 approach flights the nose stayed on the person the whole time they were near, with one lock from
+start to end, and the drone backed off for 5.0 s to 9.1 s per flight (before: 1.8 s to 9.1 s).
+
+**What is left** (3 Hz, `approach_fast`, the sixth flight):
+
+- **The brain's escapes turn the drone away from a person standing close.** In this flight two escapes fell on the
+  second approach: 3.55 s of the 8.85 s with the person within 1 m, one of them backward at 0.5 m/s, which took the
+  drone to 2.18 m from the take-off point (geofence 2.0 m, nets at 3.05 m). The person layer passes escapes through
+  unchanged, by design: they are the brain's protection against walls. Whether an escape may turn the camera off a
+  person 0.6 m away is a question for the pilot stack, not for this layer. Seen in 4 of the 19 approach flights.
+- **The lead term at under 1 m.** Between the two escapes the layer turned the wrong way for 0.45 s: the lead term
+  divides a speed estimate by the distance, and at 0.4 m to 0.6 m a small speed error is a large turn rate. A cap on
+  the lead term, or none inside 1 m, is the likely change. Not made: it needs its own flights.
+- **A fast walk-off from very near drops the lock at 3 Hz.** The reading steps from the feet rule (30 % near at under
+  1 m, the box cut at the top) to the body-height rule: 0.49 m in one frame against a gate of 0.43 m. LOST, then
+  SEARCH, and the same person is locked again 5 s later, standing in front of the drone. No safety effect.
+
+
+### The short person and the feet rule
+
+| 1.22 m person, 5 Hz | Feet rule on (`feet_deg` 12) | Body-height rule alone |
+|---|---|---|
+| `stand_short`: true distance kept | 2.15 m / 2.21 m (3 Hz: 2.25 m) | 1.75 m |
+| `stand_short`: distance read (median) | 11 % near | 19 % far |
+| `approach_short`: distance read (median) | 13 % to 15 % near | 27 % far |
+
+- With body height alone the drone settles 0.45 m inside the standoff's dead band: it believes 2.1 m at a true
+  1.75 m. Every reading of a short person is far by the ratio of the heights, and the keep-off distances (1.2 m,
+  1.5 m, 1.8 m) shrink by the same ratio.
+- With the feet rule the short person is kept 2.15 m to 2.25 m away, like a 1.7 m person.
+- In flight the feet rule reads the short person 11 % to 15 % near, more than on the still frames (1 % to 4 %): the
+  box's lower edge is about 2 deg under the feet in the flight frames. Near is the safe side; on the real camera the
+  bias has to be measured (a tape measure and a person at 1.5 m, 2 m and 3 m).
+
+### Nobody there, and boxes on other things
+
+- Three flights of 120 s in worlds without people (the cage world, a world with low boxes, a flat world): **no
+  lock**. The detector gave a box in 7 of 553, 17 of 531 and 0 of 543 frames; none came back at the same place 4
+  times in 2 s, which is what a lock needs. Each flight ended FAILED after the search time, hovering.
+- `stand_far`: a tree of the world's backdrop, 31 deg to the right of the person, got a box in 140 of 163 whole
+  frames (score 0.36 to 0.53, read 7.9 m by its width). It never took the lock: the lock goes to the nearest
+  candidate, and the person was nearer. With nobody else in view such a steady box would be locked on and faced
+  from inside the fence (see "A steady false box" above).
 
 ## The companion and the console
 
@@ -162,8 +517,12 @@ percentages are a floor, not a forecast.
 ## Not done
 
 - Pi timing, and with it the choice between 320 and 416 and whether following is allowed at all (3 Hz).
-- Gazebo closed loop (the simulation PC was unreachable on 12-06; it also needs a human model).
-- Camera pitch, and a check of the distance against a tape measure.
+- The real camera: the Gazebo flights have the simulated lens, rendered people who slide without moving their
+  limbs, no motion blur and no real light. They test the layer's logic with the real network in the loop, not the
+  detection rate in the cage.
+- The open items of the Gazebo section: the brain's escapes with a person close, the lead term inside 1 m, the lock
+  after a search (no memory of who was followed).
+- Camera pitch, and a check of the distance against a tape measure (the feet rule's bias with it).
 - Flight frames in colour at full resolution: detection and false-alarm rates.
 - Merge with `feat/net-detect`: `ecps_companion.py` and `companion.yaml` conflict (adjacent sections), the rest
   merges cleanly. CPU share of the net detector, the person detector and the marker thread on the A55 cores.
@@ -176,4 +535,13 @@ python3 ecps295/scripts/person_detect_test.py                      # needs ~/mod
 python3 ecps295/experiments/person_follow_20261206/sim/logic_mc.py # 3000 flights, about 2 min on 8 cores
 python3 ecps295/experiments/person_follow_20261206/lens_from_turns.py
 python3 ecps295/experiments/person_follow_20261206/make_figures.py
+
+# Gazebo, on the simulation PC (conda env flydrones; the three Fuel models in ~/sim/person/models, not in the repository)
+python3 ecps295/gazebo/gen_person_world.py <worlds dir> <models dir> <out dir> cage20 --still   # cage world with four people, and the still-frame world
+bash ecps295/scripts/person/still.sh ecps295_cage20_pp_still c20b "-25,0,25"     # 360 still frames and their table (paths of the simulation PC inside)
+source ecps295/experiments/person_follow_20261206/gazebo/env.sh                  # the flight configuration of every batch (gazebo/run.sh wraps the next line)
+bash ecps295/scripts/person/run_matrix_par_person.sh <list> <log> 2              # one flight per line of gazebo/lists/*.txt, two at a time
+python3 ecps295/experiments/person_follow_20261206/gazebo/collect.py <runs dir> flights.csv gazebo/lists/*.txt
+python3 ecps295/experiments/person_follow_20261206/gazebo/tables.py              # tables per arm
+python3 ecps295/experiments/person_follow_20261206/gazebo/make_figures.py        # fig3, fig4
 ```

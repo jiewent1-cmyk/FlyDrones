@@ -226,7 +226,7 @@ if ps_cfg.get("enabled") and cam is not None and hasattr(pilot, "target"):
         print(f"ecps_companion: person.enabled but the detector did not start ({type(e).__name__}: {e})", flush=True)
     else:
         person = PersonThread(lambda: (cam.last_bgr, cam.stamp), ps_det, Lens(**(ps_cfg.get("lens") or {})),
-                              **{k: ps_cfg[k] for k in ("hz", "cpus", "band", "zoom", "min_side", "wide_every", "height_m", "shoulder_m") if k in ps_cfg}).start()
+                              **{k: ps_cfg[k] for k in ("hz", "cpus", "band", "zoom", "min_side", "wide_every", "height_m", "shoulder_m", "feet_deg") if k in ps_cfg}).start()
         pilot.person_src = person  # the console shows who the camera sees, followed or not
         ps_follow = bool(ps_cfg.get("follow", True))
         if ps_follow:  # the console's TRACK follows a person; the ArUco layer is replaced (landmarks keep their detector)

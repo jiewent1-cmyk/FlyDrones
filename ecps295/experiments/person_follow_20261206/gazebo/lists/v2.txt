@@ -1,0 +1,16 @@
+pp_f5_cross_s1 cage20_pp s7_w2map 1 cross --mode patrol --cruise 0.5 --max-forward 0.5 --fence-turn --ext-height --track-at 6 --seconds 110 --person-hz 5 --person-delay 0.15
+pp_f5_cross_s2 cage20_pp s7_w2map 2 cross --mode patrol --cruise 0.5 --max-forward 0.5 --fence-turn --ext-height --track-at 6 --seconds 110 --person-hz 5 --person-delay 0.15
+pp_f5_cross_s3 cage20_pp s7_w2map 3 cross --mode patrol --cruise 0.5 --max-forward 0.5 --fence-turn --ext-height --track-at 6 --seconds 110 --person-hz 5 --person-delay 0.15
+pp_fg_cross_s1 cage20_pp s7_w2map 1 cross --mode patrol --cruise 0.5 --max-forward 0.5 --fence-turn --ext-height --track-at 6 --seconds 110 --person-hz 5 --person-delay 0.15 --person-gray
+pp_f3_cross_s1 cage20_pp s7_w2map 1 cross --mode patrol --cruise 0.5 --max-forward 0.5 --fence-turn --ext-height --track-at 6 --seconds 110 --person-hz 3 --person-delay 0.30
+pp_f5_pair_s1 cage20_pp s7_w2map 1 pair --mode patrol --cruise 0.5 --max-forward 0.5 --fence-turn --ext-height --track-at 6 --seconds 100 --person-hz 5 --person-delay 0.15
+pp_f5_pair_s2 cage20_pp s7_w2map 2 pair --mode patrol --cruise 0.5 --max-forward 0.5 --fence-turn --ext-height --track-at 6 --seconds 100 --person-hz 5 --person-delay 0.15
+pp_f5_behind_s1 cage20_pp s7_w2map 1 behind --mode patrol --cruise 0.5 --max-forward 0.5 --fence-turn --ext-height --track-at 6 --seconds 90 --person-hz 5 --person-delay 0.15
+pp_f5_stand_in_s1 cage20_pp s7_w2map 1 stand_in --mode patrol --cruise 0.5 --max-forward 0.5 --fence-turn --ext-height --track-at 6 --seconds 100 --person-hz 5 --person-delay 0.15
+pp_f5_stand_f_s1 cage20_pp s7_w2map 1 stand_f --mode patrol --cruise 0.5 --max-forward 0.5 --fence-turn --ext-height --track-at 6 --seconds 100 --person-hz 5 --person-delay 0.15
+pp_f5_stand_short_s1 cage20_pp s7_w2map 1 stand_short --mode patrol --cruise 0.5 --max-forward 0.5 --fence-turn --ext-height --track-at 6 --seconds 100 --person-hz 5 --person-delay 0.15
+pp_f5_walk_by_s1 cage20_pp s7_w2map 1 walk_by --mode patrol --cruise 0.5 --max-forward 0.5 --fence-turn --ext-height --track-at 6 --seconds 100 --person-hz 5 --person-delay 0.15
+pp_f5_orbit_in_s1 cage20_pp s7_w2map 1 orbit_in --mode patrol --cruise 0.5 --max-forward 0.5 --fence-turn --ext-height --track-at 6 --seconds 100 --person-hz 5 --person-delay 0.15
+pp_f5_approach_fast_s1 cage20_pp s7_w2map 1 approach_fast --mode patrol --cruise 0.5 --max-forward 0.5 --fence-turn --ext-height --track-at 6 --seconds 100 --person-hz 5 --person-delay 0.15
+pp_f5_approach_short_s1 cage20_pp s7_w2map 1 approach_short --mode patrol --cruise 0.5 --max-forward 0.5 --fence-turn --ext-height --track-at 6 --seconds 100 --person-hz 5 --person-delay 0.15
+pp_f5_leave_s1 cage20_pp s7_w2map 1 leave --mode patrol --cruise 0.5 --max-forward 0.5 --fence-turn --ext-height --track-at 6 --seconds 110 --person-hz 5 --person-delay 0.15

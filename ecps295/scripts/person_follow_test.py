@@ -62,8 +62,15 @@ check("range: a box cut by the window is not taken for the whole body", how != "
 r, how, g = P.person_range(obs_of(3.0, cut="lr"), 1.0)
 check("range: side cut -> no width rule, height still used", how == "height" and abs(r - 3.0) < 1e-6 and abs(g - 3.0) < 1e-6)
 tall = P.person_range(obs_of(3.0, height=1.9), 1.0)[0]
-short = P.person_range(obs_of(3.0, height=1.5), 1.0)[0]
-check("range: 1.9 m / 1.5 m people read 11 % near / 13 % far", 2.6 < tall < 2.75 and 3.3 < short < 3.45, f"{tall:.2f} m, {short:.2f} m for 3.00 m")
+check("range: a 1.9 m person reads 11 % near", 2.6 < tall < 2.75, f"{tall:.2f} m for 3.00 m")
+r, how, _ = P.person_range(obs_of(3.0, height=1.5), 1.0)
+check("range: a 1.5 m person near by reads right, through the feet", abs(r - 3.0) < 1e-6 and how == "feet", f"{r:.2f} m by {how}")
+r, how, _ = P.person_range(obs_of(1.5, height=1.2), 1.0)
+check("range: a child 1.5 m away is not read 42 % far", abs(r - 1.5) < 1e-6 and how == "feet", f"{r:.2f} m by {how}")
+r, how, _ = P.person_range(obs_of(6.0, height=1.5), 1.0)
+check("range: far away the feet are too flat to trust: a 1.5 m person reads 13 % far", 6.7 < r < 6.9 and how == "height", f"{r:.2f} m by {how}")
+r, how, _ = P.person_range(obs_of(3.0, height=1.5), None)
+check("range: no altitude -> the height rule alone", how == "height" and 3.3 < r < 3.45, f"{r:.2f} m by {how}")
 
 # ------------------------------------------------------------------------------------------------- decoders
 out = np.zeros((2125, 112), np.float32)
@@ -143,6 +150,62 @@ check("D approached: backs away to the standoff", min(a.cmd.forward for a in aft
 check("D never flies toward a person inside the standoff", not adv, f"{len(adv)} ticks")
 check("D reports the person close, once", sum("person close" in e for e in events(p)) == 1, str([e for e in events(p) if "close" in e]))
 
+# D2 (Gazebo, 12-06): the person walks right up to the drone at 1.2 m/s and stops 0.6 m from it; the fence keeps the drone
+# from backing far. The prediction ran on with their walking speed through the drone's own place, no box matched it
+# any more, and the drone turned its back on the person standing in front of it (4 of 11 approach flights)
+upto = lambda t: (4.0, 0.3) if t <= 15 else (4.0 - min(1.2 * (t - 15), 3.4), 0.3 * (1 - min(1.2 * (t - 15), 3.4) / 3.4))  # noqa: E731
+for hz, lat in ((5.0, 0.15), (3.0, 0.3)):
+    p, tr, th = fly([Person(upto)], 45, fence=0.5, det_hz=hz, latency=lat)
+    near = [a for a in after(tr, 15) if a.d[0] < 1.2]
+    away = [a for a in near if a.face[0] > 45]
+    check(f"D2 walks right up to the drone and stops, {hz:.0f} Hz: it keeps facing them and backing off",
+          len(away) * 0.05 < 1.0 and tr[-1].st in ("FOLLOW", "LOST") and tr[-1].lock == 1 and not any(a.cmd.forward > 0 for a in near),
+          f"turned away for {len(away) * 0.05:.1f} s of {len(near) * 0.05:.1f} s near, nearest {min(a.d[0] for a in tr):.2f} m, "
+          f"FOLLOW {100 * sum(a.st == 'FOLLOW' for a in near) / max(1, len(near)):.0f} % of that time, locks {tr[-1].lock}")
+
+# D3 (Gazebo, 12-06, 3 Hz): while a person walks up, an escape of the brain turns the drone at the full yaw rate. The
+# person is then near and at the frame's edge: the box shows part of them and its centre reads toward the middle of the
+# frame. Read as their place, it made the estimate jump the way the camera turned, the jump was taken for a walk across,
+# and the lead term and the coasted prediction went on turning the drone that way, off the person
+AS_BEFORE = dict(side_cut_m=0.0, lead_min_m=0.0, lead_full_m=0.0, lead_max=9.0)
+
+
+def kicked(cfg, speed, hz, lat, esc_s, side, seed):
+    t0 = 15.0 + 1.5 / speed  # the escape starts with the person 2 m away
+    walk = lambda t: (3.5 - min(max(0.0, speed * (t - 15.0)), 2.9), 0.0)  # noqa: E731  stops 0.6 m from the take-off point
+    brain = lambda t, x, y, yaw: FlightCommand(yaw=side, escape=True, note="saccade") if t0 <= t < t0 + esc_s else FlightCommand(forward=0.5)  # noqa: E731
+    p, tr, th = fly([Person(walk)], 40, tcfg=cfg, fence=0.5, det_hz=hz, latency=lat, brain=brain, seed=seed)
+    aft = after(tr, t0 + esc_s)
+    brg = lambda a: math.degrees(P._wrap(math.atan2(a.people[0][1] - a.y, a.people[0][0] - a.x) - math.radians(a.yaw)))  # noqa: E731
+    back = next((a.t - t0 - esc_s for a in aft if abs(brg(a)) < 20), 99.0)  # s until the nose is within 20 deg of them again
+    wrong = 0.05 * sum(1 for a in aft if abs(brg(a)) > 20 and abs(a.cmd.yaw) > 0.05 and a.cmd.yaw * brg(a) < 0)  # s turning away
+    return back, wrong, tr[-1].lock, abs(brg(aft[0]))
+
+
+for speed, hz, lat, esc_s, side, seed, limit in ((1.2, 5.0, 0.15, 1.9, 1.0, 2, 2.2), (0.8, 3.0, 0.3, 1.6, 1.0, 5, 2.0), (0.8, 3.0, 0.3, 1.3, -1.0, 2, 1.6)):
+    back, wrong, locks, off = kicked(None, speed, hz, lat, esc_s, side, seed)
+    b0, w0, _, _ = kicked(AS_BEFORE, speed, hz, lat, esc_s, side, seed)
+    check(f"D3 an escape turns the drone {off:.0f} deg off a person walking up, {hz:.0f} Hz: the layer turns straight back to them",
+          back < limit and wrong == 0.0 and locks == 1,
+          f"facing them again after {back:.1f} s, turning the wrong way for {wrong:.2f} s, locks {locks} (as it was: after {b0:.1f} s, wrong way {w0:.2f} s)")
+
+# the lead term: none for a person nearer than 1 m, never more than 0.7 of the yaw command, unchanged at 2.5 m
+p = make_pilot()
+tg = p.target
+tel0 = types.SimpleNamespace(t=10.0, x_m=0.0, y_m=0.0, yaw_deg=0.0, alt_m=1.0)
+
+
+def yaw_for(dist, bearing_deg, v_east):
+    tg.state, tg._est_t, tg._xy, tg.vel = "FOLLOW", 10.0, (0.0, 0.0), (0.0, v_east)
+    tg.est = (dist * math.cos(math.radians(bearing_deg)), dist * math.sin(math.radians(bearing_deg)))
+    return tg._servo(p, FlightCommand(), tel0, 10.0).yaw
+
+
+y_near, y_far, y_cap = yaw_for(0.6, -40.0, 1.0), yaw_for(2.5, 0.0, 1.0), yaw_for(1.6, 0.0, 2.0)
+check("D3 the lead term: none inside 1 m (the estimate 40 deg to the left is faced, whatever its speed), capped at 0.7, as before at 2.5 m",
+      y_near < -0.9 and abs(y_cap - 0.7) < 1e-6 and abs(y_far - math.degrees(1.0 / 2.5) / 60.0) < 1e-6,
+      f"yaw command {y_near:+.2f} at 0.6 m (as it was: +0.22, away from the person), {y_cap:+.2f} at 1.6 m and 2 m/s, {y_far:+.2f} at 2.5 m and 1 m/s")
+
 # E: a person outside the fence (the pilot beyond the net): faced from inside the fence margin
 p, tr, th = fly([Person((4.5, 1.0))], 50, fence=2.0)
 rmax = max(math.hypot(a.x, a.y) for a in tr)
@@ -173,6 +236,40 @@ e2 = math.hypot(tr[-1].est[0] - 3.6, tr[-1].est[1])
 p3, tr3, _ = fly([Person((3.6, 0.0)), Person(same)], 45, fence=3.0, gray=True)
 e3 = math.hypot(tr3[-1].est[0] - 3.6, tr3[-1].est[1]) if tr3[-1].est else float("nan")
 check("F passing right in front of the followed person: colour keeps the lock", tr[-1].lock == 1 and e2 < 0.5, f"estimate off by {e2:.2f} m in colour; on gray frames {e3:.2f} m (information: no colour to tell them apart)")
+
+# F2 (Gazebo, 12-06): the followed person stands 2.8 m away; another walks to and fro through the line of sight 0.9 m in
+# front of them at 1 m/s, five times. Where the two overlap the network gives ONE box around both, at the front person's
+# distance (merge): it took the lock in every Gazebo flight at 5 Hz, in colour and on gray frames
+def to_and_fro(t):
+    ph = max(0.0, t - 10.0) % 14.0
+    return (1.9, -12.0) if t <= 10 else (1.9, -2.4 + min(ph, 3.3) if ph < 7.0 else 0.9 - min(ph - 7.0, 3.3))
+
+
+def on_whom(tr, t0=12.0):  # share of the ticks with the estimate within 10 deg of each person's direction, seen from the drone
+    n, on = 0, [0, 0]
+    for a in tr:
+        if a.t < t0 or a.est is None:
+            continue
+        n += 1
+        b = math.atan2(a.est[1] - a.y, a.est[0] - a.x)
+        off = [abs(math.degrees(math.atan2(math.sin(math.atan2(q[1] - a.y, q[0] - a.x) - b), math.cos(math.atan2(q[1] - a.y, q[0] - a.x) - b)))) for q in a.people]
+        k = 0 if off[0] <= off[1] else 1
+        on[k] += off[k] < 10.0
+    return on[0] / max(1, n), on[1] / max(1, n)
+
+
+two = lambda: [Person((2.8, 0.0), colour=(200, 200, 200)), Person(to_and_fro, colour=(200, 60, 40))]  # noqa: E731
+p, tr, th = fly(two(), 70, fence=0.5, merge=0.3)
+c0, c1 = on_whom(tr)
+check("F2 somebody walks to and fro 0.9 m in front of the followed person, one box around both where they overlap: the lock stays",
+      tr[-1].lock == 1 and c0 > 0.95 and tr[-1].st == "FOLLOW", f"estimate on the followed person {100 * c0:.0f} % of the time, on the other {100 * c1:.0f} %, locks {tr[-1].lock}")
+p, tr, th = fly(two(), 70, fence=0.5, merge=0.3, gray=True)
+g0, g1 = on_whom(tr)
+_, tr0, _ = fly(two(), 70, fence=0.5, merge=0.3, gray=True, tcfg={"front_s": 0.0})
+o0, o1 = on_whom(tr0)
+check("F2 the same on gray frames (the in-front rule: a box at the front person's distance is not the followed person)",
+      tr[-1].lock == 1 and g0 > 0.95 and tr[-1].st == "FOLLOW",
+      f"on the followed person {100 * g0:.0f} %, on the other {100 * g1:.0f} %; without the rule (front_s 0): {100 * o0:.0f} % and {100 * o1:.0f} %")
 
 # G: hidden for 2.5 s (behind a post), then back -> LOST, then FOLLOW again with the same lock
 p, tr, th = fly([Person((3.0, 0.5), hidden=lambda t: 20 < t < 22.5)], 35, fence=3.0)

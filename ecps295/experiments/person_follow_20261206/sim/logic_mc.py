@@ -485,6 +485,7 @@ if __name__ == "__main__":
         cpu[r["arm"]] += r["secs"]
     text = report(res, n_ep, wall, {k: cpu[k] for k in ARMS})
     print(text)
-    with open(os.path.join(HERE, "logic_mc.md"), "w") as fh:
+    out = os.environ.get("LOGIC_MC_OUT", HERE)  # another folder: a run that is compared with the stored one first
+    with open(os.path.join(out, "logic_mc.md"), "w") as fh:
         fh.write(text + "\n")
-    write_csv(os.path.join(HERE, "logic_mc.csv"), res)
+    write_csv(os.path.join(out, "logic_mc.csv"), res)

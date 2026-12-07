@@ -119,11 +119,18 @@ person:                       # person detection and following (ecps295/ecps_per
   threads: 4
   hz: 5                       # frames per second asked for; slower if a frame takes longer
   lens: {f_frac: 0.32, k: 0.8, pitch_deg: 12.0}   # measured 12-06 on the 12-03 flights: 129 deg across. pitch: BENCH
+  feet_deg: 12                # feet seen this far below the horizon or more (within 4.7 m from 1 m up): the nearer of the
+                              # body-height distance and the ground distance under the feet counts, so a child or a
+                              # sitting person does not read far. 90 = body-height rule alone
   layer:
     standoff_m: 2.0           # distance kept to the followed person; never under 1.5 m (ecps_person.MIN_STANDOFF_M)
     near_m: 1.2               # anyone ahead and nearer: back off (0.15 m/s) and report
     search_s: 40
-    height_m: 1.7             # assumed body height: a 1.5 m person reads 13 % far, a 1.9 m person 11 % near
+    height_m: 1.7             # assumed body height: a 1.9 m person reads 11 % near; a 1.5 m person 13 % far where
+                              # the feet rule does not reach (feet_deg above)
+    front_s: 1.5              # somebody else was seen in front of the followed person within this time: a box at
+                              # their distance is not taken for the followed person (one box around both where they
+                              # overlap). 0 = off
 
 frame_log:                    # full-resolution frames of a run for offline detector work (companion/frame_log.py, 2026-12-06)
   enabled: false              # <run dir>/frames/*.jpg + frames.csv; the frames show people: keep them out of the repository
