@@ -503,6 +503,9 @@ dead = False
 try:
     child.p.kill()
     child.p.wait(timeout=2)
+    # restart_s counts from the child's start; on the Orange Pi a child takes longer than 0.2 s to start (python from
+    # the SD card), so pretend it started just now: within restart_s the dead child is reported, not restarted
+    child._last_start = time.monotonic()
     th.step(f0, 2.0)  # the dead child is not used
 except ConnectionError:
     dead = True

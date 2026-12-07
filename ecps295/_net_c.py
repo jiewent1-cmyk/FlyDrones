@@ -6,7 +6,7 @@ Why     The two hot stages of the detector (the line integration and the cell se
         (ecps295/_net_kernel.c) and give the same numbers, bit for bit: the same order of operations, float32
         arithmetic, no fused multiply-add.
 
-How     The library is built on demand (gcc -O2 -shared -fPIC -ffp-contract=off -fno-fast-math) next to this file
+How     The library is built on demand (gcc -O3 -funroll-loops -shared -fPIC -ffp-contract=off -fno-fast-math) next to this file
         and loaded with ctypes. If the build or the load fails the numpy code is used instead and one line is printed
         on stderr. ECPS_NET_C=0 turns the C kernels off (for the tests that compare the two).
 """
@@ -24,7 +24,7 @@ import numpy as np
 
 HERE = Path(__file__).resolve().parent
 SRC = HERE / "_net_kernel.c"
-CFLAGS = ["-O2", "-shared", "-fPIC", "-ffp-contract=off", "-fno-fast-math"]
+CFLAGS = ["-O3", "-funroll-loops", "-shared", "-fPIC", "-ffp-contract=off", "-fno-fast-math"]
 
 
 def _tag() -> str:

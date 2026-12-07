@@ -5,7 +5,7 @@
  * all of it numpy's per-call overhead. The C versions below compute the same numbers, bit for bit: the same order of
  * operations, float32 arithmetic, no fused multiply-add (the build uses -ffp-contract=off).
  *
- * Built by ecps295/_net_c.py (gcc -O2 -shared -fPIC -ffp-contract=off -fno-fast-math). The python code never calls
+ * Built by ecps295/_net_c.py (gcc -O3 -funroll-loops -shared -fPIC -ffp-contract=off -fno-fast-math). The python code never calls
  * this file directly.
  */
 
@@ -27,50 +27,66 @@
  * accumulator is a float32, the rows are added in the same order, the maximum is taken over the slopes and the sum
  * is divided by (2*half+1) in float32.
  */
-void net_along_line(const float *r, int32_t H, int32_t W, int32_t half, const int32_t *dx, int32_t n_slopes,
-                    float *out)
+void net_along_line(const float *restrict r, int32_t H, int32_t W, int32_t half, const int32_t *restrict dx,
+                    int32_t n_slopes, float *restrict out)
 {
+    /* Row by row (2026-12-07): one output row is finished for all slopes while its row buffers stay in L1. Per pixel
+     * the order of the float32 operations is the numpy one: per slope the rows k = -half .. half are added in turn to
+     * a zeroed accumulator, the slopes are folded with numpy's maximum, then the division. Rows and columns outside
+     * the frame are zeros in numpy: adding +0.0 to an accumulator that started at +0.0 changes nothing, so they are
+     * skipped. The whole-frame version of the first C port ran 91 passes over the frame and was slower than numpy
+     * on the A55. */
     const int32_t nk = 2 * half + 1;
-    const int32_t n = H * W;
-    float *acc = (float *)malloc((size_t)n * sizeof(float));
+    const float div = (float)nk;
+    float *restrict acc = (float *)malloc((size_t)2 * W * sizeof(float));
     if (!acc) {
-        for (int32_t i = 0; i < n; i++)
+        for (int64_t i = 0; i < (int64_t)H * W; i++)
             out[i] = 0.0f;
         return;
     }
-    for (int32_t i = 0; i < n; i++)
-        out[i] = 0.0f;
-    for (int32_t s = 0; s < n_slopes; s++) {
-        const int32_t *d = dx + (size_t)s * nk;
-        for (int32_t i = 0; i < n; i++)
-            acc[i] = 0.0f;
-        for (int32_t k = -half; k <= half; k++) {
-            /* the rows and columns outside the frame are zeros in the numpy version: they add nothing */
-            const int32_t dxs = d[k + half];
-            const int32_t y0 = k < 0 ? -k : 0;
-            const int32_t y1 = (H - k) < H ? (H - k) : H;
-            const int32_t x0 = dxs < 0 ? -dxs : 0;
-            const int32_t x1 = (W - dxs) < W ? (W - dxs) : W;
-            for (int32_t y = y0; y < y1; y++) {
-                const float *src = r + (size_t)(y + k) * W;
-                float *dst = acc + (size_t)y * W;
+    float *restrict best = acc + W;
+    /* a finite input gives finite sums: the slope maximum then needs no NaN test and vectorizes (ties keep the
+     * earlier value, as numpy's maximum does) */
+    int finite = 1;
+    for (int64_t i = 0; i < (int64_t)H * W; i++)
+        finite &= isfinite(r[i]) ? 1 : 0;
+    for (int32_t y = 0; y < H; y++) {
+        for (int32_t x = 0; x < W; x++)
+            best[x] = 0.0f;
+        for (int32_t s = 0; s < n_slopes; s++) {
+            const int32_t *d = dx + (size_t)s * nk;
+            for (int32_t x = 0; x < W; x++)
+                acc[x] = 0.0f;
+            for (int32_t k = -half; k <= half; k++) {
+                const int32_t yy = y + k;
+                if (yy < 0 || yy >= H)
+                    continue;
+                const int32_t dxs = d[k + half];
+                const int32_t x0 = dxs < 0 ? -dxs : 0;
+                const int32_t x1 = (W - dxs) < W ? (W - dxs) : W;
+                const float *restrict src = r + (size_t)yy * W + dxs;
                 for (int32_t x = x0; x < x1; x++)
-                    dst[x] += src[x + dxs];
+                    acc[x] += src[x];
+            }
+            if (finite) {
+                for (int32_t x = 0; x < W; x++)
+                    best[x] = acc[x] > best[x] ? acc[x] : best[x];
+                continue;
+            }
+            for (int32_t x = 0; x < W; x++) {  /* numpy maximum: NaN propagates */
+                const float ac = acc[x];
+                float mx = best[x];
+                if (ac > mx)
+                    mx = ac;
+                if (isnan(ac) || isnan(mx))
+                    mx = ac + mx;
+                best[x] = mx;
             }
         }
-        for (int32_t i = 0; i < n; i++) {  /* the best slope wins (as numpy's maximum) */
-            const float ac = acc[i];
-            float mx = out[i];
-            if (ac > mx)
-                mx = ac;
-            if (isnan(ac) || isnan(mx))
-                mx = ac + mx;
-            out[i] = mx;
-        }
+        float *restrict o = out + (size_t)y * W;
+        for (int32_t x = 0; x < W; x++)
+            o[x] = best[x] / div;
     }
-    const float div = (float)nk;
-    for (int32_t i = 0; i < n; i++)
-        out[i] = out[i] / div;
     free(acc);
 }
 
