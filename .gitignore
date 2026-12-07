@@ -28,3 +28,7 @@ ecps295/gazebo/worlds/ecps295_net_*
 # real-drone test data is part of the reports (upstream ignored every data/ folder)
 !ecps295/flight_tests/**/data/
 !ecps295/flight_tests/**/data/*.csv
+
+# LIF C kernel, built on first use by src/flydrones/brain/_lif_c.py
+src/flydrones/brain/_lif_kernel.*.so
+src/flydrones/brain/.lif_kernel_*
