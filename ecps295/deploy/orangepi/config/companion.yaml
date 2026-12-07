@@ -107,7 +107,7 @@ marker:                       # ArUco target tracking (ecps295/ecps_target.py, 2
   cpus: "0-5"                 # A55; the brain keeps the A76 cores
 
 person:                       # person detection and following (ecps295/ecps_person.py, 2026-12-06)
-  enabled: false              # NOT FLOWN YET, and the Pi's time per frame is not measured. Needs the model file
+  enabled: false              # NOT FLOWN YET. Pi 12-07: 320 at 4 threads 110 ms per frame (5 Hz fits). Needs the model file
   follow: true                # true: the console's TRACK follows a person in place of the ArUco marker
                               # false: detect and show people on the console only (TRACK stays on the marker)
   model: /opt/ecps295/models/nanodet-plus-m_320.onnx   # not in the repository: see deploy/orangepi/README.md

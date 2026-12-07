@@ -4,8 +4,9 @@ Status: written, tested offline (closed loop with a stand-in detector, Monte Car
 on the 12-03 recordings, the companion on the Mac with replayed frames) and in Gazebo with the real network in the
 loop (130 flights and 360 still frames with rendered people, 12-06 and 12-07). The Gazebo flights found three
 defects of the follow layer, all fixed and flown again there; what is open is under "What is left". The layer is
-meant for one person in the camera's view (decision of 12-07). **Not flown, not on the Pi, and the Pi's time per
-frame is not measured.** Branch `feat/person-follow`.
+meant for one person in the camera's view (decision of 12-07). The Pi's time per frame was measured on 12-07
+beside the running companion: 110 ms at 320 (see "On the Pi"). **Not flown, and switched off on the Pi.** Branch
+`feat/person-follow`.
 
 ## What it does
 
@@ -634,6 +635,35 @@ from-behind scenarios: as before.
   candidate, and the person was nearer. With nobody else in view such a steady box would be locked on and faced
   from inside the fence (see "A steady false box" above).
 
+## On the Pi: time per frame (12-07)
+
+Measured on the drone's Orange Pi Zero 3W (A733: 2 x A76 for the companion's main loop, 6 x A55) beside the
+companion as deployed (FC disarmed, not in control, brain ticking at 20 Hz; net detector off). The companion was not
+changed or restarted: a separate process ran the detector as the companion would (`DetectorChild`, cpus 0-5, the
+deployed `ecps_person.py`), one window per step as `PersonThread` does, on 640x480 frames. The companion's own tick
+times for the same minutes come from its `ticks.csv` (same monotonic clock). Scripts: `pi/bench.py`,
+`pi/ticks_by_phase.py`.
+
+| Model, OpenCV threads, rate | Network per frame: median, 95th pct | Most frames per second | Companion compute per tick: median, 99th pct, max | Ticks over 50 ms |
+|---|---|---|---|---|
+| none (before) | - | - | 23.1 ms, 28.5 ms, 34.1 ms | 0 of 1200 |
+| 320, 4 threads, as fast as it goes | 109 ms, 117 ms | 8.8 | 26.9 ms, 32.7 ms, 35.9 ms | 0 |
+| 320, 4 threads, 5 Hz (the config) | 110 ms, 120 ms | 4.9 asked 5 | 24.8 ms, 31.7 ms, 34.4 ms | 0 |
+| 320, 6 threads, as fast as it goes | 87 ms, 94 ms | 11.0 | 29.3 ms, 36.3 ms, 41.6 ms | 0 |
+| 320, 2 threads, as fast as it goes | 193 ms, 202 ms | 5.2 | 25.0 ms, 29.0 ms, 33.5 ms | 0 |
+| 416, 4 threads, as fast as it goes | 187 ms, 200 ms | 5.1 | 28.0 ms, 35.5 ms, 37.4 ms | 0 |
+| 416, 4 threads, 3 Hz | 184 ms, 199 ms | 3.0 | 24.8 ms, 34.0 ms, 37.9 ms | 0 |
+
+- **320 at 5 Hz fits**, with 0.09 s to spare in each 0.2 s; the frame is about 0.11 s old when the layer gets it
+  (the Gazebo arms assumed 0.15 s). 416 reaches 5 Hz only with no time to spare; at 3 Hz it fits.
+- The companion's main loop slows by 1.7 ms at the median and 3 ms at the 99th percentile at 5 Hz; no tick came
+  near the 50 ms period. The slowest frame of each phase took 0.9 s to 1.4 s (not traced; the 95th percentile stays
+  at 0.12 s for 320).
+- Not measured: the GIL share of `PersonThread` inside the companion (crop and pipe I/O release the lock; the box
+  decoding and the layer do not), and the person and the net detector together
+  (the net detector runs on the same A55 cores; it was off).
+- Settings kept: 320, 4 threads, 5 Hz.
+
 ## The companion and the console
 
 - `person:` in `companion.yaml`, off by default. `follow: true` puts the layer in the TRACK slot; `follow: false`
@@ -647,7 +677,7 @@ from-behind scenarios: as before.
 
 ## Not done
 
-- Pi timing, and with it the choice between 320 and 416 and whether following is allowed at all (3 Hz).
+- On the Pi: the person detector inside the companion (GIL share) and together with the net detector.
 - The real camera: the Gazebo flights have the simulated lens, rendered people who slide without moving their
   limbs, no motion blur and no real light. They test the layer's logic with the real network in the loop, not the
   detection rate in the cage.
