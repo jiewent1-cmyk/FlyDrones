@@ -102,6 +102,20 @@ class Drone:
     def armed(self) -> bool:
         return False
 
+    def fc_hb_age_s(self) -> float:
+        return 0.0
+
+
+def signed(k, dgram: bytes, _seq=[0]) -> bytes:
+    """One datagram as an authenticated console sends it (ECL1 HMAC, since the 10-22 security fix)."""
+    import hashlib
+    import hmac
+    _seq[0] += 1
+    head = bytearray(dgram)
+    head[5] |= console_link.F_AUTH
+    body = bytes(head) + console_link.AUTH_FIELDS.pack(_seq[0], int(time.time() * 1000))
+    return body + hmac.new(k.auth_key, body, hashlib.sha256).digest()
+
 
 def make(pilot):
     link = console_link.ConsoleLink(0, pilot=pilot, drone=Drone(), cam=None, tofs={}, cfg={"safety": {"geofence_radius_m": 2.0}},
@@ -224,7 +238,7 @@ rx(k, "track")
 tick(k)
 n0 = len(p.calls)
 dg = k.pk.json(console_link.T_ESTOP, {"id": 1, "level": 1, "trig": 1})
-on("rx", k._handle, dg[0], CLIENT.addr)
+on("rx", k._handle, signed(k, dg[0]), CLIENT.addr)
 tick(k, False)  # the latch releases control
 refused = rx(k, "track")
 check("emergency stop in TRACK: LAND, the tracker stops, TRACK refused while latched",
@@ -246,6 +260,23 @@ on("control", k.on_tick, None, row, True, now + 0.05)
 check("console link lost in TRACK: HOLD, the tracker stops", k.ops.mode == "HOLD" and names(p, n0) == ["track_stop"],
       f"mode {k.ops.mode}, {names(p, n0)}")
 k.had_console, k.lost_since = False, None
+
+# ---------------------------------------------------------------- 9b console link lost in PATROL (audit P2-10, 2026-11-23)
+for hold, want in ((True, "HOLD"), (False, "PATROL")):
+    k.cfg["lost_patrol_hold"] = hold
+    on("control", k.ops.set_mode, "PATROL", "test")
+    tick(k)
+    k.had_console = True
+    for c in k.clients.values():
+        c.last = 0.0
+    now = time.monotonic()
+    on("control", k.on_tick, None, {}, True, now)
+    on("control", k.on_tick, None, {}, True, now + 0.05)
+    check(f"console link lost in PATROL, lost_patrol_hold {hold}: {want}", k.ops.mode == want, f"mode {k.ops.mode}")
+    k.had_console, k.lost_since = False, None
+k.cfg["lost_patrol_hold"] = True
+on("control", k.ops.set_mode, "HOLD", "test")
+tick(k)
 
 # ---------------------------------------------------------------- 10 a tracker the console did not start (--track)
 rx(k, "patrol")

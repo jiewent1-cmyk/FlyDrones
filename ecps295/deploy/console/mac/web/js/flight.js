@@ -73,7 +73,7 @@ export class FlightView {
     // health
     const S = FlightView.status, H = [];
     const age = (a, good, warn) => (a == null ? "off" : a < good ? "good" : a < warn ? "warn" : "critical");
-    H.push(S(age(fc.hb_age, 1.5, 3), L("飞控心跳", "FC heartbeat"), fc.hb_age != null ? `${fc.mode || ""}` : L("无", "none")));
+    H.push(S(age(fc.hb_age, 1.5, 3), L("飞控心跳", "FC heartbeat"), fc.hb_age == null ? L("无", "none") : fc.hb_age > 2 ? L(`过期 ${f(fc.hb_age, 1)} s`, `stale ${f(fc.hb_age, 1)} s`) : `${fc.mode || ""}`));
     H.push(S(age(fc.comp_hb_age, 1.5, 2.5), L("机载心跳（失联保护）", "Companion heartbeat (failsafe)"), fc.comp_hb_age != null ? `${f(fc.comp_hb_age, 1)} s` : L("无", "none")));
     H.push(S(ecl && ecl.connected ? "good" : ecl && ecl.age != null ? "critical" : "off", L("机载遥测", "Telemetry"), ecl && ecl.rtt != null ? `RTT ${f(ecl.rtt, 0)} ms` : L("无", "none")));
     if (fc.ekf) {

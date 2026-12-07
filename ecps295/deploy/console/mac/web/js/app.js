@@ -211,7 +211,7 @@ function estopBar(fc, sf) {
     let s = sf.land.abandoned ? L(`✕ 停止重发：飞控未确认降落`, `✕ Resending stopped: landing unconfirmed by FC`)
       : sf.land.confirmed ? L(`✓ 紧急降落：飞控已确认（${sf.land.after} s）`, `✓ Emergency land: confirmed by the FC (${sf.land.after} s)`)
       : L(`✕ 紧急降落：LAND 已发送 ${sf.land.t} s，等待飞控确认…`, `✕ Emergency land: sending LAND for ${sf.land.t} s, waiting for the FC…`);
-    if (sf.land.confirmed && fc.armed && fc.mode !== "LAND") s += L(` · 飞手已改为 ${fc.mode}`, ` · the pilot switched to ${fc.mode}`);
+    if (sf.land.confirmed && fc.hb_age != null && fc.hb_age <= 2 && fc.armed && fc.mode !== "LAND") s += L(` · 飞手已改为 ${fc.mode}`, ` · the pilot switched to ${fc.mode}`);
     parts.push(s); ok = ok && sf.land.confirmed;
   }
   if (t && t.es) parts.push(L(`机载程序急停锁：${t.es === 2 ? "停桨" : "降落"}（解除前不会再接管）`, `Companion E-stop latch: ${t.es === 2 ? "kill" : "land"} (no take-over until reset)`));

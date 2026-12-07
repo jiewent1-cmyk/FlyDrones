@@ -167,7 +167,8 @@ class RangeShield:
         vx, vy = cmd.forward * vm, cmd.lateral * vm
         cons = list(zip(self.u, d))
         mem = []
-        tel_ok = tel is not None and tel.x_m is not None and tel.y_m is not None and tel.yaw_deg is not None
+        tel_ok = (tel is not None and tel.x_m is not None and tel.y_m is not None and tel.yaw_deg is not None
+                  and math.isfinite(tel.x_m) and math.isfinite(tel.y_m) and math.isfinite(tel.yaw_deg))
         if self.mem_on and tel_ok:
             mem, path = self._memory(d, tel, t)
             if any(vx * ux + vy * uy > self.alpha * (di - self.d_safe) + 1e-9 for (ux, uy), di in mem):

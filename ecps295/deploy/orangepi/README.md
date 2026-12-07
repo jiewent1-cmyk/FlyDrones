@@ -159,6 +159,10 @@ SEARCH → APPROACH → ARRIVED，丢失时 LOST → 回到 SEARCH，超时 FAIL
 `--track`）；事件 `target: <state> (...)` 推给飞手。配置在 `config/companion.yaml` 的 `marker:`
 （默认 4x4_50、ID 7、边长 15 cm；视场角 70° 和下倾 12° 是假设值，真机前要标定）。
 
+**TRACK 操作规程（安全审核 P2-7）**：追踪只按水平几何跟随标记，标记移动时目标点跟着移动，没有速度判据。因此：
+标记必须固定放置，不能手持或挂在人身上；`standoff_m` 不小于 1.2 m；现场要有观察员；飞手全程手握遥控器，
+模式开关随时收回控制权。
+
 The detector thread runs whenever `marker.enabled` is true; nothing flies on it until tracking is started.
 `companion/sitl_marker.py` (`--camera sitl_marker:<n>,<e>,<up>,<yaw>[,<id>]`) renders the marker from SIM_STATE truth
 for SITL. Tests: `ecps295/scripts/target_detect_test.py` (range ≤ 2 % within 3.5 m, bearing < 0.1°) and

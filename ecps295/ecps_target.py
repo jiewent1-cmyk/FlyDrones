@@ -181,7 +181,7 @@ class MarkerThread:
             c0 = time.perf_counter()
             try:
                 dets = self.detector.detect(img, stamp)
-            except cv2.error:
+            except Exception:  # noqa: BLE001 - any detector failure: count, keep the thread (no fix -> LOST -> SEARCH -> FAILED)
                 self.errors += 1
                 continue
             if len(self.det_ms) < 50000:

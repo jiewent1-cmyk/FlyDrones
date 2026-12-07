@@ -2,6 +2,8 @@
 Description=ECPS295 companion (MiniFly v4 + w2map shield, route-B height)
 After=mavlink-router.service
 Wants=mavlink-router.service
+# never give up restarting (the default rate limit would leave the FC without a companion heartbeat for good)
+StartLimitIntervalSec=0
 
 [Service]
 Type=simple

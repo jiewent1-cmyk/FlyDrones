@@ -13,6 +13,7 @@ def make_pilot(rtl=None):
     p = ecps_pilot.EcpsPilot.__new__(ecps_pilot.EcpsPilot)
     p.watchdog_events = []
     p.wp_on, p.wp_points, p.wp_radius = False, [], 0.4
+    p.wp_min_alt = 0.0  # waypoint altitude floor off (2026-11-09 layer)
     p.wp_gain, p.wp_brain_w, p.wp_slow_r, p.wp_min_fwd = 1.0, 1.0, 0.8, 0.3
     # point-mass model without altitude: the waypoint altitude floor (wp_alt_floor_test.py) is off here
     p.wp_min_alt, p.wp_alt_gain, p.wp_alt_max_climb, p.wp_alt_ticks = 0.0, 1.5, 0.3, 0

@@ -67,8 +67,8 @@ control returns within route_resume_s, provided the FC stayed GUIDED + armed all
 pilot's mode switch), no emergency stop was pressed and the console changed nothing in between.
 Console link lost (no HELLO for link_timeout_s): GOTO / MANUAL / TRACK -> HOLD; still lost after lost_rtl_s while the
 companion is in control and holding -> RTL (2026-10-22: home, then LAND); without the pilot's rtl layer, or with
-lost_rtl_s 0, still lost and holding after lost_land_s -> LAND where it is (watchdog path). PATROL continues, as
-without a console.
+lost_rtl_s 0, still lost and holding after lost_land_s -> LAND where it is (watchdog path). PATROL -> HOLD too since
+2026-11-23 (lost_patrol_hold, default true); with no console ever connected PATROL is never interrupted.
 The pilot's waypoint and target layers are only changed on the control loop's thread, between two ticks (the target
 layer runs inside pilot.tick): commands from the receive thread are queued and Operator.on_control runs them.
 Emergency stop: ESTOP land latches; the companion releases control at once (in_control gate) and sends LAND to the FC
@@ -155,6 +155,8 @@ ESTOP_NAMES = {0: "", 1: "land", 2: "kill"}
 DEFAULTS = {
     "port": 0,
     "link_timeout_s": 1.5,  # no HELLO for this long: console lost
+    "lost_patrol_hold": True,  # 2026-11-23 (audit P2-10): a console that was there and is lost also ends PATROL (HOLD, then
+    # RTL / LAND as below); false = PATROL continues without supervision, as it does when no console ever connected
     "lost_rtl_s": 5.0,  # console lost and holding this long while in control: return home and land (0 = never)
     "lost_land_s": 20.0,  # ... without the rtl layer (or lost_rtl_s 0): LAND where it is (0 = never)
     "stick_timeout_s": 0.5,
@@ -359,9 +361,9 @@ class Operator:
         self._goal_gen = 0  # goals queued ...
         self._goal_set = 0  # ... and handed to the pilot: no arrival check while a newer goal waits
         self.mode = "PATROL"
-        self.handover = str(cfg.get("handover", "patrol")).upper()
+        self.handover = str(cfg.get("handover", "hold")).upper()
         if self.handover not in ("PATROL", "HOLD", "TRACK") or (self.handover == "TRACK" and not self.trk):
-            self.handover = "PATROL"
+            self.handover = "HOLD"  # an invalid value never means autonomous flight
         self.goal: tuple[float, float] | None = None  # the route's current waypoint (the last one once done)
         self.route: list[tuple[float, float]] = []  # GOTO waypoints (one for goto, several for route)
         self.route_i = 0  # current waypoint (fallback controller and planned GOTO; else the waypoint layer's wp_idx)
@@ -901,7 +903,7 @@ class ConsoleLink:
             if self.lost_since is None:
                 self.lost_since = now
                 self.event("console", "link lost")
-            if self.ops.mode in ("GOTO", "MANUAL", "TRACK"):
+            if self.ops.mode in ("GOTO", "MANUAL", "TRACK") or (self.ops.mode == "PATROL" and self.cfg.get("lost_patrol_hold", True)):
                 self.ops.set_mode("HOLD", "console link lost")
             lr = float(self.cfg.get("lost_rtl_s", 5.0))
             if lr > 0 and self.ops.rtl and inc and self.ops.mode == "HOLD" and now - self.lost_since > lr:
