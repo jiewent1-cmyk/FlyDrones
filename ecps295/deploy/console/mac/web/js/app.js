@@ -24,7 +24,7 @@ let tab = "main";
 
 const MODES = { PATROL: ["大脑巡逻", "Brain patrol"], HOLD: ["悬停", "Hold"], GOTO: ["前往目标", "Go to goal"], MANUAL: ["手动", "Manual"], TRACK: ["跟踪目标", "Track target"], RTL: ["返航降落", "Return & land"], LAND: ["降落", "Land"] };
 // target tracking (2026-10-18): the pilot's target layer states, and how the TICK reports them (trk, mk)
-const TRK = { SEARCH: ["搜索中", "Searching"], APPROACH: ["接近中", "Approaching"], ARRIVED: ["已到达", "Arrived"], LOST: ["丢失", "Lost"], FAILED: ["没找到", "Not found"] };
+const TRK = { SEARCH: ["搜索中", "Searching"], APPROACH: ["接近中", "Approaching"], ARRIVED: ["已到达", "Arrived"], LOST: ["丢失", "Lost"], FAILED: ["没找到", "Not found"], FOLLOW: ["跟随", "Following"] };  // FOLLOW: the person layer (2026-12-06), the others are the marker's
 const escapeHTML = (v) => String(v).replace(/[&<>"']/g, (c) => ({ "&": "&amp;", "<": "&lt;", ">": "&gt;", "\"": "&quot;", "'": "&#39;" })[c]);
 const modeName = (m, raw = m) => (MODES[m] ? L(...MODES[m]) : String(raw));
 const EKF_ORIGIN = [33.643, -117.842, 20.0];  // companion.yaml mavlink.ekf_origin (= the SITL home)
@@ -256,7 +256,8 @@ function tickText() {
     : T.ctl ? (op === "GOTO" ? (T.route ? L(`航线：航点 ${(T.ri || 0) + 1} / ${T.route.length}${T.plan ? "（绕障规划 + 大脑避障）" : "（航点层：大脑 + 目标偏置）"}`, `route: waypoint ${(T.ri || 0) + 1} of ${T.route.length}${T.plan ? " (planned around obstacles)" : " (brain + waypoint bias)"}`)
       : T.plan ? L("前往目标（绕障规划 + 大脑避障）", "to the goal: planned around obstacles")
       : L("前往目标（航点层：大脑 + 目标偏置）", "to the goal: brain + waypoint bias"))
-    : op === "TRACK" ? L("跟踪目标（目标层：搜索、接近、面向标记，大脑的逃逸仍优先）", "tracking: search, approach, face the marker (the brain's escapes still win)")
+    : op === "TRACK" ? (isPerson(T) ? L("跟随行人（搜索、面向、保持距离；大脑的逃逸仍优先）", "following a person: search, face them, keep the distance (the brain's escapes still win)")
+      : L("跟踪目标（目标层：搜索、接近、面向标记，大脑的逃逸仍优先）", "tracking: search, approach, face the marker (the brain's escapes still win)"))
     : op === "RTL" ? L("返航（航点层飞回起飞点，到达后悬停再降落）", "returning: waypoint layer to the take-off point, hover, then land")
     : L("大脑驾驶", "brain flying")) : L("未接管：仅显示大脑会怎么做", "not in control: what the brain would do");
   const name = document.createElement("span"); name.textContent = title;
@@ -430,9 +431,14 @@ function dockState() {
   });
   $("bPick").disabled = !on || !ctl || !pose; $("bHome").disabled = !on || !ctl || !pose;
   const mk = ST && ST.marker, det = !!(mk && mk.detector);  // marker: null = no target layer in this runtime
+  const mkPerson = !!(mk && mk.kind === "person");  // the layer follows a person, not an ArUco marker
   $("bTrack").hidden = !mk;
   $("bTrack").disabled = !on || !ctl || !pose || !det;
-  if (mk && !det) $("bTrack").title = baseTitle($("bTrack")) + L("（机载程序没有标记检测：hw 配置 marker.enabled、相机）", " (no marker detector on the companion: hw config marker.enabled, camera)");
+  if (mk) {
+    const base = mkPerson ? L("跟随行人：原地转动搜索，找到后飞过去并保持距离（仍经过安全盾和围栏）", "Follow a person: search by turning on the spot, then fly to them and keep the distance (still through the shield and the geofence)") : baseTitle($("bTrack"));
+    const noDet = mkPerson ? L("（机载程序没有行人检测：hw 配置 person.enabled、模型文件、相机）", " (no person detector on the companion: hw config person.enabled, model file, camera)") : L("（机载程序没有标记检测：hw 配置 marker.enabled、相机）", " (no marker detector on the companion: hw config marker.enabled, camera)");
+    $("bTrack").title = base + (det ? "" : noDet);
+  }
   const hoT = document.querySelector('[data-ho="track"]');
   hoT.hidden = !mk; hoT.disabled = !det;
   $("bLand").disabled = false;
@@ -453,13 +459,26 @@ function dockState() {
 
 // ---------------------------------------------------------------- target tracking: state text and the map chip
 function side(b) { return b >= 0 ? L(`右 ${b.toFixed(0)}°`, `${b.toFixed(0)}° right`) : L(`左 ${(-b).toFixed(0)}°`, `${(-b).toFixed(0)}° left`); }
+// the target is a person, not an ArUco marker (2026-12-06): the layer says so (t.trk.k / ST.marker.kind)
+function isPerson(t) { return !!(t && t.trk && t.trk.k === "person") || !!(ST && ST.marker && ST.marker.kind === "person"); }
+// the person the layer follows: t.pp = [x0, y0, x1, y1, range m or null, bearing deg, score, followed]
+function followedPerson(t) { for (const p of (t && t.pp) || []) if (p && p[7]) return p; return null; }
+function personSeen(p) {
+  const rng = p[4] != null && Number.isFinite(p[4]) ? ` · ${p[4].toFixed(2)} m` : "";
+  const brg = p[5] != null && Number.isFinite(p[5]) ? ` · ${side(p[5])}` : "";
+  return L(`行人${rng}${brg}`, `person${rng}${brg}`);
+}
 function trkText(t) {
   const k = t.trk, m = t.mk;
-  const seen = m ? L(`标记 ${m[0]} · ${m[1].toFixed(2)} m · ${side(m[2])}`, `marker ${m[0]} · ${m[1].toFixed(2)} m · ${side(m[2])}`) : "";
+  const person = isPerson(t);
+  let seen = "";
+  if (person) { const p = followedPerson(t); if (p) seen = personSeen(p); }
+  else if (m) seen = L(`标记 ${m[0]} · ${m[1].toFixed(2)} m · ${side(m[2])}`, `marker ${m[0]} · ${m[1].toFixed(2)} m · ${side(m[2])}`);
   if (!k) return seen ? L(`看到${seen}`, `In view: ${seen}`) : "";
   const ss = ST && ST.marker && ST.marker.search_s;
   const clock = k.st === "SEARCH" && k.ts != null ? ` ${Math.round(k.ts)}${ss ? "/" + Math.round(ss) : ""} s` : "";
-  return `${TRK[k.st] ? L(...TRK[k.st]) : k.st}${clock}${seen ? " · " + seen : k.st === "SEARCH" ? "" : L(" · 标记不在视野内", " · marker not in view")}`;
+  const gone = person ? L(" · 行人不在视野内", " · person not in view") : L(" · 标记不在视野内", " · marker not in view");
+  return `${TRK[k.st] ? L(...TRK[k.st]) : k.st}${clock}${seen ? " · " + seen : k.st === "SEARCH" ? "" : gone}`;
 }
 function trkChip(t) {
   const el = $("trkChip"), s = t ? trkText(t) : "";
@@ -467,7 +486,7 @@ function trkChip(t) {
   if (!s) return;
   const fx = t.trk && t.trk.fx ? L(` · 定位 ${t.trk.fx} 次`, ` · ${t.trk.fx} fixes`) : "";
   el.innerHTML = `<span class="dot">◆</span><span></span>`;
-  el.lastChild.textContent = (t.trk ? L("跟踪 · ", "Track · ") : "") + s + fx;
+  el.lastChild.textContent = (t.trk && !isPerson(t) ? L("跟踪 · ", "Track · ") : "") + s + fx;
 }
 
 // ---------------------------------------------------------------- settings
@@ -557,7 +576,14 @@ const ZH = [
   [/^net ahead: forward blocked$/, () => "前方阻拦网：禁止前进"],
   [/^target search$/, () => "搜索目标（原地转动）"], [/^target not found$/, () => "没找到目标 → 悬停"], [/^target: facing$/, () => "面向目标悬停"],
   [/^target: holding$/, () => "面向目标并保持距离"], [/^target: escape ignored$/, () => "忽略逃逸：前方逼近的是目标标记"],
-  [/^target: (\w+)(?: \((.*)\))?$/, (m) => `目标跟踪：${{ search: "搜索", approach: "接近", arrived: "已到达", lost: "丢失", failed: "没找到", off: "停止" }[m[1]] || m[1]}${m[2] ? `（${trkWhy(m[2])}）` : ""}`],
+  [/^target: person close \(([\d.]+) m\)$/, (m) => `有人靠近（${m[1]} m）`],
+  [/^target: (\w+)(?: \((.*)\))?$/, (m) => `目标跟踪：${{ search: "搜索", approach: "接近", arrived: "已到达", lost: "丢失", failed: "没找到", off: "停止", follow: "跟随" }[m[1]] || m[1]}${m[2] ? `（${trkWhy(m[2])}）` : ""}`],
+  // the person layer's notes (2026-12-06)
+  [/^person: following$/, () => "跟随行人"], [/^person: holding$/, () => "保持距离"], [/^person: backing off$/, () => "有人靠近，后退"],
+  [/^person: someone ahead$/, () => "前方有人，不前进"], [/^person: lost$/, () => "行人丢失，原地面向"],
+  [/^person: detector slow$/, () => "检测太慢，只面向不靠近"],
+  [/^target: search: somebody ahead -> staying here$/, () => "搜索：前方有人，留在原地"],
+  [/^target: search: detector slow -> staying here$/, () => "搜索：检测太慢，留在原地"],
   [/^tracking did not start$/, () => "跟踪没能启动"],
   [/^rtl: returning home(?: \((.*)\))?$/, (m) => `返航：飞回起飞点${m[1] ? `（${rtlWhy(m[1])}）` : ""}`],
   [/^rtl: home \(([\d.]+) m\), settling$/, (m) => `返航：已到起飞点（${m[1]} m），悬停稳定`],
@@ -578,10 +604,14 @@ const ZH = [
 function trkWhy(w) {
   let m;
   if ((m = w.match(/^marker (\d+) at ([-+\d.]+), ([-+\d.]+), ([\d.]+) m$/))) return `标记 ${m[1]} 在 N ${m[2]} · E ${m[3]}，距离 ${m[4]} m`;
+  if ((m = w.match(/^person at ([-+\d.]+), ([-+\d.]+), ([\d.]+) m$/))) return `行人在 N ${m[1]} · E ${m[2]}，距离 ${m[3]} m`;
   if ((m = w.match(/^range ([\d.]+) m$/))) return `距离 ${m[1]} m`;
   if ((m = w.match(/^nothing in (\d+) s -> hover$/))) return `${m[1]} s 内都没看到 → 悬停`;
+  if ((m = w.match(/^not seen for ([\d.]+) s$/))) return `${m[1]} 秒没看到`;
+  if ((m = w.match(/^nobody in (\d+) s -> hover$/))) return `${m[1]} 秒内没找到人，悬停`;
   return { "marker moved": "标记移动了", "flying on to the last goal": "飞向最后的目标点", "last goal reached": "已到最后的目标点",
-    "not seen at the last fix": "最后位置没看到标记", "out of view": "标记离开视野" }[w] || w;
+    "not seen at the last fix": "最后位置没看到标记", "out of view": "标记离开视野",
+    "seen again": "重新看到", "person lost": "行人丢失" }[w] || w;
 }
 function rtlWhy(w) {
   let m;

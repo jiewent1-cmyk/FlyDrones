@@ -226,3 +226,25 @@ whole tick; run from the repo root with `PYTHONPATH=src:ecps295`). In Gazebo wit
 a dark background, a diamond mesh, a blurred image (0.8 px or more); the top net and nets beside or behind the drone
 are not covered.
 
+## 行人检测与跟随 / Person detection and following (2026-12-06)
+
+**未上机、未飞行。Not on the Pi, not flown.** `ecps295/ecps_person.py`：相机用小型检测网络（NanoDet-Plus-m，
+`cv2.dnn` 运行，子进程跑在 A55 小核上）找人，`PersonFollow` 放在驾驶栈的目标层位置：搜索 → 锁定 → 面向并保持
+`standoff_m`（2.0 m，最小 1.5 m）；前方有人近于 1.8 m 不前进，近于 1.2 m 后退；检测慢于 2.5 Hz 时只转向不靠近。
+配置在 `config/companion.yaml` 的 `person:`（默认关）。`follow: false` 时只在控制台画出人框，TRACK 仍跟踪标记。
+
+The model file is not in the repository (Apache-2.0, 4.8 MB). Put it where `person.model` points:
+
+```
+mkdir -p /opt/ecps295/models
+# on a computer with internet access, then copy it to the Pi:
+curl -L -o nanodet-plus-m_320.onnx https://github.com/RangiLyu/nanodet/releases/download/v1.0.0-alpha-1/nanodet-plus-m_320.onnx
+sha256sum nanodet-plus-m_320.onnx   # 4f12723cce3d48e47ca92cb925ba74d97a965c069208edca660bbb9f7ce2c610
+```
+
+Without the file the companion prints `person.enabled but the detector did not start` and TRACK stays on the marker.
+First steps on the Pi, in this order: (1) `person.enabled: true`, `follow: false`, bench mode: read `person.frame_ms`
+in the run summary. Following needs 3 frames per second or more (`slow_s`); (2) `frame_log.enabled: true` for one
+flight, to get 640x480 colour frames (they show people: do not put them in the repository); (3) only then `follow: true`.
+Tests: `ecps295/scripts/person_follow_test.py` (no model file), `person_detect_test.py` (model file). Study:
+`ecps295/experiments/person_follow_20261206/report.md`.

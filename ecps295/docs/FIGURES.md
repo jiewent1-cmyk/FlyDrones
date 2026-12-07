@@ -1,6 +1,6 @@
 # Figures and diagrams
 
-One page with every picture in the `ecps295/` documents: 179 data figures and photos, 46 diagrams, from 53 documents. Each entry links to the document that explains it.
+One page with every picture in the `ecps295/` documents: 183 data figures and photos, 46 diagrams, from 54 documents. Each entry links to the document that explains it.
 
 Data figures are made by the `make_figures.py` script next to each `figures/` directory, from the result files in the same directory. Diagrams are Mermaid blocks inside the documents; GitHub draws them.
 
@@ -429,6 +429,17 @@ Document: [`experiments/net_detect_20261204/report.md`](../experiments/net_detec
 | <a href="../experiments/net_detect_20261204/figures/fig4_sim_headon.png"><img src="../experiments/net_detect_20261204/figures/fig4_sim_headon.png" width="320" alt="Least distance to the net per flight, by brain and net layer, for two strand thicknesses"></a> | Gazebo, one dot per flight. With the looming-blind brain and the layer off the drone flies into the net every time, as on 2026-12-03. With the layer on it stops 0.3 to 0.65 m from the net. |
 | <a href="../experiments/net_detect_20261204/figures/fig5_sim_stop.png"><img src="../experiments/net_detect_20261204/figures/fig5_sim_stop.png" width="320" alt="Distance to the net at the first report against the least distance in the next 4 s"></a> | The drone travels 0.10 to 0.17 m after the first report at 0.25 m/s. A report 0.4 m from the net (body centre) still leaves the prop tips 0.1 m clear; below 0.3 m there is nothing left. |
 | <a href="../experiments/net_detect_20261204/figures/fig6_sim_width.png"><img src="../experiments/net_detect_20261204/figures/fig6_sim_width.png" width="320" alt="Distance to the net at the first hit, by analysis width and strand thickness"></a> | Gazebo. At 320 px the mesh is resolved from almost twice as far as in the brain's 192 px frame, and nets too faint for 192 px are seen. The rendered frame is perfectly sharp; whether the real camera gains as much is not known. |
+
+### Person detection and following from the forward camera (2026-12-06)
+
+Document: [`experiments/person_follow_20261206/report.md`](../experiments/person_follow_20261206/report.md)
+
+| Figure | What it shows |
+|---|---|
+| <a href="../experiments/person_follow_20261206/figures/fig1_lens.png"><img src="../experiments/person_follow_20261206/figures/fig1_lens.png" width="320" alt="Image shift per degree of yaw against the distance from the image centre, with the fitted lens"></a> | Image shift per degree of yaw in 11 vertical strips of the 192 px frame: one small dot per turn, large dots the medians. Black: the fitted lens. Orange: what the 70 deg of the marker config and the 120 deg Gazebo camera would give. |
+| <a href="../experiments/person_follow_20261206/figures/fig2_detector_rate.png"><img src="../experiments/person_follow_20261206/figures/fig2_detector_rate.png" width="320" alt="Advances on a near person and time on the right person against the detector's rate, first and final version"></a> | Logic Monte Carlo, 200 flights of 90 s per bar, stand-in detector with 10 % misses. Left: flights in which the drone flew forward with a person within 1.5 m and 45 deg of the nose. Right: share of the time after the first lock with the estimate within 0.7 m of the person first locked on. |
+| <a href="../experiments/person_follow_20261206/figures/fig4_gz_flights.png"><img src="../experiments/person_follow_20261206/figures/fig4_gz_flights.png" width="320" alt="Per scenario: time on the person first locked on, and the nearest the drone came to anybody"></a> | One point per flight. Filled: the first batch (the code as committed). Hollow: the final code. `cross` at 5 Hz moves from 26 % to over 99 %; the hollow point at 42 % in `pair` is a lock on the other person after a search. The nearest distances of the approach scenarios (0.6 m) are set by the script: the person walks up to there. |
+| <a href="../experiments/person_follow_20261206/figures/fig3_gz_static_range.png"><img src="../experiments/person_follow_20261206/figures/fig3_gz_static_range.png" width="320" alt="Distance read against the true distance for four body heights"></a> | Distance read by the layer (window around the hint) against the true distance from the camera, median of 9 frames per point. The layer assumes a body height of 1.7 m. |
 
 ### rl_h2: Gazebo job lists, chain scripts and patch scripts (hover / hold / PIL work)
 
