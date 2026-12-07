@@ -6,14 +6,19 @@ Part 2  the detector on camera frames of 2026-12-03 (experiments/net_detect_2026
         that ended in the net, and frames of the same flights away from the nets).
 Part 3  NetWatch (confirmation, release) and NetGuard (the pilot layer) with a stand-in detector.
 Part 4  the whole EcpsPilot.tick with the built-in brain and the python sim drone.
+Part 5  the C kernels (ecps295/_net_kernel.c): the same numbers as the numpy stages, on the recorded frames and on
+        drawn ones.
+Part 6  the detector in a child process: the same observations, and a child that dies is started again.
 """
 # run: PYTHONPATH=src:ecps295 python ecps295/net_guard_test.py
 import json
 import math
 import sys
+import time
 import types
 from pathlib import Path
 
+import ecps_net
 import numpy as np
 from ecps_net import DEFAULTS, NetDetector, NetGuard, NetObs, NetThread, NetWatch
 
@@ -353,6 +358,197 @@ check("tick: observe only: same path as without a net, the report is logged", ab
 p, h = tick_run(4.0, None, near_from=1.0, near_to=2.5)
 check("tick: off unless configured (same path, no event)", abs(h[-1][1] - x_free) < 1e-9 and p.net.enabled is False
       and not any(e[1].startswith("net") for e in p.watchdog_events), (h[-1][1], p.watchdog_events))
+
+# ---------------------------------------------------------------- 5 the C kernels
+class no_kernel:
+    """the numpy stages of the detector (the C kernels are switched off)"""
+
+    def __enter__(self):
+        self.k, self.t = ecps_net._KERNEL, ecps_net._KERNEL_TRIED
+        ecps_net._KERNEL, ecps_net._KERNEL_TRIED = None, True
+        return self
+
+    def __exit__(self, *a):
+        ecps_net._KERNEL, ecps_net._KERNEL_TRIED = self.k, self.t
+
+
+def synth_frames(count=200):
+    """noise, gradients, lattices of several sizes and angles, 192x144 and 320x240, and dark frames (the exposure
+    step then runs)"""
+    r = np.random.default_rng(20261207)
+    out = []
+    for i in range(count):
+        h, w = (240, 320) if i % 3 == 0 else (144, 192)
+        k = i % 6
+        if k == 0:
+            img = r.integers(0, 256, (h, w), dtype=np.uint8)
+        elif k == 1:
+            img = np.clip(np.linspace(0, 255, w)[None, :] + r.normal(0, 6, (h, w)), 0, 255).astype(np.uint8)
+        elif k == 2:
+            img = np.clip(r.normal(200, 12, (h, w)), 0, 255).astype(np.uint8)
+        elif k == 3:
+            p = float(r.uniform(6, 30))
+            a = math.radians(r.uniform(-25, 25))
+            yy, xx = np.mgrid[0:h, 0:w].astype(np.float64)
+            u = xx * math.cos(a) + yy * math.sin(a)
+            v = -xx * math.sin(a) + yy * math.cos(a)
+            du = np.abs((u / p + 0.5) % 1.0 - 0.5) * p
+            dv = np.abs((v / p + 0.5) % 1.0 - 0.5) * p
+            line = np.clip(1.0 - np.minimum(du, dv), 0.0, 1.0)
+            img = np.clip(200 * (1.0 - 0.45 * line) + r.normal(0, 3, (h, w)), 0, 255).astype(np.uint8)
+        elif k == 4:
+            img = np.clip(r.integers(0, 256, (h, w)).astype(np.float32) * 0.6, 0, 255).astype(np.uint8)  # dusk
+        else:
+            img = np.clip(np.linspace(40, 210, h)[:, None] + r.normal(0, 8, (h, w)), 0, 255).astype(np.uint8)
+        out.append(img)
+    return out
+
+
+all_frames = []
+if (fx / "frames_20261203_approach.npy").exists():
+    all_frames += [np.asarray(f) for f in np.load(fx / "frames_20261203_approach.npy")]
+    all_frames += [np.asarray(f) for f in np.load(fx / "frames_20261203_away.npy")]
+all_frames += synth_frames()
+check(f"exactness: {len(all_frames)} frames to compare (the recorded ones and drawn ones)", len(all_frames) >= 200, len(all_frames))
+
+if ecps_net._kernel() is None:
+    print("SKIP C kernels (not built: the numpy stages are used)")
+else:
+    det_c, det_n = NetDetector({}), NetDetector({})
+    bad_stage, bad_obs, bad_mask, worst = [], [], [], ""
+    for i, f in enumerate(all_frames):
+        g = np.ascontiguousarray(f, np.float32)
+        with no_kernel():
+            td_n = ecps_net.thin_dark(g)
+            al_n = ecps_net.along_line(td_n)
+            bm_n = ecps_net._box_median(al_n)
+            m_n = ecps_net._grow_rows(ecps_net.strand_mask(al_n, det_n.contrast_min, det_n.snr_min), det_n.bridge)
+            w_n, n_n = ecps_net.cells_along_rows(m_n, det_n.similar)
+            o_n = det_n.analyse(f)
+            msk_n = det_n.last_masks
+        td_c = ecps_net.thin_dark(g)
+        al_c = ecps_net.along_line(td_c)
+        bm_c = ecps_net._box_median(al_c)
+        m_c = ecps_net._grow_rows(ecps_net.strand_mask(al_c, det_c.contrast_min, det_c.snr_min), det_c.bridge)
+        w_c, n_c = ecps_net.cells_along_rows(m_c, det_c.similar)
+        o_c = det_c.analyse(f)
+        msk_c = det_c.last_masks
+        if not (np.array_equal(td_n, td_c) and np.array_equal(al_n, al_c) and np.array_equal(bm_n, bm_c)):
+            bad_stage.append(i)
+        if not (np.array_equal(w_n, w_c) and np.array_equal(n_n, n_c)):
+            bad_stage.append(i)
+        same = all(getattr(o_c, k) == getattr(o_n, k) for k in ("cells", "all_cells", "period_px", "dist_m", "side", "hit"))
+        if not same:
+            bad_obs.append(i)
+            worst = f"frame {i}: {o_c} vs {o_n}"
+        if not all(np.array_equal(a, b) for a, b in zip(msk_n, msk_c)):
+            bad_mask.append(i)
+    check("exactness: the C stages give the same numbers as the numpy stages (along_line, cells_along_rows, ...)",
+          not bad_stage, bad_stage[:5])
+    check("exactness: the detector's observations do not change", not bad_obs, worst)
+    check("exactness: the detector's masks do not change", not bad_mask, bad_mask[:5])
+
+# ---------------------------------------------------------------- 6 the child process
+class RecThread(NetThread):
+    """NetThread that keeps every observation it made (the thread path, not step())"""
+
+    def __init__(self, *a, **k):
+        super().__init__(*a, **k)
+        self.seen: list[NetObs] = []
+
+    def step(self, img, stamp):
+        o = super().step(img, stamp)
+        self.seen.append(o)
+        return o
+
+
+class Grab:
+    """the frames one by one, with rising stamps"""
+
+    def __init__(self, frames):
+        self.frames, self.i = frames, 0
+
+    def __call__(self):
+        if self.i >= len(self.frames):
+            return None, 0.0
+        f = self.frames[self.i]
+        self.i += 1
+        return f, 0.1 * self.i
+
+
+ref = [NetThread(lambda: (None, 0.0), {}).step(f, 0.1 * (i + 1)) for i, f in enumerate(all_frames[:60])]
+if ecps_net._kernel() is None:
+    print("SKIP child process (the C kernels are not built)")
+th_c = RecThread(Grab(all_frames[:60]), {"process": True, "hz": 200}).start()
+t0 = time.time()
+while th_c.frames < len(all_frames[:60]) and time.time() - t0 < 60:
+    time.sleep(0.05)
+th_c.stop()
+check(f"child process: {len(all_frames[:60])} frames through the thread (the child answers every one)",
+      len(th_c.seen) == len(ref), (len(th_c.seen), len(ref)))
+if len(th_c.seen) == len(ref):
+    same = all(all(getattr(a, k) == getattr(b, k) for k in ("cells", "all_cells", "period_px", "dist_m", "side", "hit"))
+               for a, b in zip(th_c.seen, ref))
+    check("child process: the same observations as in the thread", same,
+          [(a.cells, b.cells) for a, b in zip(th_c.seen, ref) if a.cells != b.cells][:3])
+    check("child process: the same hits", sum(o.hit for o in th_c.seen) == sum(o.hit for o in ref),
+          (sum(o.hit for o in th_c.seen), sum(o.hit for o in ref)))
+
+# a child that dies is started again
+th = NetThread(lambda: (None, 0.0), {"process": True, "restart_s": 0.2})
+f0 = all_frames[0]
+o1 = th.step(f0, 1.0)
+child = th.child
+dead = False
+try:
+    child.p.kill()
+    child.p.wait(timeout=2)
+    # restart_s counts from the child's start; on the Orange Pi a child takes longer than 0.2 s to start (python from
+    # the SD card), so pretend it started just now: within restart_s the dead child is reported, not restarted
+    child._last_start = time.monotonic()
+    th.step(f0, 2.0)  # the dead child is not used
+except ConnectionError:
+    dead = True
+time.sleep(0.3)
+o2 = th.step(f0, 3.0)
+check("child process: a child that died is seen (the frame is not answered)", dead, th.status)
+check("child process: ... and a new one is started (at most every restart_s)",
+      th.child is child and th.child.restarts == 1 and th.child.p is not None and th.child.p.poll() is None,
+      (th.child.restarts, th.status))
+check("child process: the observations of the new child are the same", (o2.cells, o2.dist_m) == (o1.cells, o1.dist_m),
+      (o1, o2))
+th.stop()
+
+
+class Endless:
+    """the same frame, with rising stamps"""
+
+    def __init__(self, f):
+        self.f, self.i = f, 0
+
+    def __call__(self):
+        self.i += 1
+        return self.f, 0.1 * self.i
+
+
+th = NetThread(Endless(all_frames[0]), {"process": True, "hz": 50, "restart_s": 0.2}).start()
+t0 = time.time()
+while th.child is None and time.time() - t0 < 20:
+    time.sleep(0.05)
+th.child.p.kill()
+th.child.p.wait(timeout=2)
+t0 = time.time()
+while th.errors == 0 and time.time() - t0 < 20:
+    time.sleep(0.05)
+check("child process: the thread counts the error and says why", th.errors > 0 and th.status.startswith("child:"),
+      (th.errors, th.status))
+before = th.frames
+t0 = time.time()
+while th.frames <= before + 2 and time.time() - t0 < 30:
+    time.sleep(0.05)
+check("child process: the thread starts a new child and goes on",
+      th.frames > before + 2 and th.child.p is not None and th.child.p.poll() is None, (th.frames, th.status))
+th.stop()
 
 print(f"{ok}/{n} passed")
 sys.exit(0 if ok == n else 1)

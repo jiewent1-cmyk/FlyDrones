@@ -259,6 +259,8 @@ net_cfg = dict(hw.get("net_guard") or {})
 if net_cfg.get("enabled") and cam is not None and hasattr(pilot, "net"):  # 2026-12-04 cage net seen by the camera (ecps_net.py)
     from ecps_net import NetGuard, NetThread
 
+    net_cfg.setdefault("process", True)  # 2026-12-07 the detector runs in a child process: its python must not hold
+    # the interpreter lock of the 20 Hz control loop
     pilot.net = NetGuard(net_cfg)
     pilot.net.ctl = False  # until the control loop sees the hand-over
     # the brain's own gray frame, or (net_guard.width set to another size) the full camera frame, resized by the thread
@@ -266,7 +268,8 @@ if net_cfg.get("enabled") and cam is not None and hasattr(pilot, "net"):  # 2026
     net = NetThread((lambda: (cam.last_bgr, cam.stamp)) if net_full else (lambda: (cam.img, cam.stamp)), net_cfg).start()
     pilot.net.source = net
     print(f"ecps_companion: net guard on ({'acts' if pilot.net.act else 'observe only'}; report at {net.detector.trigger_m} m, "
-          f"{'full camera frame -> ' + str(net.width) + ' px' if net_full else 'brain frame'}, {net.hz:g} Hz)", flush=True)
+          f"{'full camera frame -> ' + str(net.width) + ' px' if net_full else 'brain frame'}, {net.hz:g} Hz, "
+          f"{'child process' if net.process else 'in process'})", flush=True)
 
 trk_src = person if ps_follow else marker  # what TRACK runs on (None: no tracking in this run)
 
@@ -674,6 +677,7 @@ summary = {
                "det_ms": pct(marker.det_ms), "fixes": pilot.target.fixes, "state": pilot.target.state,
                "est": pilot.target.est, "log": pilot.target.log[-100:]} if marker is not None else None,
     "net": {"frames": net.frames, "hits": net.hits, "errors": net.errors, "status": net.status, "det_ms": pct(net.det_ms),
+            "child": net.process, "restarts": getattr(net.child, "restarts", 0),
             "act": pilot.net.act, "reports": pilot.net.reports, "ticks": pilot.net.ticks, "log": pilot.net.log[-100:]} if net is not None else None,
     "person": {"frames": person.frames, "hits": person.hits, "hinted": person.hinted, "errors": person.errors, "status": person.status,
                "frame_ms": pct(person.det_ms), "net_ms": pct(getattr(person.detector, "ms", [])),

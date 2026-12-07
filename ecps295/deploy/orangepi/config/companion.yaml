@@ -139,6 +139,10 @@ net_guard:                    # 2026-12-04 the cage net seen by the forward came
                               # not measured). Another net or camera: fit it again on a recorded approach
   hz: 10
   cpus: "0-5"                 # A55; the brain keeps the A76 cores
+  process: true               # 2026-12-07 the detector runs in a child process on `cpus`: its python then never holds
+                              # the interpreter lock of the 20 Hz control loop (with it in the loop's thread the compute
+                              # time went from p50 23 ms to 36 ms, limit 50 ms). The C kernels of the detector
+                              # (ecps295/_net_kernel.c) are built on the Pi on the first start.
   # width: 320                # analyse the full camera frame, resized to this width, instead of the brain's 192 px frame.
                               # The mesh is then resolved from farther away (trigger_m could grow), but no frame of that
                               # size has been recorded near a net yet: unchecked, leave off
