@@ -1,6 +1,6 @@
 # Figures and diagrams
 
-One page with every picture in the `ecps295/` documents: 173 data figures and photos, 46 diagrams, from 52 documents. Each entry links to the document that explains it.
+One page with every picture in the `ecps295/` documents: 175 data figures and photos, 46 diagrams, from 53 documents. Each entry links to the document that explains it.
 
 Data figures are made by the `make_figures.py` script next to each `figures/` directory, from the result files in the same directory. Diagrams are Mermaid blocks inside the documents; GitHub draws them.
 
@@ -416,6 +416,15 @@ Document: [`experiments/misc/README.md`](../experiments/misc/README.md)
 | Figure | What it shows |
 |---|---|
 | <a href="../experiments/misc/figures/fig1_planned_groups.png"><img src="../experiments/misc/figures/fig1_planned_groups.png" width="320" alt="Planned runs per tag group for the two job lists"></a> | Figure 1. Planned runs per tag group in the two job lists (the plan, not results). Source: h1_lowbox30_49.txt, h3_rog_lowbox.txt; script: make_figures.py. |
+
+### Person detection and following from the forward camera (2026-12-06)
+
+Document: [`experiments/person_follow_20261206/report.md`](../experiments/person_follow_20261206/report.md)
+
+| Figure | What it shows |
+|---|---|
+| <a href="../experiments/person_follow_20261206/figures/fig1_lens.png"><img src="../experiments/person_follow_20261206/figures/fig1_lens.png" width="320" alt="Image shift per degree of yaw against the distance from the image centre, with the fitted lens"></a> | Image shift per degree of yaw in 11 vertical strips of the 192 px frame: one small dot per turn, large dots the medians. Black: the fitted lens. Orange: what the 70 deg of the marker config and the 120 deg Gazebo camera would give. |
+| <a href="../experiments/person_follow_20261206/figures/fig2_detector_rate.png"><img src="../experiments/person_follow_20261206/figures/fig2_detector_rate.png" width="320" alt="Advances on a near person and time on the right person against the detector's rate, first and final version"></a> | Logic Monte Carlo, 200 flights of 90 s per bar, stand-in detector with 10 % misses. Left: flights in which the drone flew forward with a person within 1.5 m and 45 deg of the nose. Right: share of the time after the first lock with the estimate within 0.7 m of the person first locked on. |
 
 ### rl_h2: Gazebo job lists, chain scripts and patch scripts (hover / hold / PIL work)
 
