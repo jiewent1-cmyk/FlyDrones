@@ -10,7 +10,9 @@ import math, sys, types
 sys.path[:0] = ["ecps295", "src"]
 import numpy as np
 from flydrones.motor import FlightCommand
+from flydrones.safety import SafetyGovernor, Telemetry
 import ecps_person as P
+from ecps_struct import RangeShield
 from person_sim import H, LENS, V_MAX, W, YAW_DPS, Person, Scene, StandIn, after, events, fly, make_pilot
 
 n_ok = n_all = 0
@@ -374,6 +376,36 @@ check("O detector dead: lost -> search -> failed, hover", st[-1] == "FAILED" and
 p, tr, th = fly([Person((3.0, 0.5))], 20, fence=3.0)
 p.track_stop(20.0)
 check("P stop: off, no hint, no lock", p.target.state == "OFF" and th._hint is None and p.target.est is None)
+
+# A rear beam limits backing before the close diagonal box steers the escape.
+tel = Telemetry(t=1.0, x_m=0.0, y_m=0.0, yaw_deg=0.0)
+person = P.PersonFollow()
+person.start()
+person.est, person._locked = (0.67, 0.0), True
+drone = types.SimpleNamespace(v_max=0.5, ranges=lambda *args, **kwargs: (0.26, 0.10))
+shield = RangeShield({"beams": (180.0, -130.0), "nearest_last": True})
+escape = FlightCommand(forward=-0.5, escape=True)
+legacy = shield.filter(escape, drone, tel.t, tel)
+guarded = shield.filter(escape, drone, tel.t, tel, person.shield_directions(tel))
+box_speed = 0.5 * (guarded.forward * math.cos(math.radians(-130)) + guarded.lateral * math.sin(math.radians(-130)))
+check("Q person shield: backward escape retreats sideways from the box",
+      legacy.forward > 0 and guarded.forward == 0 and box_speed <= -0.15 + 1e-12 and guarded.escape,
+      f"forward/lateral {legacy.forward:+.3f}/{legacy.lateral:+.3f} -> {guarded.forward:+.3f}/{guarded.lateral:+.3f}")
+
+person._frame_people = [(-0.75, 0.0, 1.0), (0.0, 0.75, 1.0), (0.0, -0.75, 1.0)]
+guarded = shield.filter(escape, drone, tel.t, tel, person.shield_directions(tel))
+check("Q person shield: nearby bystanders can leave only hover", guarded.forward == guarded.lateral == 0)
+person.stop()
+check("Q person shield: stopping tracking removes constraints", person.shield_directions(tel) == ())
+off = P.PersonFollow({"range_shield": False})
+off.start()
+off._frame_people = [(0.67, 0.0, 1.0)]
+check("Q person shield: config disables constraints", off.shield_directions(tel) == ())
+
+safe = SafetyGovernor({"safety": {"max_forward": 0.4, "max_lateral": 0.1, "slew_per_s": 100}})
+diagonal = FlightCommand(forward=0.3, lateral=-0.3)
+sent = safe.filter(diagonal, tel, 0.05, person_dirs=((math.sqrt(0.5), math.sqrt(0.5)),))
+check("Q person shield: governor limits cannot reintroduce approach", sent.forward == sent.lateral == 0)
 
 print(f"\n{n_ok}/{n_all} passed")
 sys.exit(0 if n_ok == n_all else 1)

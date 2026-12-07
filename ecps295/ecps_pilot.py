@@ -398,11 +398,15 @@ class EcpsPilot(Pilot):
             cmd = self._waypoint(cmd, tel, t)
         if self.fence_turn and tel.x_m is not None and tel.y_m is not None and tel.yaw_deg is not None:
             cmd = self._fence_turn(cmd, tel, t)
+        person_dirs = ()
         if self.struct is not None:
-            cmd = self.struct.filter(cmd, tel, self.decoder, self.drone, t)
+            shield_directions = getattr(self.target, "shield_directions", None)
+            if self.struct.shield is not None and hasattr(self.drone, "ranges") and shield_directions is not None:
+                person_dirs = shield_directions(tel)
+            cmd = self.struct.filter(cmd, tel, self.decoder, self.drone, t, person_dirs)
         # No steering layer may overwrite the governor or a watchdog stop.
         # Preserve invalid raw input even if an intermediate clamp hid its NaN.
-        cmd = self.safety.filter(raw if invalid_raw else cmd, tel, dt, brain_age_s=brain_age)
+        cmd = self.safety.filter(raw if invalid_raw else cmd, tel, dt, brain_age_s=brain_age, person_dirs=person_dirs)
         if stop_reason:
             cmd = self.safety.hover(stop_reason)
         if self.safety.land_requested:
