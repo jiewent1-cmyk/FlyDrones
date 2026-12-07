@@ -5,6 +5,10 @@
 import { L } from "./i18n.js";
 
 const FEAT = ["ftb", "btf", "up", "down", "loom", "loom_speed", "blank", "near", "ventral"];
+// the people the onboard camera sees (2026-12-06): the tracked one's box in the tracking accent, the others muted
+const P_TARGET = "#b388ff";            // --target in css/app.css (the ArUco marker / tracking accent)
+const P_MUTED = "rgba(138,152,168,.55)";  // --muted
+const frac = (v) => Math.max(0, Math.min(1, Number(v) || 0));
 
 export class EyesView {
   constructor(canvas, info) {
@@ -54,7 +58,33 @@ export class EyesView {
     this.info.textContent = `${this.kind === 0 ? L("大脑视角", "Brain view") : L("彩色", "Color")} ${this.w}×${this.h} · ${(this.frames.length / 2).toFixed(0)} fps`
       + (age != null ? L(` · 机载帧龄 ${age.toFixed(0)} ms`, ` · onboard age ${age.toFixed(0)} ms`) : "") + (stale ? L(" · ▲ 画面中断", " · ▲ stalled") : "");
     if (this.kind === 0 && this.grids) this.overlay();
+    this.people(tick);
     if (stale) { g.fillStyle = "rgba(5,7,11,.55)"; g.fillRect(0, 0, W, H); }
+  }
+
+  // the people in the last camera frame (t.pp): a box each, the followed one highlighted (the picture is drawn over the
+  // whole canvas, so a frame fraction is just a fraction of the canvas)
+  people(tick) {
+    const g = this.g, W = this.c.width, H = this.c.height;
+    const pp = tick && tick.pp, age = tick && tick.pa;
+    if (!pp || !pp.length || age == null || !(age < 1.0)) return;
+    for (const p of pp) {
+      if (!p || p.length < 4) continue;
+      const x0 = Math.min(frac(p[0]), frac(p[2])), x1 = Math.max(frac(p[0]), frac(p[2]));
+      const y0 = Math.min(frac(p[1]), frac(p[3])), y1 = Math.max(frac(p[1]), frac(p[3]));
+      const bx = x0 * W, by = y0 * H, bw = Math.max(1, (x1 - x0) * W), bh = Math.max(1, (y1 - y0) * H);
+      const followed = !!p[7];
+      g.strokeStyle = followed ? P_TARGET : P_MUTED;
+      g.lineWidth = followed ? 2 : 1;
+      g.strokeRect(bx, by, bw, bh);
+      if (!followed || p[4] == null || !Number.isFinite(p[4])) continue;
+      const txt = `${p[4].toFixed(1)} m`;
+      g.font = "600 13px ui-monospace, Menlo, monospace";
+      const tw = g.measureText(txt).width;
+      const lx = Math.max(2, Math.min(bx, W - tw - 6)), ly = by > 16 ? by - 4 : by + 14;
+      g.fillStyle = "rgba(5,7,11,.75)"; g.fillRect(lx - 3, ly - 11, tw + 6, 15);
+      g.fillStyle = P_TARGET; g.textAlign = "left"; g.fillText(txt, lx, ly);
+    }
   }
 
   text(s) {

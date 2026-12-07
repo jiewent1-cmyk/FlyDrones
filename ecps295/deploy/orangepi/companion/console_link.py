@@ -54,7 +54,9 @@ governor, so everything downstream still applies: governor limits, ceiling, floo
           pilot's target layer shapes after the governor: search by turning on the spot, approach through the
           waypoint layer to standoff_m in front of the ArUco marker, hover facing it. Needs the runtime's target
           layer and a marker detector (hw config marker.enabled). The command again starts a fresh search; any
-          other guidance command (GOTO included: one waypoint layer) stops the tracker
+          other guidance command (GOTO included: one waypoint layer) stops the tracker. With hw config
+          person.enabled + person.follow (2026-12-06, ecps_person.PersonFollow) TRACK follows a person instead:
+          search, face them, keep standoff_m away (never under 1.5 m), back off from anyone who comes near
   RTL     (2026-10-22) return to the take-off point and land (EcpsPilot.rtl_start): the brain's command, which the
           pilot's rtl and waypoint layers steer home; there it hovers settle_s and requests LAND. Started from the
           console, or by the pilot itself (battery below rtl.battery_pct: the console follows into RTL). Any other
@@ -399,6 +401,8 @@ class Operator:
         if not self.trk:
             return "no target tracking in this runtime (EcpsPilot.track_start)"
         if getattr(self.pilot.target, "source", None) is None:
+            if getattr(self.pilot.target, "kind", "") == "person":
+                return "no person detector (hw config person.enabled, model file, camera)"
             return "no marker detector (hw config marker.enabled, camera)"
         return ""
 
@@ -1378,16 +1382,31 @@ class ConsoleLink:
         return d
 
     def _track_json(self) -> dict:
-        """The target layer while it runs (state, marker estimate n / e / up, goal, fixes, seconds in the state) and the
-        detector's latest marker if seen in the last second: [id, range m, bearing deg, age s, below the camera m]."""
+        """The target layer while it runs (state, target estimate n / e / up, goal, fixes, seconds in the state) and the
+        detector's latest marker if seen in the last second: [id, range m, bearing deg, age s, below the camera m].
+        Person following (2026-12-06): trk.k = "person"; pp = the people in the detector's last frame (also when the
+        layer is off or TRACK is on the marker): [x0, y0, x1, y1 as fractions of the frame, range m or null, bearing
+        deg, score, 1 for the followed one], pa = that frame's age s."""
         out = {}
         tg = self.pilot.target
         st = tg.state
+        person = getattr(tg, "kind", "") == "person"
         if st != "OFF":
             est, goal, t = tg.est, tg.goal, getattr(self.pilot, "_t", None)
             out["trk"] = {"st": st, "est": None if est is None else [_r(est[0]), _r(est[1]), _r(tg.est_z, 2)],
                           "goal": None if goal is None else [_r(goal[0]), _r(goal[1])], "fx": tg.fixes,
-                          "ts": None if t is None else _r(t - tg.t_state, 1)}
+                          "ts": None if t is None else _r(t - tg.t_state, 1), **({"k": "person"} if person else {})}
+        ps = getattr(self.pilot, "person_src", None)
+        if ps is not None:
+            obs, stamp = ps.latest_all()
+            age = time.monotonic() - stamp if stamp else None
+            if age is not None and age < 1.0:
+                mine = tg.console_det() if person else None  # the followed person's last match; its lock number marks the box
+                out["pp"] = [[*(round(float(v), 3) for v in o.box), _r(o.range_m, 2), _r(o.bearing_deg, 1), round(float(o.score), 2),
+                              int(mine is not None and o.track > 0 and o.track == mine.track)] for o in obs[:6]]
+                out["pa"] = round(age, 2)
+        if person:
+            return out
         src = getattr(tg, "source", None)
         det = src.latest()[0] if src is not None else None
         age = None if det is None else time.monotonic() - det.stamp
@@ -1396,7 +1415,8 @@ class ConsoleLink:
         return out
 
     def _marker_json(self):
-        """The marker detector for the console (None: no target layer in this runtime)."""
+        """The target detector for the console (None: no target layer in this runtime); kind "person" when TRACK
+        follows a person."""
         if not self.ops.trk:
             return None
         tg = self.pilot.target
@@ -1404,8 +1424,9 @@ class ConsoleLink:
         det = getattr(src, "detector", None)
         return {"detector": None if src is None else str(getattr(src, "status", ""))[:40], "frames": getattr(src, "frames", 0),
                 "hits": getattr(src, "hits", 0), "errors": getattr(src, "errors", 0), "id": getattr(det, "marker_id", None),
-                "size_m": getattr(det, "size", None), "standoff_m": getattr(tg, "standoff", None),
-                "search_s": getattr(tg, "search_s", None)}
+                "size_m": getattr(det, "size", None) if getattr(tg, "kind", "") != "person" else None,
+                "standoff_m": getattr(tg, "standoff", None), "search_s": getattr(tg, "search_s", None),
+                **({"kind": "person"} if getattr(tg, "kind", "") == "person" else {})}
 
     def _brain_bin(self, counts, vision) -> bytes:
         cnt = np.minimum(np.asarray(counts), 255).astype(np.uint8)

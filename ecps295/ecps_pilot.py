@@ -27,6 +27,8 @@ waypoints  (optional, 2026-10-17) goal bias for waypoint flight: points are loca
 target  (2026-10-18) ArUco target tracking (ecps_target.TargetTrack): off until track_start() (ground console TRACK);
         it searches on the spot, sets the waypoint goal standoff_m short of the marker and keeps moving it with the
         marker, then hovers facing it. It runs before the waypoint layer, so everything after it still applies.
+        2026-12-06: the companion may put ecps_person.PersonFollow in this slot (hw config person.enabled): TRACK then
+        follows a person seen by the camera (face them, keep standoff_m, back off from anyone near), same place in the stack.
 rtl     (2026-10-22, optional `rtl:`) return to the take-off point and land: rtl_start() (ground console RTL, console
         link lost, or the battery below rtl.battery_pct) flies home through the waypoint layer (brain escapes, fence
         turn and range shield still apply), hovers settle_s on the point, then requests LAND from the FC (the FC lands

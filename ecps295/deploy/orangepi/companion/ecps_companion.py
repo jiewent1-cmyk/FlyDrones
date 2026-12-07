@@ -22,6 +22,9 @@ back; see console_link.py. Without a console connected the control path is uncha
 Target tracking (2026-10-18, optional): hw config `marker.enabled` starts an ArUco detector thread on the A55 cores
 (ecps295/ecps_target.py) on the full camera frame; the console's TRACK mode (or --track, tests) starts the pilot's
 target layer: search, fly to standoff_m in front of the marker, hover facing it.
+Person following (2026-12-06, optional): hw config `person.enabled` starts the person detector (ecps295/ecps_person.py,
+a small network on the A55 cores, in a child process with person.process); with person.follow the console's TRACK
+follows a person in place of the marker: search, face them, keep standoff_m away. Needs the model file (person.model).
 """
 
 from __future__ import annotations
@@ -211,7 +214,28 @@ ga_on = bool(getattr(getattr(pilot, "gps_anchor", None), "enabled", False))
 if ga_on:
     drone.gps_stream_hz = float(hw["gps_anchor"].get("stream_hz", 5.0))  # requested with the next stream request
     print(f"ecps_companion: GPS anchor on ({hw['gps_anchor']})", flush=True)
-if mk_cfg.get("enabled") and cam is not None and hasattr(pilot, "target"):
+person = None  # 2026-12-06 person detection and following (ecps295/ecps_person.py): hw config `person:`
+ps_cfg = dict(hw.get("person") or {})
+ps_follow = False
+if ps_cfg.get("enabled") and cam is not None and hasattr(pilot, "target"):
+    from ecps_person import Lens, PersonFollow, PersonThread, make_detector
+
+    try:  # the model file is not in the repository: without it the detector does not start and TRACK stays as it was
+        ps_det = make_detector(ps_cfg)
+    except Exception as e:  # noqa: BLE001
+        print(f"ecps_companion: person.enabled but the detector did not start ({type(e).__name__}: {e})", flush=True)
+    else:
+        person = PersonThread(lambda: (cam.last_bgr, cam.stamp), ps_det, Lens(**(ps_cfg.get("lens") or {})),
+                              **{k: ps_cfg[k] for k in ("hz", "cpus", "band", "zoom", "min_side", "wide_every", "height_m", "shoulder_m") if k in ps_cfg}).start()
+        pilot.person_src = person  # the console shows who the camera sees, followed or not
+        ps_follow = bool(ps_cfg.get("follow", True))
+        if ps_follow:  # the console's TRACK follows a person; the ArUco layer is replaced (landmarks keep their detector)
+            pilot.target = PersonFollow(ps_cfg.get("layer") or {})
+            pilot.target.on_event = pilot._event
+            pilot.target.source = person
+        print(f"ecps_companion: person detector on ({ps_cfg.get('kind', 'nanodet')} {ps_cfg.get('size', 320)} px, "
+              f"{'child process' if ps_cfg.get('process') else 'in process'}, TRACK {'follows a person' if ps_follow else 'stays on the marker'})", flush=True)
+if mk_cfg.get("enabled") and cam is not None and hasattr(pilot, "target") and (lm_on or not ps_follow):
     from ecps_target import MarkerDetector, MarkerThread
 
     # full-resolution frame (camera.py keeps it as last_bgr); the detector thread moves itself to the A55 cores.
@@ -219,11 +243,27 @@ if mk_cfg.get("enabled") and cam is not None and hasattr(pilot, "target"):
     det_cfg = dict(mk_cfg, marker_id=None) if lm_on else mk_cfg
     marker = MarkerThread(lambda: (cam.last_bgr, cam.stamp), MarkerDetector(**det_cfg), hz=float(mk_cfg.get("hz", 10)),
                           cpus=str(mk_cfg.get("cpus", "0-5")), target_id=mk_cfg.get("marker_id")).start()
-    pilot.target.source = marker
+    if not ps_follow:
+        pilot.target.source = marker
     if lm_on:
         pilot.landmark.source = marker
 elif lm_on:
     print("ecps_companion: landmark.enabled but no marker detector (marker.enabled, camera): no position fix", flush=True)
+trk_src = person if ps_follow else marker  # what TRACK runs on (None: no tracking in this run)
+
+
+def person_row(th) -> dict:
+    """ticks.csv: what the person detector saw in its last frame (people, the nearest one's distance and the rule
+    that gave it, the window it looked through)."""
+    obs, stamp = th.latest_all()
+    near = min((o for o in obs if o.range_m is not None), key=lambda o: o.range_m, default=None)
+    w = th.window
+    return {"ps_n": len(obs), "ps_age": round(time.monotonic() - stamp, 2) if stamp else "",
+            "ps_near": round(near.range_m, 2) if near is not None else "", "ps_how": near.how if near is not None else "",
+            "ps_bearing": round(near.bearing_deg, 1) if near is not None else "", "ps_score": round(near.score, 2) if near is not None else "",
+            "ps_win": w[2] if w else ""}
+
+
 HZ = float(cfg["control"]["hz"])
 DT = 1.0 / HZ
 # Brain dt bound (2026-10-16): the brain simulates the wall time since the last tick, so one overrun makes the next tick
@@ -331,6 +371,12 @@ if a.sitl and isinstance(drone, RealDrone):
 elif a.mode == "guided" and isinstance(drone, RealDrone):
     drone.verify_flight_parameters(str(ROOT / "config" / "fc_flight.parm"))
 T0 = time.monotonic()
+frame_log = None  # 2026-12-06 full-resolution frames of the run (frame_log.py); off unless hw frame_log.enabled
+if (hw.get("frame_log") or {}).get("enabled") and cam is not None:
+    from frame_log import FrameLog
+
+    frame_log = FrameLog(lambda: (cam.last_bgr, cam.stamp), out, armed=drone.armed, **{k: v for k, v in hw["frame_log"].items() if k != "enabled"}).start()
+    print(f"ecps_companion: frame log on ({hw['frame_log']})", flush=True)
 print("warming up the brain...", flush=True)
 pilot.warmup(pilot.decoder.settle_s + 0.1, DT)
 w = None
@@ -368,7 +414,7 @@ try:
             events.append((round(now - T0, 2), "companion in control" if inc else "control released"))
             print(f"[{now - T0:7.1f}] {'IN CONTROL (GUIDED, armed)' if inc else 'control released'}", flush=True)
             was_in = inc
-        if a.track and marker is not None and inc and not was_track:
+        if a.track and trk_src is not None and inc and not was_track:
             pilot.track_start()  # tests: track from every hand-over (the console's TRACK does this otherwise)
         was_track = inc
         if a.rtl_after > 0:
@@ -382,7 +428,7 @@ try:
         else:
             control_s += dt
         pilot.wp_active = inc  # waypoints only advance under our control; the pilot's flying pauses the mission
-        if getattr(pilot, "wp_on", False) or (marker is not None and pilot.target.active) or getattr(pilot, "rtl_state", "OFF") != "OFF":
+        if getattr(pilot, "wp_on", False) or (trk_src is not None and pilot.target.active) or getattr(pilot, "rtl_state", "OFF") != "OFF":
             for ev in pilot.watchdog_events[wp_seen[0]:]:
                 if ev[1].startswith(("waypoint", "target", "rtl")):  # tell the pilot (Mission Planner / OSD)
                     print(f"[{now - T0:7.1f}] {ev[1]}", flush=True)
@@ -427,10 +473,11 @@ try:
             "note": cmd.note,
             "guard": getattr(drone, "guard_note", "") or (drone.height_guard.note() if hasattr(drone, "height_guard") else ""),
             **({"trk_state": pilot.target.state,
-                "trk_range": round(pilot.target.last_det.range_m, 3) if pilot.target.last_det is not None else "",
+                "trk_range": round(pilot.target.last_det.range_m, 3) if getattr(pilot.target.last_det, "range_m", None) is not None else "",
                 "trk_bearing": round(pilot.target.last_det.bearing_deg, 1) if pilot.target.last_det is not None else "",
                 "trk_n": round(pilot.target.est[0], 3) if pilot.target.est is not None else "",
-                "trk_e": round(pilot.target.est[1], 3) if pilot.target.est is not None else ""} if marker is not None else {}),
+                "trk_e": round(pilot.target.est[1], 3) if pilot.target.est is not None else ""} if trk_src is not None else {}),
+            **(person_row(person) if person is not None else {}),
             "rtl": getattr(pilot, "rtl_state", ""),
             **({"lm_dn": round(pilot.landmark.offset[0], 3), "lm_de": round(pilot.landmark.offset[1], 3), "lm_fixes": pilot.landmark.fixes}
                if lm_on else {}),
@@ -480,7 +527,7 @@ finally:
         pass
     if isinstance(drone, RealDrone):
         drone.stop_heartbeat()  # let FS_GCS_TIMEOUT take effect after shutdown
-    sensors = [x for x in [marker, cam, *tofs.values()] if x is not None]
+    sensors = [x for x in [marker, person, frame_log, cam, *tofs.values()] if x is not None]
     for s in sensors:  # signal every thread first so their join timeouts overlap (systemd TimeoutStopSec)
         ev = getattr(s, "_stop", None)
         if ev is not None:
@@ -540,6 +587,12 @@ summary = {
     "marker": {"frames": marker.frames, "hits": marker.hits, "errors": marker.errors, "status": marker.status,
                "det_ms": pct(marker.det_ms), "fixes": pilot.target.fixes, "state": pilot.target.state,
                "est": pilot.target.est, "log": pilot.target.log[-100:]} if marker is not None else None,
+    "person": {"frames": person.frames, "hits": person.hits, "hinted": person.hinted, "errors": person.errors, "status": person.status,
+               "frame_ms": pct(person.det_ms), "net_ms": pct(getattr(person.detector, "ms", [])),
+               "restarts": getattr(person.detector, "restarts", 0), "follow": ps_follow,
+               **({"fixes": pilot.target.fixes, "locks": pilot.target.locks, "state": pilot.target.state, "est": pilot.target.est,
+                   "log": pilot.target.log[-100:]} if ps_follow else {})} if person is not None else None,
+    "frame_log": frame_log.summary() if frame_log is not None else None,
     "landmark": pilot.landmark.summary() if lm_on else None,
     "gps_anchor": pilot.gps_anchor.summary() if ga_on else None,
     "rtl": [e for e in pilot.watchdog_events if e[1].startswith("rtl")][-50:],

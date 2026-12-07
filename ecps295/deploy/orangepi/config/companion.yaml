@@ -98,10 +98,40 @@ marker:                       # ArUco target tracking (ecps295/ecps_target.py, 2
   dictionary: 4x4_50          # print with cv2.aruco.generateImageMarker, white border >= 1 cell
   marker_id: 7                # null = any id
   size_m: 0.15                # BENCH: printed black square side
-  hfov_deg: 70.0              # BENCH: calibrate (checkerboard), or set K / dist
+  hfov_deg: 70.0              # BENCH: calibrate (checkerboard), or set K / dist. 2026-12-06: the yaw turns of the 12-03
+                              # flights put this camera at 129 deg across with barrel distortion (person.lens), so
+                              # marker ranges with 70 deg would read about 2.2 times too far. Not changed here: K /
+                              # dist from a checkerboard is the fix, and TRACK on a marker has not been flown
   pitch_deg: 12.0             # camera nose-down mount
   hz: 10                      # ~26 ms per 640x480 frame on one A55 core (2026-10-18)
   cpus: "0-5"                 # A55; the brain keeps the A76 cores
+
+person:                       # person detection and following (ecps295/ecps_person.py, 2026-12-06)
+  enabled: false              # NOT FLOWN YET, and the Pi's time per frame is not measured. Needs the model file
+  follow: true                # true: the console's TRACK follows a person in place of the ArUco marker
+                              # false: detect and show people on the console only (TRACK stays on the marker)
+  model: /opt/ecps295/models/nanodet-plus-m_320.onnx   # not in the repository: see deploy/orangepi/README.md
+  kind: nanodet               # output layout: nanodet | yolox
+  size: 320                   # network input, square (the model file's)
+  score: 0.35                 # boxes below this are dropped
+  process: true               # the network runs in a child process on `cpus` with `threads` OpenCV threads
+  cpus: "0-5"                 # A55; the brain keeps the A76 cores
+  threads: 4
+  hz: 5                       # frames per second asked for; slower if a frame takes longer
+  lens: {f_frac: 0.32, k: 0.8, pitch_deg: 12.0}   # measured 12-06 on the 12-03 flights: 129 deg across. pitch: BENCH
+  layer:
+    standoff_m: 2.0           # distance kept to the followed person; never under 1.5 m (ecps_person.MIN_STANDOFF_M)
+    near_m: 1.2               # anyone ahead and nearer: back off (0.15 m/s) and report
+    search_s: 40
+    height_m: 1.7             # assumed body height: a 1.5 m person reads 13 % far, a 1.9 m person 11 % near
+
+frame_log:                    # full-resolution frames of a run for offline detector work (companion/frame_log.py, 2026-12-06)
+  enabled: false              # <run dir>/frames/*.jpg + frames.csv; the frames show people: keep them out of the repository
+  hz: 2
+  quality: 85
+  max_mb: 300                 # about 30 min at 2 Hz
+  armed_only: true
+  cpus: "0-5"
 
 landmark:                     # 2026-10-22 position fix from fixed ArUco markers (ecps295/ecps_landmark.py); needs marker.enabled
   enabled: false              # BENCH: print the markers at marker.size_m, fix them to walls / boxes, then turn on
