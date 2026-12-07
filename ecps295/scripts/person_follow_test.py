@@ -223,6 +223,37 @@ check("D3 a box cut by the frame's side edge is a bound on the person's place, n
       abs(e_cut) < 0.01 and abs(v_cut) < 0.01 and abs(e_out + e_free) < 1e-6 and abs(e_free - e_old) < 1e-9 and e_free > 0.08 and pulled("r", -15.0)[0] > -0.01,
       f"estimate moved {e_cut:+.3f} m toward the middle of the frame, speed {v_cut:+.2f} m/s (as it was: {e_old:+.3f} m, {v_old:+.2f} m/s); away from it {e_out:+.3f} m")
 
+# Q: the first post-occlusion height reading jumps outside the range gate after a top-cut feet reading.
+def walkoff_matches(*, cut="t", bearing=0.0, same_colour=True, crowded=False, gap=0.2):
+    tg = make_pilot().target
+    tg.state, tg._locked = "FOLLOW", True
+    tg.est = tg._fix_ne = (0.87, 0.0)
+    tg._est_t = tg._r_t = 10.0
+    tg._lock_r = 0.82
+    tmpl = np.eye(2, dtype=np.float32)
+    tg._tmpl = tmpl[0]
+    tg.last_det = P.PersonObs(10.0, 0, 33, -40, 25, 0.8, (0, 0, 0.3, 1), cut=cut,
+                               feat=tmpl[0], range_m=0.82, how="feet")
+    matches = []
+    for stamp, rng in ((10.2, 1.45), (10.2 + gap, 1.6)):
+        obs = P.PersonObs(stamp, bearing, 33, -40, 25, 0.8, (0, 0, 0.3, 1),
+                          feat=tmpl[0 if same_colour else 1], range_m=rng, how="height")
+        seen = [(obs, math.radians(bearing), rng)]
+        if crowded:
+            other = P.PersonObs(stamp, 0, 33, -40, 25, 0.8, (0, 0, 0.3, 1), feat=tmpl[1], range_m=0.5)
+            seen.append((other, 0.0, other.range_m))
+        matches.append(tg._match(seen, 0.0, 0.0, stamp))
+    return matches, math.hypot(*tg.est), tg.vel
+
+
+matches, rng, vel = walkoff_matches()
+check("Q close walk-off: two aligned far readings restore the range without a speed jump",
+      matches == [False, True] and abs(rng - 1.6) < 0.01 and vel == (0.0, 0.0),
+      f"matched {matches}, estimated range {rng:.2f} m, velocity {vel}")
+check("Q walk-off recovery requires a recent top-cut feet reading and one consistent box",
+      all(walkoff_matches(**kwargs)[0] == [False, False] for kwargs in (
+          {"cut": ""}, {"bearing": 25.0}, {"same_colour": False}, {"crowded": True}, {"gap": 1.0})))
+
 # E: a person outside the fence (the pilot beyond the net): faced from inside the fence margin
 p, tr, th = fly([Person((4.5, 1.0))], 50, fence=2.0)
 rmax = max(math.hypot(a.x, a.y) for a in tr)
