@@ -157,7 +157,17 @@ def v5(seed: int = 7, grid: tuple[int, int] = V5_GRID, loom_patches: tuple[int, 
     return c
 
 
-VARIANTS = {"v2": v2, "v3": v3, "v4": v4, "v5": v5}
+def v5g(seed: int = 7) -> Connectome:
+    """Control for v5 (2026-12-07): the 12 x 16 eye of v5, but LPLC2 / LC4 without per-patch weights (they read the
+    global loom / loom_speed in configs s7_w2map_v5g.yaml and v5g.yaml). v5 vs v5g isolates the retinotopic looming
+    pathway from the denser grid."""
+    c = v5(seed, loom_patches=None)
+    c.name = "minifly-ecps-v5g"
+    c.meta = {**c.meta, "variant": "v5g", "notes": "v5 grid, global looming (no per-patch LPLC2/LC4 weights)"}
+    return c
+
+
+VARIANTS = {"v2": v2, "v3": v3, "v4": v4, "v5": v5, "v5g": v5g}
 
 if __name__ == "__main__":
     ap = argparse.ArgumentParser()
@@ -165,7 +175,12 @@ if __name__ == "__main__":
     ap.add_argument("--out", required=True)
     a = ap.parse_args()
     con = VARIANTS[a.variant]()
-    base = build_minifly(7, grid=V5_GRID, loom_patches=V5_PATCHES) if a.variant == "v5" else build_minifly(7)
+    if a.variant == "v5":
+        base = build_minifly(7, grid=V5_GRID, loom_patches=V5_PATCHES)
+    elif a.variant == "v5g":
+        base = build_minifly(7, grid=V5_GRID)
+    else:
+        base = build_minifly(7)
     same = (con.weights[: base.n, : base.n] != base.weights).nnz == 0
     print(con.summary())
     print(

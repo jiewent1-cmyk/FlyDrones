@@ -55,3 +55,13 @@ p50 v4 0.62 ms, v5 1.52 ms; retina p50 0.90 ms -> 3.09 ms. Twin episode wall tim
     PYTHONPATH=src:ecps295 python3 -m pytest -q tests/test_brain_v5.py
     cd ecps295 && PYTHONPATH=../src:. python3 experiments/brain_v5_20261207/twin_smoke.py --procs 6
     cd ecps295 && PYTHONPATH=../src:. python3 experiments/brain_v5_20261207/twin_smoke.py --report
+
+## Twin ablation (2026-12-07, Mac mini; `tune_ablate.py`, `results/ablate1.jsonl`, `results/ablate1_report.txt`)
+One change at a time against v5 (c3383db), lowbox_s0..31, 90 s, shield on and vision only, 384 episodes. Seeds 0..15 of
+v4 / v5 reproduce `twin_smoke.jsonl` exactly (64 of 64 records, Mac vs Mac mini). Shield on: 0 contacts in every arm;
+shield clamp ticks v4 2199, v5 1630 (the 16-world "doubling" of twin_smoke was small-sample noise: clamps come from a
+few hard worlds). Vision only, contact runs / contacts: v4 4 / 6, v5 6 / 10, v5 global looming 4 / 9, near gain 2.0
+4 / 7, local floor 0.14 5 / 20 (worse: later looming), bottom-row weight 0.4 5 / 9. No arm clearly better than v5:
+v5 goes to Gazebo unchanged, with the global-looming control v5g (`my_minifly.py v5g`).
+
+## Gazebo validation (ROG): `PREREG.md`, `make_configs.py` (v5, v5g, s7_w2map_v5g, ToF-range variants), `gen_queues.py`
