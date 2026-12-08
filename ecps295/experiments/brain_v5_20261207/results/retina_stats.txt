@@ -1,0 +1,43 @@
+# retina_stats.py 4 60 (2026-12-07, final s7_w2map_v5): s7_w2map v4 flights on lowbox_s0..3 (60 s, flow_dr(k), seed k),
+# every pose re-rendered: v4_96 = twin 96x72 -> v4 retina, v4_192 = 192x144 -> v4 retina (resizes to 96), v5 = 192x144 -> v5 retina
+# values: mean over ticks of the per-tick mean over both eyes; p95 over ticks
+world 0: 1232 frames, contacts 0 escapes 4
+world 1: 1232 frames, contacts 0 escapes 5
+world 2: 1232 frames, contacts 0 escapes 6
+world 3: 1232 frames, contacts 0 escapes 4
+feature                             v4_96                 v4_192                     v5
+blank                  0.0030 p95  0.0000     0.0041 p95  0.0000     0.0062 p95  0.0000
+blank_frac             0.1939 p95  0.4167     0.1636 p95  0.3333     0.1652 p95  0.4167
+brightness             0.7250 p95  0.7603     0.7355 p95  0.7642     0.7355 p95  0.7643
+btf                    0.1041 p95  0.3475     0.0979 p95  0.3406     0.0821 p95  0.2778
+down                   0.0901 p95  0.1805     0.0855 p95  0.1688     0.0755 p95  0.1483
+expansion             -0.0107 p95  0.0341    -0.0085 p95  0.0341    -0.0050 p95  0.0354
+ftb                    0.1135 p95  0.3205     0.1086 p95  0.3139     0.1085 p95  0.2844
+loom                   0.0036 p95  0.0000     0.0031 p95  0.0000     0.0028 p95  0.0000
+loom_local                                                           0.0148 p95  0.0683
+loom_local_max                                                       0.2432 p95  1.0000
+loom_local_on                                                        0.0313 p95  0.1250
+loom_max               0.0046 p95  0.0000     0.0042 p95  0.0000     0.0034 p95  0.0000
+loom_speed             0.0039 p95  0.0000     0.0031 p95  0.0000     0.0027 p95  0.0000
+loom_speed_local                                                     0.0168 p95  0.0833
+near                   0.0204 p95  0.1244     0.0293 p95  0.1782     0.0412 p95  0.2416
+near_f                 0.0200 p95  0.1782     0.0258 p95  0.1841     0.0383 p95  0.2073
+rotation              -0.0402 p95  0.5562    -0.0451 p95  0.6591    -0.0556 p95  0.5764
+up                     0.0628 p95  0.1766     0.0587 p95  0.1653     0.0540 p95  0.1556
+vertical              -0.0336 p95  0.1026    -0.0327 p95  0.0954    -0.0434 p95  0.1227
+corr v4_192~v5 ftb          0.914  ratio of means 1.000
+corr v4_192~v5 btf          0.944  ratio of means 0.838
+corr v4_192~v5 up           0.927  ratio of means 0.921
+corr v4_192~v5 down         0.919  ratio of means 0.882
+corr v4_192~v5 rotation     0.944  ratio of means 1.233
+corr v4_192~v5 vertical     0.943  ratio of means 1.326
+corr v4_192~v5 expansion    0.947  ratio of means 0.583
+corr v4_192~v5 loom         0.884  ratio of means 0.901
+corr v4_192~v5 blank_frac   0.571  ratio of means 1.009
+corr v4_192~v5 near_f       0.814  ratio of means 1.486
+v4_96   loom   on-fraction 0.029  >0.5 0.001
+v4_192  loom   on-fraction 0.027  >0.5 0.001
+v5      loom   on-fraction 0.026  >0.5 0.001
+v4_96   blank  on-fraction 0.006  >0.5 0.000
+v4_192  blank  on-fraction 0.008  >0.5 0.001
+v5      blank  on-fraction 0.014  >0.5 0.007

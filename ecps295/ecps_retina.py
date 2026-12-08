@@ -97,6 +97,7 @@ class EcpsRetina(Retina):
         dt = 1.0 / self.blank_hz
         self._eff_turn = max(abs(self.yaw_rate_dps) / 100.0, self._eff_turn * float(np.exp(-dt / max(self.eff_tau, 1e-3))))
         self.loom_floor = self._floor0 + self.eff_a * abs(self.fwd_cmd) + self.eff_b * self._eff_turn
+        self.loom_floor_add = self.loom_floor - self._floor0  # v5 per-patch looming (vision.local) rises with it
         self.blank_min = self._blank_min0 + self.eff_c * self._eff_turn
 
     def _ventral_feature(self, vf) -> None:

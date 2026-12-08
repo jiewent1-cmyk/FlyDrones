@@ -342,6 +342,7 @@ class TwinDrone(Drone):
         jit_tau: float = 0.5,
         ood_drift: float | None = None,
         ood_gust: float | None = None,
+        cam_size: tuple[int, int] = (96, 72),
     ):
         self.world = world
         self.pos = np.array(start, dtype=float)
@@ -356,7 +357,9 @@ class TwinDrone(Drone):
         import os
 
         ss = int(os.environ.get("TWIN_SS", 1))
-        self.cam = camera or TwinCamera(96 * ss, 72 * ss, seed=seed)
+        # cam_size = the retina's input size (cfg vision width x height): 96 x 72 for v4 (the frame the Retina resizes to),
+        # 192 x 144 for v5 (the bridge / companion frame, used as it is)
+        self.cam = camera or TwinCamera(int(cam_size[0]) * ss, int(cam_size[1]) * ss, seed=seed)
         self.cam.supersample = ss
         self.queue = [FlightCommand()] * (cmd_delay_ticks + 1)
         self.flying = False

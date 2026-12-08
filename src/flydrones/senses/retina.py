@@ -70,33 +70,92 @@ def box_blur(img: np.ndarray, r: int) -> np.ndarray:
     return ((c[k:, k:] - c[:-k, k:] - c[k:, :-k] + c[:-k, :-k]) / (k * k)).astype(np.float32)
 
 
+LOCAL_DEFAULT = {"patches": (3, 4), "floor": 0.04, "gain": 8.0, "ema": 0.5, "speed_gain": 3.0}
+
+
 class Retina:
     def __init__(self, width: int = 96, height: int = 72, grid: tuple[int, int] = (6, 8), flow_gain: float = 1.2,
-                 loom_gain: float = 5.0, blur: int = 1, loom_floor: float = 0.05):
+                 loom_gain: float = 5.0, blur: int = 1, loom_floor: float = 0.05, flow_clip: float = 3.0,
+                 local: dict | None = None, lk_reg: float = 1e-4):
         self.w, self.h = int(width) // 2 * 2, int(height)
         self.rows, self.cols = int(grid[0]), int(grid[1])
         self.flow_gain = float(flow_gain)
+        self.flow_clip = float(flow_clip)  # px/frame; 3 at 96 px wide (v4)
+        self.lk_reg = float(lk_reg)  # Lucas-Kanade regulariser on the per-cell gradient sums (1e-4 at 96 x 72)
         self.loom_gain = float(loom_gain)
         self.loom_floor = float(loom_floor)
         self.blur = int(blur)
         self.prev: np.ndarray | None = None
         self.prev_exp = {"L": 0.0, "R": 0.0}
         self._loom_ema: float | None = None
+        # MiniFly v5 retinotopic looming (vision.local, off unless given): the same expansion fit as the global `loom`,
+        # inside each patch of a (patch rows x patch cols) grid per eye -> `loom_local` / `loom_speed_local` grids of
+        # that shape (LPLC2 / LC4 neurons map onto patches through the encoder's usual k * cells // n).
+        self.local: dict | None = None
+        if local:
+            lc = {**LOCAL_DEFAULT, **local}
+            pr, pc = (int(x) for x in lc["patches"])
+            if self.rows % pr or self.cols % pc:
+                raise ValueError(f"vision.local.patches {pr}x{pc} must divide the grid {self.rows}x{self.cols}")
+            self.local = {"patches": (pr, pc), "floor": float(lc["floor"]), "gain": float(lc["gain"]),
+                          "ema": float(lc["ema"]), "speed_gain": float(lc["speed_gain"])}
+        self.loom_floor_add = 0.0  # set by EcpsRetina's efference copy; added to the local floor as to the global one
+        self._local_ema: dict[str, np.ndarray] | None = None
+        self._local_prev: dict[str, np.ndarray] | None = None
 
     @classmethod
     def from_config(cls, cfg: dict) -> Retina:
         v = cfg.get("vision", {})
         return cls(v.get("width", 96), v.get("height", 72), tuple(v.get("grid", (6, 8))), v.get("flow_gain", 1.2),
-                   v.get("loom_gain", 5.0), v.get("blur", 1), v.get("loom_floor", 0.05))
+                   v.get("loom_gain", 5.0), v.get("blur", 1), v.get("loom_floor", 0.05), v.get("flow_clip", 3.0),
+                   v.get("local"), v.get("lk_reg", 1e-4))
 
     def reset(self) -> None:
         self.prev = None
         self._loom_ema = None
+        self._local_ema = None
+        self._local_prev = None
+
+    def _zero_grids(self) -> dict[str, np.ndarray]:
+        zero = np.zeros((self.rows, self.cols), np.float32)
+        grids = {f: zero for f in FEATURES}
+        if self.local:
+            zl = np.zeros(self.local["patches"], np.float32)
+            grids.update({"loom_local": zl, "loom_speed_local": zl})
+        return grids
+
+    def _local_loom(self, vx: np.ndarray, vy: np.ndarray, texture: np.ndarray) -> dict[str, dict]:
+        """Per eye: (patch rows, patch cols) looming level and its rise, as `loom` / `loom_speed` but per patch."""
+        lc = self.local
+        pr, pc = lc["patches"]
+        ph, pw = self.rows // pr, self.cols // pc
+        exp = {}
+        for eye, c0 in (("L", 0), ("R", self.cols)):
+            e = np.zeros((pr, pc), np.float32)
+            for i in range(pr):
+                for j in range(pc):
+                    rs, cs = slice(i * ph, (i + 1) * ph), slice(c0 + j * pw, c0 + (j + 1) * pw)
+                    e[i, j] = _expansion(vx[rs, cs], vy[rs, cs], texture[rs, cs])
+            exp[eye] = e
+        if self._local_ema is None:
+            self._local_ema = {k: v.copy() for k, v in exp.items()}
+        else:
+            a = lc["ema"]
+            self._local_ema = {k: (1 - a) * self._local_ema[k] + a * exp[k] for k in exp}
+        out = {}
+        floor = lc["floor"] + self.loom_floor_add
+        if self._local_prev is None:
+            self._local_prev = {e: np.zeros((pr, pc), np.float32) for e in "LR"}
+        for eye in "LR":
+            lv = np.clip((self._local_ema[eye] - floor) * lc["gain"], 0, 1).astype(np.float32)
+            sp = np.clip((lv - self._local_prev[eye]) * lc["speed_gain"], 0, 1).astype(np.float32)
+            self._local_prev[eye] = 0.7 * self._local_prev[eye] + 0.3 * lv
+            out[eye] = {"loom_local": lv, "loom_speed_local": sp}
+        return out
 
     def encode(self, frame: np.ndarray | None) -> VisualFrame:
         if frame is None:
-            zero = np.zeros((self.rows, self.cols), np.float32)
-            return VisualFrame({e: EyeFeatures({f: zero for f in FEATURES}) for e in "LR"})
+            return VisualFrame({e: EyeFeatures(self._zero_grids()) for e in "LR"})
         img = box_blur(resize(to_gray(frame), self.w, self.h), self.blur)
         prev = self.prev if self.prev is not None and self.prev.shape == img.shape else img
         self.prev = img
@@ -113,8 +172,8 @@ class Retina:
             return a.reshape(self.rows, rh, ncols, cw).transpose(0, 2, 1, 3).reshape(self.rows, ncols, -1)
 
         ix, iy, it = cells(Ix), cells(Iy), cells(It)
-        sxx = (ix * ix).sum(-1) + 1e-4
-        syy = (iy * iy).sum(-1) + 1e-4
+        sxx = (ix * ix).sum(-1) + self.lk_reg
+        syy = (iy * iy).sum(-1) + self.lk_reg
         sxy = (ix * iy).sum(-1)
         sxt = (ix * it).sum(-1)
         syt = (iy * it).sum(-1)
@@ -123,7 +182,8 @@ class Retina:
         vy = (sxy * sxt - sxx * syt) / det
         energy = sxx + syy
         texture = np.clip(energy / (np.median(energy) + 1e-6), 0, 1)
-        vx, vy = np.clip(vx, -3, 3) * texture, np.clip(vy, -3, 3) * texture
+        fc = self.flow_clip
+        vx, vy = np.clip(vx, -fc, fc) * texture, np.clip(vy, -fc, fc) * texture
         # Looming = expansion of the flow field. Fit vx = a + ex*x and vy = b + ey*y
         # (texture-weighted least squares). Rotation only shifts (a), climbing only
         # stretches one axis, an approaching object stretches both: loom = min(ex, ey).
@@ -135,6 +195,7 @@ class Retina:
         side_l = float(np.clip(0.5 + (exp_l - exp_r) * 2.0, 0.0, 1.0))
         loom_by_eye = {"L": loom_level * min(1.0, 2 * side_l), "R": loom_level * min(1.0, 2 * (1 - side_l))}
         bright = cells(img).mean(-1)
+        local = self._local_loom(vx, vy, texture) if self.local else None
 
         eyes: dict[str, EyeFeatures] = {}
         g = self.flow_gain
@@ -152,6 +213,8 @@ class Retina:
             lv = loom_by_eye[eye]
             grids["loom_speed"] = np.full_like(grids["loom"], np.clip((lv - self.prev_exp[eye]) * 3, 0, 1))
             self.prev_exp[eye] = 0.7 * self.prev_exp[eye] + 0.3 * lv
+            if local is not None:
+                grids.update(local[eye])
             eyes[eye] = EyeFeatures({k: v.astype(np.float32) for k, v in grids.items()})
         exp_total = float(self._loom_ema)
         rot_total = float(vx.mean())

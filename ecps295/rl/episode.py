@@ -120,7 +120,9 @@ def run_episode(
     dyn.update(cfg.get("ecps_drone", {}) or {})
     dyn.update({k: ECPS295_DYN[k] for k in ("tau_xy", "tau_z", "tau_yaw")})
     dyn.update(dyn_over or {})
-    drone = TwinDrone(world, start=(start[0], start[1], 0.05), yaw_deg=yaw_deg, seed=seed, **dyn)
+    vis = cfg.get("vision", {}) or {}
+    cam_size = (int(vis.get("width", 96)), int(vis.get("height", 72)))  # v5: 192 x 144, rendered at the retina's size
+    drone = TwinDrone(world, start=(start[0], start[1], 0.05), yaw_deg=yaw_deg, seed=seed, cam_size=cam_size, **dyn)
     pilot = SimClockPilot(brain, drone, cfg, fence_turn=True, **(cfg.get("ecps_pilot", {}) or {}))
     pilot.retina = EcpsRetina.from_config(cfg)
     pilot.decoder = EcpsDecoder(cfg)

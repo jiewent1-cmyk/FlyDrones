@@ -30,9 +30,35 @@ def _pop(spec: list, name: str, n: int, side: str, sign: float) -> None:
     spec.append((name, n, side, sign))
 
 
-def build_minifly(seed: int = 7) -> Connectome:
+def loom_patch_multipliers(patches: tuple[int, int] = (3, 4), cols: tuple = (0.5, 0.8, 1.1, 1.6),
+                           rows: tuple = (0.8, 1.4, 0.8)) -> dict[str, np.ndarray]:
+    """Per-patch weight of the looming outputs (MiniFly v5), {eye: (patch rows, patch cols)}, mean 1.0 over the patches.
+
+    cols go from the periphery to the midline (frontal field): the L eye's midline is its rightmost patch column, the R
+    eye's its leftmost. rows go top -> bottom (camera pitched down: the middle row is the flight path, the bottom the
+    floor)."""
+    pr, pc = (int(x) for x in patches)
+    if len(cols) != pc or len(rows) != pr:
+        raise ValueError(f"loom multipliers: {len(rows)} rows x {len(cols)} cols for {pr}x{pc} patches")
+    m = np.outer(np.asarray(rows, np.float64), np.asarray(cols, np.float64))
+    m = m / m.mean()
+    return {"L": m, "R": m[:, ::-1].copy()}
+
+
+def build_minifly(seed: int = 7, grid: tuple[int, int] = (GRID_ROWS, GRID_COLS), loom_patches: tuple[int, int] | None = None,
+                  loom_cols: tuple = (0.5, 0.8, 1.1, 1.6), loom_rows: tuple = (0.8, 1.4, 0.8)) -> Connectome:
+    """grid: ommatidia per eye (rows, cols). R1-R6 (2 per cell) and T4a-d (1 per cell) scale with it; every downstream
+    population keeps its size, and the connection probability of each R1-R6 / T4 projection is scaled by
+    (6 x 8) / cells, so the expected number of synapses onto a downstream neuron is the same as with the default grid.
+
+    loom_patches (MiniFly v5): LPLC2 / LC4 become retinotopic. They read `loom_local` / `loom_speed_local` (config inputs;
+    the encoder puts LPLC2 neuron k on patch k * patches // 24, LC4 neuron k on patch k * patches // 12) and the synapse
+    count of each of their outgoing synapses is multiplied by loom_patch_multipliers(...) of the patch (round, min 1).
+    The defaults (6 x 8, None) give the original MiniFly bit for bit (same random draws in the same order)."""
     rng = np.random.default_rng(seed)
-    cells = GRID_ROWS * GRID_COLS
+    grid_rows, grid_cols = int(grid[0]), int(grid[1])
+    cells = grid_rows * grid_cols
+    ps = (GRID_ROWS * GRID_COLS) / cells  # 1.0 for the default grid
     pops: list = []
     for s in ("L", "R"):
         _pop(pops, "R1-R6", 2 * cells, s, -1.0)  # histaminergic
@@ -68,11 +94,14 @@ def build_minifly(seed: int = 7) -> Connectome:
     cols: list[np.ndarray] = []
     vals: list[np.ndarray] = []
 
-    def connect(pre: np.ndarray, post: np.ndarray, syn: float, p: float = 1.0, jitter: float = 0.3) -> None:
+    def connect(pre: np.ndarray, post: np.ndarray, syn: float, p: float = 1.0, jitter: float = 0.3,
+                pre_mult: np.ndarray | None = None) -> None:
         pre, post = np.asarray(pre), np.asarray(post)
         P, Q = np.meshgrid(pre, post)
         mask = rng.random(P.shape) < p
         w = syn * (1 + jitter * rng.standard_normal(P.shape))
+        if pre_mult is not None:  # per presynaptic neuron (v5 looming patches)
+            w = w * np.asarray(pre_mult)[None, :]
         w = np.clip(np.round(w), 1, None)
         rows.append(Q[mask])
         cols.append(P[mask])
@@ -81,18 +110,27 @@ def build_minifly(seed: int = 7) -> Connectome:
     def g(name: str, side: str) -> np.ndarray:
         return index[(name, side)]
 
+    mults = loom_patch_multipliers(loom_patches, loom_cols, loom_rows) if loom_patches else None
+
+    def loom_mult(n: int, side: str) -> np.ndarray | None:
+        """multiplier of each of n looming neurons: neuron k sits on patch k * patches // n (encoder order)"""
+        if mults is None:
+            return None
+        m = mults[side].reshape(-1)
+        return m[(np.arange(n) * m.size) // n]
+
     other = {"L": "R", "R": "L"}
     for s in ("L", "R"):
         o = other[s]
         # --- optic flow -> lobula plate tangential cells
         # HS_s is driven by image motion toward side s (T4a in its own eye is
         # front-to-back; for the right eye that is rightward image motion).
-        connect(g("T4a", s), g("HS", s), 6, p=0.8)
-        connect(g("T4b", s), g("LPi_h", s), 5, p=0.5)
+        connect(g("T4a", s), g("HS", s), 6, p=0.8 * ps)
+        connect(g("T4b", s), g("LPi_h", s), 5, p=0.5 * ps)
         connect(g("LPi_h", s), g("HS", s), 6, p=0.8)
         # VS = "scene moves up" = drone is sinking
-        connect(g("T4c", s), g("VS", s), 5, p=0.8)
-        connect(g("T4d", s), g("LPi_v", s), 5, p=0.6)
+        connect(g("T4c", s), g("VS", s), 5, p=0.8 * ps)
+        connect(g("T4d", s), g("LPi_v", s), 5, p=0.6 * ps)
         connect(g("LPi_v", s), g("VS", s), 4, p=0.6)
 
         # --- HS -> DNg02: motion toward side s raises DNg02_s, lowers DNg02_o
@@ -112,15 +150,18 @@ def build_minifly(seed: int = 7) -> Connectome:
         connect(g("LAL_inh", s), g("DNg02", s), 4, p=0.5)
 
         # --- looming -> escape
-        connect(g("LPLC2", s), g("PVLP", s), 6, p=0.7)
-        connect(g("LC4", s), g("PVLP", s), 5, p=0.6)
-        connect(g("LPLC2", s), g("DNp01", s), 3, p=1.0)
-        connect(g("LC4", s), g("DNp01", s), 3, p=1.0)
+        m_lplc2, m_lc4 = loom_mult(g("LPLC2", s).size, s), loom_mult(g("LC4", s).size, s)
+        connect(g("LPLC2", s), g("PVLP", s), 6, p=0.7, pre_mult=m_lplc2)
+        connect(g("LC4", s), g("PVLP", s), 5, p=0.6, pre_mult=m_lc4)
+        connect(g("LPLC2", s), g("DNp01", s), 3, p=1.0, pre_mult=m_lplc2)
+        connect(g("LC4", s), g("DNp01", s), 3, p=1.0, pre_mult=m_lc4)
         connect(g("PVLP", s), g("DNp03", s), 12, p=0.9)
         connect(g("PVLP", s), g("LAL_inh", s), 2, p=0.4)
 
-        # --- photoreceptor brightness: dorsal light gives a weak lift bias
-        connect(g("R1-R6", s)[: 2 * GRID_COLS], g("PVLP", s), 1, p=0.05)
+        # --- photoreceptor brightness: dorsal light gives a weak lift bias (top sixth of the field: the top row of
+        # the 6 x 8 grid; R1-R6 neuron k sits on cell k // 2, row-major)
+        band = g("R1-R6", s)[: 2 * grid_cols * max(1, grid_rows // GRID_ROWS)]
+        connect(band, g("PVLP", s), 1, p=0.05 * ((2 * GRID_COLS) / band.size))
 
         # DNp03 on the threatened side suppresses same-side DNg02 -> turn away
         connect(g("DNp03", s), g("LAL_inh", s), 20, p=1.0)
@@ -134,6 +175,10 @@ def build_minifly(seed: int = 7) -> Connectome:
     v = np.concatenate(vals).astype(np.float32) * sign[c]
     W = sparse.csc_matrix((v, (r, c)), shape=(N, N), dtype=np.float32)
 
+    meta = {"synthetic": True, "grid": [grid_rows, grid_cols], "seed": seed}
+    if mults is not None:
+        meta.update({"loom_patches": [int(x) for x in loom_patches], "loom_cols": [float(x) for x in loom_cols],
+                     "loom_rows": [float(x) for x in loom_rows]})
     return Connectome(
         name="minifly-synthetic",
         weights=W,
@@ -141,5 +186,5 @@ def build_minifly(seed: int = 7) -> Connectome:
         sides=np.asarray(sides),
         superclass=None,
         body_ids=np.arange(N, dtype=np.int64),
-        meta={"synthetic": True, "grid": [GRID_ROWS, GRID_COLS], "seed": seed},
+        meta=meta,
     )

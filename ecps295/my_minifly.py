@@ -78,8 +78,9 @@ class Builder:
         )
 
 
-def v2(seed: int = 7) -> Connectome:
-    b = Builder(build_minifly(seed))
+def v2(seed: int = 7, base: Connectome | None = None) -> Connectome:
+    """base: the upstream MiniFly to add to (default build_minifly(seed); v5 passes the 12 x 16 one)."""
+    b = Builder(build_minifly(seed) if base is None else base)
     for s in ("L", "R"):
         b.add("LCb", 24, s, +1.0)  # cholinergic columnar; 24 like LPLC2 (12, like LC4, did not move PVLP at all)
     for s in ("L", "R"):
@@ -91,7 +92,7 @@ def v2(seed: int = 7) -> Connectome:
     return b.build("minifly-ecps-v2", {"variant": "v2", "notes": "LCb frontal-blanking input -> PVLP/DNp01"})
 
 
-def v3(seed: int = 7) -> Connectome:
+def v3(seed: int = 7, base: Connectome | None = None) -> Connectome:
     """v2 + LCn "near side" cells (centering response, EcpsRetina `near`).
 
     LCn_s -> HS_o: the near side's cells drive the OPPOSITE horizontal system, so the drone yaws away from the side
@@ -101,7 +102,7 @@ def v3(seed: int = 7) -> Connectome:
     would have added to it -> a sink of about -0.5 throttle.) Upstream optomotor alone turns TOWARD the near side.
     LCn_s -> PVLP_inh_o: the opposite DNp03 is held back, so a saccade turns away from the near side too.
     """
-    b = Builder(v2(seed))  # v2 neurons keep their indices; LCn is appended
+    b = Builder(v2(seed, base))  # v2 neurons keep their indices; LCn is appended
     for s in ("L", "R"):
         b.add("LCn", 24, s, +1.0)
     for s in ("L", "R"):
@@ -112,7 +113,7 @@ def v3(seed: int = 7) -> Connectome:
     return b.build("minifly-ecps-v3", {"variant": "v3", "notes": "v2 + LCn centering cells -> contra HS, contra PVLP_inh"})
 
 
-def v4(seed: int = 7) -> Connectome:
+def v4(seed: int = 7, base: Connectome | None = None) -> Connectome:
     """v3 + LCv "something under me" cells -> MDN "moonwalker" descending neurons (backing up).
 
     Without GPS the flight controller's height follows the downward ToF (EcpsRetina `ventral`: ToF + baro,
@@ -122,7 +123,7 @@ def v4(seed: int = 7) -> Connectome:
     (MDN, 2 per side) drive backward walking when the way ahead is blocked; here LCv_s -> MDN_s and EcpsDecoder's
     retreat backs the drone off along the way it came, then turns. Both sides get the same input (one ToF).
     """
-    b = Builder(v3(seed))  # v3 neurons keep their indices; LCv and MDN are appended
+    b = Builder(v3(seed, base))  # v3 neurons keep their indices; LCv and MDN are appended
     for s in ("L", "R"):
         b.add("LCv", 16, s, +1.0)
     for s in ("L", "R"):
@@ -132,7 +133,31 @@ def v4(seed: int = 7) -> Connectome:
     return b.build("minifly-ecps-v4", {"variant": "v4", "notes": "v3 + LCv ventral obstacle cells -> MDN (retreat)"})
 
 
-VARIANTS = {"v2": v2, "v3": v3, "v4": v4}
+V5_GRID = (12, 16)
+V5_PATCHES = (3, 4)
+V5_LOOM_COLS = (0.5, 0.8, 1.1, 1.6)  # periphery -> midline (frontal)
+V5_LOOM_ROWS = (0.8, 1.4, 0.8)  # top / middle (flight path, camera pitched 12 deg down) / bottom (floor)
+
+
+def v5(seed: int = 7, grid: tuple[int, int] = V5_GRID, loom_patches: tuple[int, int] = V5_PATCHES,
+       loom_cols: tuple = V5_LOOM_COLS, loom_rows: tuple = V5_LOOM_ROWS) -> Connectome:
+    """v4 on a denser compound eye with retinotopic looming (2026-12-07).
+
+    Upstream MiniFly on a 12 x 16 grid per eye (R1-R6 2 per cell = 384, T4a..d 1 per cell = 192 per eye), every
+    downstream population the same size as v4 and the R1-R6 / T4 connection probabilities scaled by 48 / 192, so each
+    downstream neuron gets the same expected number of synapses (and mean drive) as in v4. LPLC2 (24 per eye) and LC4
+    (12 per eye) read the per-patch looming of a 3 x 4 patch grid (EcpsRetina `loom_local` / `loom_speed_local`,
+    config s7_w2map_v5.yaml); their synapses onto PVLP and DNp01 are weighted per patch (frontal columns and the middle
+    row more, mean 1.0, so a uniform looming field drives PVLP as in v4). LCb, LCn, LCv, MDN as in v2-v4.
+    """
+    base = build_minifly(seed, grid=grid, loom_patches=loom_patches, loom_cols=loom_cols, loom_rows=loom_rows)
+    c = v4(seed, base)
+    c.name = "minifly-ecps-v5"
+    c.meta = {**c.meta, "variant": "v5", "notes": "v4 on a 12x16 eye grid + retinotopic LPLC2/LC4 (3x4 patches)"}
+    return c
+
+
+VARIANTS = {"v2": v2, "v3": v3, "v4": v4, "v5": v5}
 
 if __name__ == "__main__":
     ap = argparse.ArgumentParser()
@@ -140,7 +165,7 @@ if __name__ == "__main__":
     ap.add_argument("--out", required=True)
     a = ap.parse_args()
     con = VARIANTS[a.variant]()
-    base = build_minifly(7)
+    base = build_minifly(7, grid=V5_GRID, loom_patches=V5_PATCHES) if a.variant == "v5" else build_minifly(7)
     same = (con.weights[: base.n, : base.n] != base.weights).nnz == 0
     print(con.summary())
     print(
