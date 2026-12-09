@@ -1,0 +1,10 @@
+2026-12-07 22:20:52 code c1ceef6d2d44362df9c8587a79c523653816eb85 (worktree ~/sim/wt/v5, branch mac/brain-v5), status: 0 modified tracked files
+2026-12-07 22:20:53 v5smoke start (9 lines, 3 instances, 91 GB free)
+2026-12-07 22:28:36 v5smoke finished: 9 results, 0 failed
+2026-12-07 22:29:04 v5n start (660 lines, 3 instances, 91 GB free)
+2026-12-08 12:37:27 v5n finished: 660 results, 0 failed
+2026-12-08 12:37:27 v5s start (372 lines, 3 instances, 90 GB free)
+2026-12-08 20:15:26 v5s finished: 372 results, 0 failed
+2026-12-08 20:15:26 v5f start (80 lines, 3 instances, 88 GB free)
+2026-12-08 22:02:20 v5f finished: 80 results, 0 failed
+2026-12-08 22:02:20 chain END
